@@ -1,0 +1,1 @@
+struct CompleteEpsilonTol <: AbstractTerminationCriterion end

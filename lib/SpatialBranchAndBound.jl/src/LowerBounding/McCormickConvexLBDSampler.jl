@@ -1,0 +1,1 @@
+struct McCormickConvexSampling <: AbstractLBDRoutine end
