@@ -1,0 +1,9 @@
+name = "OptimalUncertaintyQuantification"
+uuid = "1f1ce9ed-e143-4406-9d43-76963b7b73a4"
+authors = ["Avinash Subramanian (JuliaHub), Benjamin Chung (JuliaHub), Christopher Rackauckas (JuliaHub), Adam Gerlach (AFRL)"]
+version = "0.1.0"
+
+[deps]
+CanonicalMoments = "58d2c334-1a3c-4862-bb37-9012b9e58a38"
+Reexport = "189a3867-3050-52da-a836-e630ba90ab69"
+SpatialBranchAndBound = "53ae7ec7-eb38-4214-b1c5-4eaf32291b8f"

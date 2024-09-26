@@ -32,7 +32,6 @@ function f(dx, x, p, t)
     dx[1] = -x[1] * sin(1.0 * t)
 end
 
-# define the set of initial states
 
 # define the initial-value problem
 dom = Hyperrectangle(; low = [-1.0], high = [1.0])
@@ -42,7 +41,6 @@ prob = IVP(sys, dom)
 
 alg = TMJets(abstol=1e-15, orderT=8, adaptive=true)
 sol = solve(prob; T = 15, alg);
-
 
 #prob = @ivp(x' = f(x), x(0) ∈ X0, dim=1) # fails
 

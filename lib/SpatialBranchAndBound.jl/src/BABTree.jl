@@ -1,7 +1,6 @@
 using DataStructures, IntervalArithmetic
 import DataStructures: popfirst!
 
-# TODO: Constructor for this should dispatch on node_selection_strategy
 @kwdef struct BABNode{A,B} <: AbstractBABNode
     host_set::A # Usually ::AbstractVector{<:Interval}
     lbd::B
@@ -24,7 +23,7 @@ function construct_root_host_set(prob::OptimizationProblem)
     IntervalBox(prob.lb, prob.ub)
 end
 
-# 1. Construct Initial B&B tree: # TODO: should also take in the OptimizationCache
+# 1. Construct Initial B&B tree:
 function initialize_bab_tree(prob::OptimizationProblem; abstol, max_iters)
     root_host_set = construct_root_host_set(prob)
     X_root = BABNode(root_host_set, -Inf, Inf)
@@ -32,14 +31,7 @@ function initialize_bab_tree(prob::OptimizationProblem; abstol, max_iters)
     BABTree(; node_list, global_lbd = -Inf, global_ubd = Inf, global_sol = fill(NaN, length(prob.u0)), abstol, num_iters = 0, max_iters)
 end
 
-#= # 2. Construct upper bounding problem: 
 
-# 3. Construct lower bounding problem:
-function construct_LBDProblem(prob, current_node)
-end =#
-
-
-# TODO: Performance optimization: Delete ALL nodes in PriorityQueue below certain priority.
 function fathom!(bab_tree)
     for node in bab_tree.node_list
         if node.first.lbd >= bab_tree.global_ubd
@@ -49,12 +41,6 @@ function fathom!(bab_tree)
     end
 end
 
-#=
-TODO: Major perf opt. required here: 
-1. Using `xs` which is internal functionality. 
-2. Potentially keep a vector of lower bounds just for this operation? 
-3. Use two PriorityQueues. All enqueue and dequeue operations need to be done on both.
-=#
 function get_global_lbd(bab_tree)
     return minimum(map(n -> getproperty(n, :lbd), first.(bab_tree.node_list.xs)))
 end
@@ -71,11 +57,10 @@ function set_global_ubd!(bab_tree, bound, solution)
     if bound < bab_tree.global_ubd
         @debug "New UBD: $(bound)"
         bab_tree.global_ubd = bound
-        bab_tree.global_sol = solution # TODO: Make this into a proper OptimizationSolution
+        bab_tree.global_sol = solution 
     end
 end   
 
-# TODO: Performance optimization: inline? 
 function converged(bab_tree)
     if bab_tree.global_ubd - bab_tree.global_lbd < bab_tree.abstol
         @debug "Converged to ϵ-optimality"
@@ -106,7 +91,6 @@ end
 end
     
 DefaultSubProblemSolution() = SubProblemSolution(; retcode = UNDEFINED, bound = NaN, solution = NaN)
-#TODO: Dispatch for constrained problem: 
 function test_feasibility(x, prob)
     all(x .<= prob.ub) && all(x .>= prob.lb)
 end

@@ -1,6 +1,5 @@
 struct BreadthFirstSearch <: AbstractBranchingStrategy end
 
-# TODO: This also should dispatch on node selection strategy
 function branch_on_node!(bab_tree, current_node, node_selection_strategy, branching_strategy::BreadthFirstSearch)
     x1, x2 = bisect(current_node.host_set)
     (; lbd, ubd) = current_node
