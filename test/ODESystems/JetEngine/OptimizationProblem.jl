@@ -89,7 +89,7 @@ alg = SpatialBABOptimizer(;
 
 @time global_sol, bab_tree = SpatialBranchAndBound.global_solve(prob_min, alg)
 
-prob_min.f(global_sol.solution, t)
+prob_min.f(global_sol, t)
 
 # %% 
 # Plot Results
