@@ -52,7 +52,6 @@ alg = SpatialBABOptimizer(;
 @time global_sol, bab_tree = SpatialBranchAndBound.global_solve(prob, alg)
 @show bab_tree.num_iters
 @test isapprox(only(global_sol), 1.4143898, atol = 1e-6) || isapprox(only(global_sol), -1.414, atol = 1e-3)
-#TODO: All solutions convergence criterion
 
 # 3: McCormick Convex LBD routine: 
 prob = OptimizationProblem(opt_f, u0; lb = xL, ub = xU)

@@ -22,8 +22,6 @@ include("LowerBounding/IntervalLBD.jl")
 export McCormickLP
 include("LowerBounding/McCormickLP.jl")
 
-#include("LowerBounding/McCormickConvexLBDSampler.jl")
-
 # Upper Bounding Routines:
 export IntervalMidPoint
 include("UpperBounding/upper_bounding.jl")
@@ -37,7 +35,6 @@ include("branching.jl")
 abstract type AbstractTerminationCriterion end
 export CompleteEpsilonTol
 include("termination_criterion.jl")
-# Currently global_ubd - global_lbd < abstol. TODO: make flexible
 
 abstract type AbstractNodeSelectionStrategy end
 export HighestLBD

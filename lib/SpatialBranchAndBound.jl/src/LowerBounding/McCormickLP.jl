@@ -7,13 +7,12 @@ end
 
 
 # x is the query point: 
-# Using differentiable McCormick relaxations: TODO: For some reason the 1D nonsmooth subgradient is not a vector.
+# Using differentiable McCormick relaxations: 
 function propagate_McCormick(prob, host_set, x, N)
     MC_vec = [MC{N,Diff}(x[i], host_set[i], i) for i in 1:N]
     return prob.f(MC_vec, prob.p)
 end
 
-# TODO: Fancier schemes for choosing the query points: 
 function construct_MC_LBP(prob, host_set, num_linearizations::Int64)
     N = length(prob.u0)
     LBP_linpoints = LinRange(inf.(host_set), sup.(host_set), num_linearizations)
@@ -48,7 +47,6 @@ function get_LBD(prob, host_set, routine::McCormickLP{A, B}) where {A, B}
     sol_lbd = solve(MC_LP_prob, routine.alg)
     if SciMLBase.successful_retcode(sol_lbd)
         @debug "LBD: $(only(sol_lbd.objective))"
-        #push!(Main.UBDP_refs[], (; _prob, sol_ubd)) 
         return SubProblemSolution(OPTIMAL, only(sol_lbd.objective), sol_lbd.u[1:end-1])
     end
     return DefaultSubProblemSolution()

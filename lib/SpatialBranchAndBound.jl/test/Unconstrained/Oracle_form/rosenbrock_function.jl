@@ -21,38 +21,7 @@ opt_f = OptimizationFunction(rosenbrock, Optimization.AutoForwardDiff())
 
 prob = OptimizationProblem(opt_f, u0, [1.0, 100.0]; lb = xL, ub = xU)
 
-# %% 
-#= alg = SpatialBABOptimizer(; 
-LBD_routine = IntervalLBD(),
-UBD_routine = IntervalMidPoint(),
-branching_strategy = BreadthFirstSearch(),
-node_selection_strategy = HighestLBD(),
-termination_criterion = CompleteEpsilonTol(),
-max_iters = 1000,
-abstol =  1e-6
-)
 
-@time sol_u, bab_tree = SpatialBranchAndBound.global_solve(prob, alg)
-@show bab_tree.num_iters
-#@test isapprox(only(sol_u), 1.4143898, atol = 1e-6) || isapprox(only(sol_u), -1.414, atol = 1e-3)
- =#
-
-# %% Interval bounds: 
-#= using IntervalOptimisation, IntervalArithmetic
-#my_ref_IO = Ref(Vector{Any}())
-global_min, minimisers = minimise(X -> prob.f(X, [1.0, 100.0]), IntervalBox(xL, xU))
-
-#= p = plot(;title = "Rosenbrock - IntervalOpt")
-for i in 1:length(my_ref_IO.x)
-    plot!(p, my_ref_IO.x[i], legend = false) |> display
-end =#
-
-prob.f(collect(mid.(minimisers[1])), [1.0, 100.0])
-
-prob.f([1.0, 1.0], [1.0, 100.0])
-prob.f
- =#
-# %%
 using OptimizationMOI, Ipopt
 
 prob = OptimizationProblem(opt_f, u0, [1.0, 100.0]; lb = xL, ub = xU)
@@ -67,8 +36,7 @@ alg = SpatialBABOptimizer(;
     abstol =  1e-6
 )
 
-#= my_ref = Ref(Vector{Any}())
-ENV["JULIA_DEBUG"] = "SpatialBranchAndBound" =#
+
 global_sol, bab_tree = SpatialBranchAndBound.global_solve(prob, alg)
 
 

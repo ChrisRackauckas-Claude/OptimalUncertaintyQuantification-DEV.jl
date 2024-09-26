@@ -1,3 +1,0 @@
-# OUQBenchmarks
-
-[![Build Status](https://github.com/avinashresearch1/OUQBenchmarks.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/avinashresearch1/OUQBenchmarks.jl/actions/workflows/CI.yml?query=branch%3Amain)

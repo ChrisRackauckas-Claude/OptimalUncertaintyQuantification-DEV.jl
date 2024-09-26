@@ -12,9 +12,6 @@ end
 u0_lb = [0.8, 0.8]
 u0_high=[1.2, 1.2]
 
-#u0_lb = [0.8, 0.8]
-#u0_high=[1.2, 1.2]
-
 T = 5.0 # Total time horizon
 dom = Hyperrectangle(; low=u0_lb, high=u0_high)  #define from LazySets.jl
 sys = @system(x' = jet_engine!(x), dim:2)
@@ -34,7 +31,6 @@ end
 G_low(x, t; sol = sol) = Kg(sol, t).pol(x) + low(Kg(sol, t).rem) # Vector{Float64} to Float64, IntervalBox to Interval
 G_high(x, t; sol = sol) = Kg(sol, t).pol(x) + high(Kg(sol, t).rem)  # Float64 to Float64, Intervals to Interval
 
-#G_low_xt(xt; sol = sol) = Kg(sol, xt[3]).pol(xt[1:2]) + low(Kg(sol, xt[1:2]).rem) # Vector{Float64} to Float64, IntervalBox to Interval
 
 
 function G_grad(dx, x, t; sol = sol) 
