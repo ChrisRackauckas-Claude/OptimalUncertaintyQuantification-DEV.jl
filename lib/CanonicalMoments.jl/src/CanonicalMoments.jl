@@ -281,11 +281,7 @@ function pof(ql, qu, c, g, p_free; raw=true)
     #   p_1 = c_1,     p_2 = (c_2 - c_1^2) / (c_1 (1 - c_1))
     # 2nd raw moment from standard deviation and mean:
     #   c_2 = σ^2 + μ^2
-    
-    if !raw
-        # TODO: transform into raw moments
-    end
-    
+        
     d = length(ql)
     P = moments_to_canonical.(ql, qu, c, p_free)
     X = canonical_to_position.(ql, qu, P)
@@ -324,7 +320,7 @@ function measure(ql, qu, c, p_free; tol = nothing)
 end
 
 function _weights_frac(x, c)
-    A, b = OUQCanonicalMoments.make_linear_system(x, c)
+    A, b = CanonicalMoments.make_linear_system(x, c)
     # w1 = (b[2] - A[2,1]) / (A[2,2] - A[2,1])
     # w2 = 1 - w1
     # [w1, w2]
@@ -365,9 +361,9 @@ function moment_transform(ql, qu, c; order = 5)
     end
 
     can_tm = moments_to_canonical.(lb, ub, c_int, p_TM)
-    P = OUQCanonicalMoments.make_poly.(lb, ub, can_tm)
+    P = CanonicalMoments.make_poly.(lb, ub, can_tm)
     coeffs = getfield.(P, :coeffs)
-    Rtm = OUQCanonicalMoments.quadratic_eq.(coeffs)
+    Rtm = CanonicalMoments.quadratic_eq.(coeffs)
     ex = diam.(dom)/2
     ev = Interval.(-ex, ex)
 

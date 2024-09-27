@@ -3,8 +3,6 @@ module IntervalArithmeticExt
 using CanonicalMoments, IntervalArithmetic, Polynomials
 import IntervalRootFinding
 
-println("Loading ext...")
-
 function CanonicalMoments.poly_roots(coeff::AbstractVector{Interval}, lb, ub, kwargs...)
     P = Polynomial(coeff)
     ∂P = Polynomials.derivative(P, 1)
