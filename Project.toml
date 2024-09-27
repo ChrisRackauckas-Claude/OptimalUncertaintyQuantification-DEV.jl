@@ -1,6 +1,6 @@
 name = "OptimalUncertaintyQuantification"
 uuid = "1f1ce9ed-e143-4406-9d43-76963b7b73a4"
-authors = ["Avinash Subramanian (JuliaHub), Benjamin Chung (JuliaHub), Christopher Rackauckas (JuliaHub), Adam Gerlach (AFRL)"]
+authors = ["Avinash Subramanian (JuliaHub), Benjamin Chung (JuliaHub), Christopher Rackauckas (JuliaHub), Adam Gerlach (AFRL), Alex Von Moll (AFRL)"]
 version = "1.0.0"
 
 [deps]
