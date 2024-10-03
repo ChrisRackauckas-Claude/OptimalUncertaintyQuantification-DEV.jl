@@ -98,8 +98,8 @@ prob_min = OptimizationProblem(F_low, 0.5*ones(2n), params,
             sense = MinSense
 )
 @time global_sol_min, bab_tree_min = SpatialBranchAndBound.global_solve(prob_min, alg)
-global_min = global_sol_min.bound
-xmin = global_sol_min.solution
+global_min = bab_tree_min.global_ubd#bound
+xmin = bab_tree_min.global_sol
 
 # Solve global max
 F_high = OptimizationFunction(G_high, Optimization.AutoForwardDiff())
@@ -108,8 +108,8 @@ prob_max = OptimizationProblem(F_high, 0.5*ones(2n), params,
             sense = MinSense
 )
 @time global_sol_max, bab_tree_max = SpatialBranchAndBound.global_solve(prob_max, alg)
-global_max = -global_sol_max.bound
-xmax = global_sol_max.solution
+global_max = -bab_tree_max.global_ubd#bound
+xmax = bab_tree_max.global_sol
 
 # Construct measure from solution
 weight_tol = 1e-3
@@ -139,7 +139,7 @@ end
 
 
 # Simulate trajectory of support of measure
-prob_de = ODEProblem(mg!, μ_lb.x[1], (0.0, t))
+prob_de = ODEProblem(mg!, μ_lb.x[1], (0.0, T))
 eprob = EnsembleProblem(prob_de, μ_lb.x)
 sol_demin = solve(eprob, Tsit5(), trajectories = length(μ_lb.x))
 
@@ -173,21 +173,21 @@ pts_boundary = map(esol) do sol
     sol(t)
 end
 
-# Plot reashset and extremizing measures
+# Plot reachset and extremizing measures
 begin
     plt_base = plot(S; vars = (1,2), alpha = .05, aspect_ratio = :equal)
     plot!(dom, alpha = 1)
     plot!(S(t), vars = (1,2))
     plot!(getindex.(pts_boundary,1), getindex.(pts_boundary,2), c = :black, lab = nothing)   
-    plot!(sol_demax, vars = (1,2), lw = 2, label = "maximizer", c = :red)
-    plot!(sol_demin, vars = (1,2), lw = 2, label = "minimizer", c = :black)
+    plot!(sol_demax, vars = (1,2), tspan = (0, t), lw = 2, label = "maximizer", c = :red)
+    plot!(sol_demin, vars = (1,2), tspan = (0, t), lw = 2, label = "minimizer", c = :black)
     xlabel!("x")
     ylabel!("y")
 
     plts = map(1:2, ("x", "y")) do i, lab
         p = plot(S, vars = (0,i), linealpha =0, leg = false)
-        plot!(sol_demax, vars = (0,i), lw = 2, c= :red)
-        plot!(sol_demin, vars = (0,i), lw = 2, c = :black)
+        plot!(sol_demax, vars = (0,i), tspan = (0, t), lw = 2, c= :red)
+        plot!(sol_demin, vars = (0,i), tspan = (0, t), lw = 2, c = :black)
         vline!([t], color = :green)
         xlabel!("t")
         ylabel!(lab)
@@ -207,14 +207,18 @@ ress = map(ts) do t
 
     prob = remake(prob_min, p = (G, lb, ub, constraints, dom) )
     global_sol_min, bab_tree_min = SpatialBranchAndBound.global_solve(prob, alg)
-    global_min = global_sol_min.bound
-    xmin = global_sol_min.solution
+    # global_min = global_sol_min.bound
+    # xmin = global_sol_min.solution
+    global_min = bab_tree_min.global_ubd#bound
+    xmin = bab_tree_min.global_sol
 
 
     prob = remake(prob_max, p = (G, lb, ub, constraints, dom) )
     global_sol_max, bab_tree_max = SpatialBranchAndBound.global_solve(prob, alg)
-    global_max = -global_sol_max.bound
-    xmax = global_sol_max.solution
+    # global_max = -global_sol_max.bound
+    # xmax = global_sol_max.solution
+    global_max = -bab_tree_max.global_ubd#bound
+    xmax = bab_tree_max.global_sol
 
     weight_tol = 1e-4
     μ_lb = measure(lb, ub, constraints, [xmin[1:n], xmin[n+1:2n]]; tol = weight_tol)
@@ -229,7 +233,7 @@ anim = @animate for idx ∈ 1:length(ts)
     t = ts[idx]
     res = ress[idx]
     G = Kg(S, t)
-    pullback_mid = [mid(G(normalize_tm([_x, _y],dom))) for _y in ypts, _x in xpts]
+    pullback_mid = [mid(G(normalize_tm([_x, _y],dom))) for _y in ypts, _x in xpts]'
     plt1 = scatter([1.0], [1.0], lab = nothing, ms = 0, aspect_ratio = :equal)
     plot!(dom, leg = :topleft)
     contourf!(xpts, ypts, pullback_mid)
@@ -279,6 +283,17 @@ end
 
 # save animation
 gif(anim, "measure_flow.gif"; fps = 6)
+
+# Plot evolution of expectation 
+begin
+    plot(ts, getfield.(ress, :global_min), fillrange = getfield.(ress, :global_max), lab = "𝔼[g]")
+    d = getfield.(ress, :global_max) - getfield.(ress, :global_min)
+    plot!(ts, d, lw = 3, lab = "𝔼[g] Diameter")
+    xlabel!("t")
+    # ylabel!("𝔼[g]")
+end
+
+
 
 ### 3D animate flow via Makie Animation
 import GLMakie
@@ -376,11 +391,3 @@ GLMakie.record(fig, "measure_flow3D.mp4", 1:length(ts); framerate = 6) do idx
     sl_x.value[] = idx
 end
 
-# Plot evolution of expectation 
-begin
-    plot(ts, getfield.(ress, :global_min), fillrange = getfield.(ress, :global_max), lab = "𝔼[g]")
-    d = getfield.(ress, :global_max) - getfield.(ress, :global_min)
-    plot!(ts, d, lw = 3, lab = "𝔼[g] Diameter")
-    xlabel!("t")
-    # ylabel!("𝔼[g]")
-end
