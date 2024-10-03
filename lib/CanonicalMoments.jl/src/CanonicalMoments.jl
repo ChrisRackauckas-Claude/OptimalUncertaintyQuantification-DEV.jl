@@ -9,6 +9,7 @@ const TM_TYPES = Union{TaylorModel1, TaylorModelN}
 include("quadratic.jl")
 
 # MODIFIED VERSION OF PolynomialRoots.jl
+# TODO: IMPROVE USING INTERVAL SPECIFIC METHOD. 
 quadratic_eq(poly::Polynomial) = quadratic_eq(coeffs(poly))
 function quadratic_eq(poly::AbstractVector) 
     c, b, a = poly
@@ -48,6 +49,7 @@ function quadratic_eq_TM(poly::AbstractVector)
 end
 
 # MODIFIED VERSION OF PolynomialRoots.jl
+# TODO: IMPROVE USING INTERVAL SPECIFIC METHOD. 
 cubic_eq(poly::Polynomial) = cubic_eq(coeffs(poly))
 function cubic_eq(poly::AbstractVector{T}) where T
     # Cubic equation solver for complex polynomial (degree=3)
@@ -281,6 +283,10 @@ function pof(ql, qu, c, g, p_free; raw=true)
     #   p_1 = c_1,     p_2 = (c_2 - c_1^2) / (c_1 (1 - c_1))
     # 2nd raw moment from standard deviation and mean:
     #   c_2 = σ^2 + μ^2
+
+    if !raw
+        # TODO: transform into raw moments
+    end
         
     d = length(ql)
     P = moments_to_canonical.(ql, qu, c, p_free)
