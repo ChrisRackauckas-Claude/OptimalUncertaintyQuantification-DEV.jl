@@ -106,7 +106,7 @@ function expand_ouq(s::OUQSystem; name)
     N = length(cstrs) + 1 # TODO preprocess cstrs
     symbolic_measure = winklerize_measure(s.admissible.measure, N)
     vars = [weights(symbolic_measure); supports(symbolic_measure)]
-    return OptimizationSystem(-expand_exp(s.objective, s.admissible.measure, symbolic_measure), vars, [];
+    return OptimizationSystem(-first(expand_exp(s.objective, s.admissible.measure, symbolic_measure)), vars, [];
         constraints=[
             Symbolics.scalarize(sum(weights(symbolic_measure))) ~ 1;
             reduce(vcat, map(c->expand_exp(c, s.admissible.measure, symbolic_measure), s.admissible.cstrs))

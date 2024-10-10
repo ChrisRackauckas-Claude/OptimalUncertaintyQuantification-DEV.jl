@@ -20,7 +20,6 @@ probs = OptimizationProblem(sys, unknowns(sys) .=> zeros(4), [], cons_j=true, co
 solve(probs, Ipopt.Optimizer())  
 
 
-
 cstrs = [
     𝔼(Zᵥ,μ) ~ 50.0
     𝔼(Zᵥ^2,μ) ~ 7501/3
@@ -36,8 +35,7 @@ sys = complete(optprob)
 probs = OptimizationProblem(sys, unknowns(sys) .=> zeros(6), [], cons_j=true, cons_h=true, grad = true, hess = true)
 solve(probs, Ipopt.Optimizer())  
 
-
-
+using DomainSets
 cstrs = [
     𝔼(Zᵥ,μ) ∈ Interval(49.5,50.5)
 ]
@@ -47,3 +45,4 @@ prob = OUQSystem(𝔼(H(Zᵥ),μ), AdmissableSet(μ, cstrs))
 sys = complete(optprob)
 probs = OptimizationProblem(sys, unknowns(sys) .=> zeros(4), [], cons_j=true, cons_h=true, grad = true, hess = true)
 solve(probs, Ipopt.Optimizer())  
+
