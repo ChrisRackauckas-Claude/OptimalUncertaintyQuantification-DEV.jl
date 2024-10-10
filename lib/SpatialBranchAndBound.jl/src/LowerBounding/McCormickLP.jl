@@ -9,14 +9,23 @@ end
 # x is the query point: 
 # Using differentiable McCormick relaxations: 
 function propagate_McCormick(prob, host_set, x, N)
-    MC_vec = [MC{N,Diff}(x[i], host_set[i], i) for i in 1:N]
-    return prob.f(MC_vec, prob.p)
+    MC_f_in = [MC{N,Diff}(x[i], host_set[i], i) for i in 1:N] # McCormick input objects for f
+    MC_g_in = [MC{N,Diff}(x[i], host_set[i], i) for i in 1:N] # McCormick input objects for f
+    
+    # Propagate McCormick objects through objective and constraint functions: 
+    MC_f_out = prob.f(MC_f_in, prob.p) # Output McCormick. 
+    MC_g_out = similar(MC_g_in)
+    
+    prob.f.cons(MC_g_out, MC_g_in, prob.p)
+
+    return MC_f_out, MC_g_out
 end
 
 function construct_MC_LBP(prob, host_set, num_linearizations::Int64)
     N = length(prob.u0)
-    LBP_linpoints = LinRange(inf.(host_set), sup.(host_set), num_linearizations)
-    f_MC_vec = propagate_McCormick.(Ref(prob), Ref(host_set), LBP_linpoints, Ref(N))
+    # Assume we use the same linearization points for convexifying the constraints and the objective
+    LBP_linpoints = LinRange(inf.(host_set), sup.(host_set), num_linearizations) 
+    MC_f_out, MC_g_out = propagate_McCormick.(Ref(prob), Ref(host_set), LBP_linpoints, Ref(N))
 
     # 1. Objective function: 
     # Formulate LP. x[N+1] where x[N+1] is the `η`
@@ -26,11 +35,11 @@ function construct_MC_LBP(prob, host_set, num_linearizations::Int64)
     cons = function(res, x, p)
         x_orig = x[1:end-1]
         for i in 1:length(LBP_linpoints)
-            res[i] = f_MC_vec[i].cv + f_MC_vec[i].cv_grad' * (x_orig .- LBP_linpoints[i]) - x[end]
+            res[i] = MC_f_out[i].cv + MC_f_out[i].cv_grad' * (x_orig .- LBP_linpoints[i]) - x[end]
         end
     end
     u0 = collect(mid(host_set))
-    push!(u0, f_MC_vec[1].Intv.hi)
+    push!(u0, MC_f_out[1].Intv.hi)
     
     lb, ub = collect(inf.(host_set)), collect(sup.(host_set))
     push!(lb, -Inf)
