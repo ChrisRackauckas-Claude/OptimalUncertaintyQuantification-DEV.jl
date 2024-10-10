@@ -1,4 +1,4 @@
-using Pkg; cd(@__DIR__); Pkg.activate(".")
+#using Pkg; cd(@__DIR__); Pkg.activate(".")
 using CanonicalMoments, ForwardDiff, SpatialBranchAndBound, OptimizationMOI, Ipopt, ReachabilityAnalysis, TaylorModels, Plots, Polyhedra, OrdinaryDiffEq
 import GLMakie
 const RA = ReachabilityAnalysis
