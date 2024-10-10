@@ -1,8 +1,8 @@
-struct 𝔼x <: Symbolics.Operator 
+struct 𝔼 <: Symbolics.Operator 
 end
-(D::𝔼x)(x, μ) = Term{Symbolics.symtype(x)}(D, Any[x, μ])
-(D::𝔼x)(x::Num, μ::Num) = Num(D(Symbolics.value(x), Symbolics.value(μ)))
-SymbolicUtils.promote_symtype(::𝔼x, x, μ) = x
-Base.nameof(::𝔼x) = :𝔼x
-SymbolicUtils.isbinop(::𝔼x) = false
-𝔼x(x, μ) = 𝔼x()(x, μ)
+(D::𝔼)(x, μ) = Term{Symbolics.symtype(x)}(D, Any[x, μ])
+(D::𝔼)(x::Num, μ::Num) = Num(D(Symbolics.value(x), Symbolics.value(μ)))
+SymbolicUtils.promote_symtype(::𝔼, x, μ) = x
+Base.nameof(::𝔼) = :𝔼
+SymbolicUtils.isbinop(::𝔼) = false
+𝔼(x, μ) = 𝔼()(x, μ)
