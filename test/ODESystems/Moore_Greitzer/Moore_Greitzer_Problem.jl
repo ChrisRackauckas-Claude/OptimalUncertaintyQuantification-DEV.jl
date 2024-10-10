@@ -1,9 +1,13 @@
+# example from https://ths.rwth-aachen.de/research/projects/hypro/benchmarks-of-continuous-and-hybrid-systems/
+# Aylward, E. M., Parrilo, P. A., and Slotine, J.-J. E., “Stability and Robustness Analysis of Nonlinear Systems via Contraction Metrics and SOS Programming,” Automatica, Vol. 44, No. 8, 2008, pp. 2163–2170. https://doi.org/10.1016/j.automatica.2007.12.012
+
+
 using TaylorModels, ReachabilityAnalysis
 using Plots, LinearAlgebra
 const RA = ReachabilityAnalysis
 
 # %%: 1. Example problem: 
-@taylorize function jet_engine!(dx, x, params, t)
+@taylorize function mg!(dx, x, params, t)
     dx[1] = -x[2] - 1.5 * x[1]^2 - 0.5 * x[1]^3 - 0.5
     dx[2] = 3 * x[1] - x[2]
     return dx
@@ -14,7 +18,7 @@ u0_high=[1.2, 1.2]
 
 T = 5.0 # Total time horizon
 dom = Hyperrectangle(; low=u0_lb, high=u0_high)  #define from LazySets.jl
-sys = @system(x' = jet_engine!(x), dim:2)
+sys = @system(x' = mg!(x), dim:2)
 prob = IVP(sys, dom)
 alg = TMJets(abstol=1e-15, orderT=8, orderQ=3, adaptive=true)
 

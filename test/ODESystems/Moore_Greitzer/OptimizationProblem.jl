@@ -1,4 +1,4 @@
-include("JetEngine_Problem.jl")
+include("Moore_Greitzer_Problem.jl")
 
 # %% Using Optimization.jl and Nelder-Mead: 
 # Optimizer lower bound
@@ -18,7 +18,6 @@ minimizer = unnormalize(sol_min)
 
 
 # Optimize Upper bound
-#F = OptimizationFunction(G_high; grad = G_grad)
 F = OptimizationFunction(G_high, Optimization.AutoForwardDiff())
 prob_max = OptimizationProblem(F, zeros(2), t, 
             lb = -ones(2), ub = ones(2),
@@ -33,7 +32,6 @@ maximizer = unnormalize(sol_max; dom)
 using IntervalOptimisation, IntervalArithmetic
 
 # Lower bound: 
-
 global_min, minimisers = minimise(X -> prob_min.f(X, t), IntervalBox(-ones(2), ones(2)))
 
 prob_min.f(mid(minimisers[3]), t)
@@ -43,8 +41,6 @@ minimizer = unnormalize(mid(minimisers[3]))
 # %% Using SpatialBranchAndBound: 
 using SpatialBranchAndBound
 using OptimizationMOI, Ipopt
-
-# using OptimizationMOI, Ipopt # Ipopt requires a Hessian
 
 prob_min = OptimizationProblem(F, zeros(2), t, 
             lb = -ones(2), ub = ones(2),
@@ -64,12 +60,9 @@ alg = SpatialBABOptimizer(;
 @time global_sol, bab_tree = SpatialBranchAndBound.global_solve(prob_min, alg)
 
 
-
-# %% Using SpatialBranchAndBound: 
+# %% Using SpatialBranchAndBound v2: 
 using SpatialBranchAndBound
 using OptimizationMOI, Ipopt
-
-# using OptimizationMOI, Ipopt # Ipopt requires a Hessian
 
 prob_min = OptimizationProblem(F, zeros(2), t, 
             lb = -ones(2), ub = ones(2),
@@ -94,7 +87,7 @@ prob_min.f(global_sol, t)
 # %% 
 # Plot Results
 using OrdinaryDiffEq
-prob_de = ODEProblem(jet_engine!, minimizer, (0.0, t), t)
+prob_de = ODEProblem(mg!, minimizer, (0.0, t), t)
 sol_demin = solve(prob_de, Tsit5())
 sol_demax = solve(remake(prob_de, u0 = maximizer), Tsit5())
 
