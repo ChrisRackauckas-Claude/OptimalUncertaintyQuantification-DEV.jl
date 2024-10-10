@@ -38,7 +38,7 @@ function construct_MC_LBP(prob, host_set, num_linearizations::Int64)
 
     # 2. Closure for the constraint function: 
     cons = function(res, x, p)
-        res = Vector{Float64}(undef, num_linearizations + 2*N*num_linearizations)
+        #res = Vector{Float64}(undef, num_linearizations + 2*N*num_linearizations)
         x_orig = x[1:end-1]
         for i in 1:num_linearizations
             # 1:num_linearizations are the constraints in f
@@ -48,10 +48,9 @@ function construct_MC_LBP(prob, host_set, num_linearizations::Int64)
         # Put the constraint equations separately incase we want different numbers of linearizations: 
         # g <= ucons
         for i in 1:num_linearizations # Note that g is vector-valued.
-           append!(res, getproperty.(MC_g_out_vec[i], :cv) + reduce(hcat, getproperty.(MC_g_out_vec[i], :cv_grad))'  * (x_orig .- LBP_linpoints[i]))
+           append!(res, getproperty.(MC_g_out_vec[i], :cv) + reduce(hcat, getproperty.(MC_g_out_vec[i], :cv_grad))'  * (x_orig .- LBP_linpoints[i]) .- prob.ucons)
+           append!(res, -getproperty.(MC_g_out_vec[i], :cc) - reduce(hcat, getproperty.(MC_g_out_vec[i], :cc_grad))'  * (x_orig .- LBP_linpoints[i]) .+ prob.lcons)
         end
-
-        res[num_linearizations + i] = MC_g_out_vec[i]
 
     end
     u0 = collect(mid(host_set))
