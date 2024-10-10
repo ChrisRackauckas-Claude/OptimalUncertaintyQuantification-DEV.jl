@@ -14,7 +14,7 @@ function propagate_McCormick(prob, host_set, x, N)
     
     # Propagate McCormick objects through objective and constraint functions: 
     MC_f_out = prob.f(MC_f_in, prob.p) # Output McCormick. 
-    MC_g_out = similar(MC_g_in)
+    MC_g_out = Vector{MC{N, Diff}}(undef, length(prob.lcons))
     
     prob.f.cons(MC_g_out, MC_g_in, prob.p)
 
@@ -23,6 +23,7 @@ end
 
 function construct_MC_LBP(prob, host_set, num_linearizations::Int64)
     N = length(prob.u0)
+    M = length(prob.lcons)
     # Assume we use the same linearization points for convexifying the constraints and the objective
     LBP_linpoints = LinRange(inf.(host_set), sup.(host_set), num_linearizations)
 
@@ -32,27 +33,30 @@ function construct_MC_LBP(prob, host_set, num_linearizations::Int64)
     for i in 1:num_linearizations # i indexes the number of linearizations
         MC_f_out_vec[i], MC_g_out_vec[i] = propagate_McCormick(prob, host_set, LBP_linpoints[i], N)
     end
+    
     # 1. Objective function: 
     obj_f(x, p) = x[end]
     # Formulate LP. x[N+1] where x[N+1] is the `η`
 
     # 2. Closure for the constraint function: 
     cons = function(res, x, p)
-        #res = Vector{Float64}(undef, num_linearizations + 2*N*num_linearizations)
+        res = Vector{Float64}(undef, num_linearizations + 2*M*num_linearizations)
         x_orig = x[1:end-1]
         for i in 1:num_linearizations
             # 1:num_linearizations are the constraints in f
             res[i] = MC_f_out_vec[i].cv + MC_f_out_vec[i].cv_grad' * (x_orig .- LBP_linpoints[i]) - x[end]
+            
+            # TODO: Can potentially put the constraint equations separately incase we want different numbers of linearizations: 
+            # g <= ucons
+            for k in 1:M # k indexes the number of constraints
+                res[1 + (i-1)*2M + k] = MC_g_out_vec[i][k].cv + MC_g_out_vec[i][k].cv_grad' * (x_orig .- LBP_linpoints[i])# - prob.ucons[k]
+                
+                getproperty.(MC_g_out_vec[i], :cv) + reduce(hcat, getproperty.(MC_g_out_vec[i], :cv_grad))'  * (x_orig .- LBP_linpoints[i])# .- prob.ucons)
+                res, getproperty.(MC_g_out_vec[i], :cc) + reduce(hcat, getproperty.(MC_g_out_vec[i], :cc_grad))'  * (x_orig .- LBP_linpoints[i])# .+ prob.lcons)
+            end
         end
-
-        # Put the constraint equations separately incase we want different numbers of linearizations: 
-        # g <= ucons
-        for i in 1:num_linearizations # Note that g is vector-valued.
-           append!(res, getproperty.(MC_g_out_vec[i], :cv) + reduce(hcat, getproperty.(MC_g_out_vec[i], :cv_grad))'  * (x_orig .- LBP_linpoints[i]) .- prob.ucons)
-           append!(res, -getproperty.(MC_g_out_vec[i], :cc) - reduce(hcat, getproperty.(MC_g_out_vec[i], :cc_grad))'  * (x_orig .- LBP_linpoints[i]) .+ prob.lcons)
-        end
-
     end
+
     u0 = collect(mid(host_set))
     push!(u0, MC_f_out_vec[1].Intv.hi)
     
