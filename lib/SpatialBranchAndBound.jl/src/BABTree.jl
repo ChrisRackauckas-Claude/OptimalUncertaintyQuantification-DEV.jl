@@ -31,7 +31,6 @@ function initialize_bab_tree(prob::OptimizationProblem; abstol, max_iters)
     BABTree(; node_list, global_lbd = -Inf, global_ubd = Inf, global_sol = fill(NaN, length(prob.u0)), abstol, num_iters = 0, max_iters)
 end
 
-
 function fathom!(bab_tree)
     for node in bab_tree.node_list
         if node.first.lbd >= bab_tree.global_ubd

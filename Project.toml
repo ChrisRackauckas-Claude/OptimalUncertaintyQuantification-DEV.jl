@@ -5,6 +5,7 @@ version = "1.0.0"
 
 [deps]
 CanonicalMoments = "58d2c334-1a3c-4862-bb37-9012b9e58a38"
+DataStructures = "864edb3b-99cc-5e75-8d2d-829cb0a9cfe8"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 IntervalArithmetic = "d1acc4aa-44c8-5952-acd4-ba5d80a2a253"
 IntervalOptimisation = "c7c68f13-a4a2-5b9a-b424-07d005f8d9d2"
