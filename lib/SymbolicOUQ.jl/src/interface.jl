@@ -67,14 +67,14 @@ function _build_submeasure(vars::Vector, tup::Tuple, N::Int)
     return DiracMeasure(supports, weights)
 end
 
-function winklerize_measure(s::SymbolicMeasure, N::Int)
+function winklerize_measure(s::SymbolicMeasure, dep_N::Dict)
     # todo: check nonoverlapping
     dep_structure = dependency_structure(s)
     @show dep_structure
     if length(dep_structure) == 1
-        return _build_submeasure(vars(s), dep_structure[1], N)
+        return _build_submeasure(vars(s), dep_structure[1], dep_N[dep_structure[1]])
     end
-    return JointMeasure(([_build_submeasure(vars(s), dep, N) for dep in dep_structure]..., ))
+    return JointMeasure(([_build_submeasure(vars(s), dep, dep_N[dep]) for dep in dep_structure]..., ))
 end
 
 weight_constraint(μ::DiracMeasure) = [sum(weights(μ)[1:end-1]) ≲ 1.0]
@@ -107,10 +107,21 @@ function expand_exp(vdp::Symbolics.VarDomainPairing, s::SymbolicMeasure, μ::Mea
     return [domain.left ≲ winklerize(vdp.variables, s, μ), winklerize(vdp.variables, s, μ) ≲ domain.right]
 end
 
+function countdeps(constraints, m)
+    appearances = unique.(get_variables.(constraints))
+    dep_N = Dict{Any,Int}()
+    for deptuple in m.dep
+        pred(sym) = any(isequal(sym), deptuple)
+        dep_N[deptuple] = sum(any.((pred,), appearances))+1
+    end
+    return dep_N
+end
+
 function expand_ouq(s::OUQSystem; name)
     cstrs = s.admissible.cstrs
-    N = length(cstrs) + 1 # TODO preprocess cstrs
-    wm = winklerize_measure(s.admissible.measure, N)
+    dep_N = countdeps(cstrs, s.admissible.measure)
+
+    wm = winklerize_measure(s.admissible.measure, dep_N)
     symbolic_measure = product_measure(wm)
     winklerized_cstrs = Symbolics.scalarize.(reduce(vcat, map(c->expand_exp(c, s.admissible.measure, symbolic_measure), s.admissible.cstrs)))
     vars = sort(unique(reduce(vcat, get_variables.(winklerized_cstrs))); by=Symbol)
