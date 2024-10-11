@@ -4,7 +4,7 @@ using ForwardDiff
 rosenbrock(x, p) = (p[1] - x[1])^2 + p[2] * (x[2] - x[1]^2)^2
 xL = [-1.0, -1.0]
 xU = [1.0, 1.0]
-x0 = xL .+ xU ./ 2.0
+x0 = (xL .+ xU) ./ 2.0
 _p = [1.0, 1.0]
 
 cons(res, x, p) = (res .= [x[1]^2 + x[2]^2, x[1] * x[2]])

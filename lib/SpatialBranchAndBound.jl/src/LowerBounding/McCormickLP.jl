@@ -14,7 +14,7 @@ function propagate_McCormick(prob, host_set, x, N)
     
     # Propagate McCormick objects through objective and constraint functions: 
     MC_f_out = prob.f(MC_f_in, prob.p) # Output McCormick. 
-    MC_g_out = Vector{MC{N, Diff}}(undef, length(prob.lcons))
+    MC_g_out = Vector{MC{N, Diff}}(undef, length(prob.lcons)) # preallocate
     
     prob.f.cons(MC_g_out, MC_g_in, prob.p)
 
@@ -51,20 +51,21 @@ function construct_MC_LBP(prob, host_set, num_linearizations::Int64)
         x_orig = x[1:end-1]
         
         for i in 1:num_linearizations
+            println("i: ", i)
             # 1:num_linearizations are the constraints in f
             res[i*(n_cvx_i) + 1 - n_cvx_i] = MC_f_out_vec[i].cv + MC_f_out_vec[i].cv_grad' * (x_orig .- LBP_linpoints[i]) - x[end]
             
-            #@show i*(n_cvx_i) + 1 - n_cvx_i
+            println("f:", i*(n_cvx_i) + 1 - n_cvx_i)
             # TODO: Can potentially put the constraint equations separately incase we want different numbers of linearizations: 
             # g <= ucons
             for k in 1:M # k indexes the number of constraints
-                #@show k
+                println("k: ", k)
                 res[i*(n_cvx_i) + k + 1 - n_cvx_i] = MC_g_out_vec[i][k].cv + MC_g_out_vec[i][k].cv_grad' * (x_orig .- LBP_linpoints[i])# - prob.ucons[k]
-                #@show i*(n_cvx_i) + k + 1 - n_cvx_i
+                println("k_cv: ", i*(n_cvx_i) + k + 1 - n_cvx_i)
                 ucons[i*(n_cvx_i) + k + 1 - n_cvx_i] = prob.ucons[k]
 
                 res[i*(n_cvx_i) + k + 4 - n_cvx_i] = MC_g_out_vec[i][k].cc + MC_g_out_vec[i][k].cc_grad' * (x_orig .- LBP_linpoints[i])
-                #@show i*(n_cvx_i) + k + 4 - n_cvx_i
+                println("k_cc: ", i*(n_cvx_i) + k + 4 - n_cvx_i)
                 lcons[i*(n_cvx_i) + k + 4 - n_cvx_i] = prob.lcons[k]
                 ucons[i*(n_cvx_i) + k + 4 - n_cvx_i] = +Inf
             end
@@ -83,7 +84,9 @@ function construct_MC_LBP(prob, host_set, num_linearizations::Int64)
     OptimizationProblem(MC_LP_fun, u0, prob.p; lb, ub, lcons, ucons) 
 end
 
+
 function get_LBD(prob, host_set, LBD_routine::McCormickLP{A, B}) where {A, B}
+    
     MC_LP_prob = construct_MC_LBP(prob, host_set, LBD_routine.num_linearizations)
     sol_lbd = solve(MC_LP_prob, LBD_routine.alg)
     if SciMLBase.successful_retcode(sol_lbd)
