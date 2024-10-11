@@ -81,7 +81,7 @@ cstrs = [
 prob = OUQSystem(𝔼(H(Q, Zᵥ),μ), AdmissableSet(μ, cstrs))
 @named optprob = expand_ouq(prob)
 sys = complete(optprob)
-probs = OptimizationProblem(sys, unknowns(sys) .=> zeros(8), [], cons_j=true, cons_h=true, grad = true, hess = true)
+probs = OptimizationProblem(sys, unknowns(sys) .=> zeros(5), [], cons_j=true, cons_h=true, grad = true, hess = true)
 sol = solve(probs, Ipopt.Optimizer())
 
 
