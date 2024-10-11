@@ -33,6 +33,7 @@ alg = SpatialBABOptimizer(;
     abstol =  1e-6
 )
 
+ENV["JULIA_DEBUG"] = "SpatialBranchAndBound"
 global_sol, bab_tree = SpatialBranchAndBound.global_solve(prob, alg)
 
 lcons = _deb_1.lcons
@@ -42,7 +43,6 @@ cons1 = _deb_1.f.cons
 res = Vector{Float64}(undef, length(lcons))
 cons1(res, [x0; 6.0], nothing)
 
-=
 #= #%%
 using McCormick
 using Setfield
