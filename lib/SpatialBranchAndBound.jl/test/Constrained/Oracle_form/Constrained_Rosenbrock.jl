@@ -7,10 +7,10 @@ xU = [1.0, 1.0]
 x0 = xL .+ xU ./ 2.0
 _p = [1.0, 1.0]
 
-cons(res, x, p) = (res .= [x[1]^2 + x[2]^2, x[1] * x[2], 2*x[1]])
+cons(res, x, p) = (res .= [x[1]^2 + x[2]^2, x[1] * x[2]])
 
 optprob = OptimizationFunction(rosenbrock, Optimization.AutoForwardDiff(), cons = cons)
-prob = OptimizationProblem(optprob, x0, _p, lb = xL, ub = xU, lcons = [-Inf, -1.0, -90], ucons = [0.8, 2.0, 82])
+prob = OptimizationProblem(optprob, x0, _p, lb = xL, ub = xU, lcons = [-Inf, -1.0], ucons = [0.8, 2.0])
 
 # %%: Using SpatialBranchAndBound: 
 using SpatialBranchAndBound
@@ -30,3 +30,15 @@ alg = SpatialBABOptimizer(;
 using DataStructures
 
 sol = solve(prob, Ipopt.Optimizer())
+
+x = [x0; 6.0]
+
+
+# %% 
+using McCormick
+using Setfield
+using DataStructures
+
+# %%
+host_set = current_node.host_set
+num_linearizations = LBD_routine.num_linearizations

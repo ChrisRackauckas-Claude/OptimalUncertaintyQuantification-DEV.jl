@@ -36,26 +36,40 @@ function construct_MC_LBP(prob, host_set, num_linearizations::Int64)
     
     # 1. Objective function: 
     obj_f(x, p) = x[end]
+    
     # Formulate LP. x[N+1] where x[N+1] is the `η`
+    n_cvx_i = 2M+1 # Number of convexification constraints per linearization point
+    n_cvx_all = n_cvx_i*num_linearizations # Total number of convexification constraints
+    
+    lcons = fill(-Inf, n_cvx_all)
+    ucons = zeros(n_cvx_all)
 
     # 2. Closure for the constraint function: 
     cons = function(res, x, p)
-        res = Vector{Float64}(undef, num_linearizations + 2*M*num_linearizations)
+        #res = Vector{Float64}(undef, n_cvx_all)
+        
         x_orig = x[1:end-1]
+        
         for i in 1:num_linearizations
             # 1:num_linearizations are the constraints in f
-            res[i] = MC_f_out_vec[i].cv + MC_f_out_vec[i].cv_grad' * (x_orig .- LBP_linpoints[i]) - x[end]
+            res[i*(n_cvx_i) + 1 - n_cvx_i] = MC_f_out_vec[i].cv + MC_f_out_vec[i].cv_grad' * (x_orig .- LBP_linpoints[i]) - x[end]
             
+            #@show i*(n_cvx_i) + 1 - n_cvx_i
             # TODO: Can potentially put the constraint equations separately incase we want different numbers of linearizations: 
             # g <= ucons
             for k in 1:M # k indexes the number of constraints
-                res[1 + (i-1)*2M + k] = MC_g_out_vec[i][k].cv + MC_g_out_vec[i][k].cv_grad' * (x_orig .- LBP_linpoints[i])# - prob.ucons[k]
-                
-                getproperty.(MC_g_out_vec[i], :cv) + reduce(hcat, getproperty.(MC_g_out_vec[i], :cv_grad))'  * (x_orig .- LBP_linpoints[i])# .- prob.ucons)
-                res, getproperty.(MC_g_out_vec[i], :cc) + reduce(hcat, getproperty.(MC_g_out_vec[i], :cc_grad))'  * (x_orig .- LBP_linpoints[i])# .+ prob.lcons)
+                #@show k
+                res[i*(n_cvx_i) + k + 1 - n_cvx_i] = MC_g_out_vec[i][k].cv + MC_g_out_vec[i][k].cv_grad' * (x_orig .- LBP_linpoints[i])# - prob.ucons[k]
+                #@show i*(n_cvx_i) + k + 1 - n_cvx_i
+                ucons[i*(n_cvx_i) + k + 1 - n_cvx_i] = prob.ucons[k]
+
+                res[i*(n_cvx_i) + k + 4 - n_cvx_i] = MC_g_out_vec[i][k].cc + MC_g_out_vec[i][k].cc_grad' * (x_orig .- LBP_linpoints[i])
+                #@show i*(n_cvx_i) + k + 4 - n_cvx_i
+                lcons[i*(n_cvx_i) + k + 4 - n_cvx_i] = prob.lcons[k]
+                ucons[i*(n_cvx_i) + k + 4 - n_cvx_i] = +Inf
             end
         end
-    end
+    end     
 
     u0 = collect(mid(host_set))
     push!(u0, MC_f_out_vec[1].Intv.hi)
@@ -66,13 +80,12 @@ function construct_MC_LBP(prob, host_set, num_linearizations::Int64)
 
     # 3. Formulate the LP problem:
     MC_LP_fun = OptimizationFunction(obj_f, Optimization.AutoForwardDiff(); cons = cons)
-    
-    OptimizationProblem(MC_LP_fun, u0, prob.p; lcons = fill(-Inf, num_linearizations), ucons = zeros(num_linearizations), lb, ub) 
+    OptimizationProblem(MC_LP_fun, u0, prob.p; lb, ub, lcons, ucons) 
 end
 
-function get_LBD(prob, host_set, routine::McCormickLP{A, B}) where {A, B}
-    MC_LP_prob = construct_MC_LBP(prob, host_set, routine.num_linearizations)
-    sol_lbd = solve(MC_LP_prob, routine.alg)
+function get_LBD(prob, host_set, LBD_routine::McCormickLP{A, B}) where {A, B}
+    MC_LP_prob = construct_MC_LBP(prob, host_set, LBD_routine.num_linearizations)
+    sol_lbd = solve(MC_LP_prob, LBD_routine.alg)
     if SciMLBase.successful_retcode(sol_lbd)
         @debug "LBD: $(only(sol_lbd.objective))"
         return SubProblemSolution(OPTIMAL, only(sol_lbd.objective), sol_lbd.u[1:end-1])

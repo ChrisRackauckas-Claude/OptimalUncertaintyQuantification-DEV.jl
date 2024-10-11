@@ -34,7 +34,7 @@ function global_solve(prob::OptimizationProblem, alg::SpatialBABOptimizer{A,B,C,
         # 4. Get current node
         current_node = dequeue!(bab_tree.node_list)
         
-        # 5. Solve upper bounding problem.\
+        # 5. Solve upper bounding problem.
         sol_ubd = get_UBD(prob, current_node.host_set, UBD_routine)
         @set! current_node.ubd = sol_ubd.bound
         
