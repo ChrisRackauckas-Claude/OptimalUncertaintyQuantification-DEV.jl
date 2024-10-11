@@ -27,18 +27,4 @@ alg = SpatialBABOptimizer(;
     abstol =  1e-6
 )
 
-using DataStructures
-
-sol = solve(prob, Ipopt.Optimizer())
-
-x = [x0; 6.0]
-
-
-# %% 
-using McCormick
-using Setfield
-using DataStructures
-
-# %%
-host_set = current_node.host_set
-num_linearizations = LBD_routine.num_linearizations
+global_sol, bab_tree = SpatialBranchAndBound.global_solve(prob, alg)

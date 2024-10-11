@@ -8,6 +8,7 @@ end
 # Function without wrapper for any alg compatible with Optimization.jl
 function get_UBD(prob::OptimizationProblem, host_set, alg)
     _prob = remake(prob; lb = inf.(host_set), ub = sup.(host_set), u0 = collect(mid(host_set)))
+    Main._deb_2 = _prob
     sol_ubd = solve(_prob, alg)
     if SciMLBase.successful_retcode(sol_ubd)
         @debug "UBD: $(only(sol_ubd.objective))"

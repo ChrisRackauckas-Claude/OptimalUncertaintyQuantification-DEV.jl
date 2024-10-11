@@ -26,7 +26,7 @@ function global_solve(prob::OptimizationProblem, alg::SpatialBABOptimizer{A,B,C,
         bab_tree.num_iters += 1
         @debug "Iteration: $(bab_tree.num_iters)"
         # 2. Fathom    
-        fathom!(bab_tree)
+        #fathom!(bab_tree)
         
         # 3. Update global lower bound
         set_global_lbd!(bab_tree)
