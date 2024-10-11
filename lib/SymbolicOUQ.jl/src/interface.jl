@@ -117,9 +117,43 @@ function countdeps(constraints, m)
     return dep_N
 end
 
+function canonical_momentize(cstrs, m)
+     for deptuple in m.dep 
+        if length(deptuple) > 1 
+            continue # would require solving the roots of a multidimensional polynomial
+        end
+        var = deptuple[1]
+        flag = Ref(false)
+        function indicator(ex)
+            flag[] = true 
+            ex 
+        end
+        has𝔼 = []
+        has_floating_x = []
+        for cstr in cstrs
+            @variables placeholder
+            @show var
+            flag[] = false
+            mex = simplify(cstr, @rule (~f::(f->f isa 𝔼))($var, ~u) => indicator(placeholder))
+            mex2 = simplify(mex, @rule (~f::(f->f isa 𝔼))(var^~k, ~u) => indicator(placeholder))
+            push!(has𝔼, flag[])
+            flag[] = false
+            simplify(mex2, @rule var => indicator(var))
+            push!(has_floating_x, flag[])
+            flag[] = false
+        end
+        if !all((!).(has𝔼) .| ((!).(has_floating_x)))
+            continue
+        end
+        
+     end
+end
+
+# if every mention is in expectation of x^k and x is independent of everything else then enable CANONICAL MOMEEEEENNNNTSSSSSSSSS!!!!!
 function expand_ouq(s::OUQSystem; name)
     cstrs = s.admissible.cstrs
     dep_N = countdeps(cstrs, s.admissible.measure)
+    cstrs = canonical_momentize(cstrs, s.admissible.measure)
 
     wm = winklerize_measure(s.admissible.measure, dep_N)
     symbolic_measure = product_measure(wm)
@@ -132,4 +166,3 @@ function expand_ouq(s::OUQSystem; name)
             winklerized_cstrs
         ], name=name)
 end
-
