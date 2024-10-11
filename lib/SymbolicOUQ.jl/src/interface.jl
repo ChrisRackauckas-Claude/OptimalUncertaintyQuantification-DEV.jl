@@ -58,10 +58,11 @@ function _build_submeasure(vars::Vector, tup::Tuple, N::Int)
         bds = getbounds(var)
         supports = (@variables ($s)[1:N], [bounds=bds])[1]
     else
-        supports = [[let si=gensym(name(v)); bds=getbounds(v); (@variables ($si), [bounds=bds])[1] end for v ∈ tup] for i=1:N]
+        supports = [[let si=gensym(Symbol(v)); bds=getbounds(v); (@variables ($si), [bounds=bds])[1] end for v ∈ tup] for i=1:N]
     end
     w = gensym("w")
-    weights = (@variables ($w)[1:N])[1]
+    wis = (@variables ($w)[1:N-1], [bounds=(0.0,1.0)])[1]
+    weights = [wis; 1-sum(wis)]
 
     return DiracMeasure(supports, weights)
 end
@@ -69,24 +70,29 @@ end
 function winklerize_measure(s::SymbolicMeasure, N::Int)
     # todo: check nonoverlapping
     dep_structure = dependency_structure(s)
+    @show dep_structure
     if length(dep_structure) == 1
         return _build_submeasure(vars(s), dep_structure[1], N)
     end
     return JointMeasure(([_build_submeasure(vars(s), dep, N) for dep in dep_structure]..., ))
 end
 
-function _winklerized_exp(μ::JointMeasure, i)
-    return reduce(vcat, _winklerized_exp(m, i) for m ∈ μ.measures)
-end
-function _winklerized_exp(μ::DiracMeasure, i)
-    if length(size(μ.support)) > 1
-        return Symbolics.scalarize(μ.support[i] .* μ.weight[i])
-    else 
-        return Symbolics.scalarize(μ.support[i] .* μ.weight[i])
+weight_constraint(μ::DiracMeasure) = [sum(weights(μ)[1:end-1]) ≲ 1.0]
+weight_constraint(μ::JointMeasure) = reduce(vcat, map(weight_constraint, μ.measures))
+
+
+product_measure(μ::DiracMeasure) = μ
+function product_measure(μ::JointMeasure)
+    support = []
+    weight = []
+    for swp in Iterators.product(map(m->[(m.support[i],w) for (i,w) ∈ enumerate(m.weight)], product_measure.(μ.measures))...)
+        push!(support,((first.(swp))...,))
+        push!(weight,reduce(*, last.(swp)))
     end
+    return DiracMeasure(support, weight)
 end
-function winklerized_exp(f, μ)
-    return sum(f(_winklerized_exp(μ, i)...,) for (i,s) ∈ enumerate(eachrow(μ.support)))
+function winklerized_exp(f, μ::DiracMeasure)
+    return sum(f(μ.support[i]) * μ.weight[i] for (i,s) ∈ enumerate(eachrow(μ.support)))
 end
 
 winklerize(expr, s::SymbolicMeasure, μ::Measure) = 
@@ -104,12 +110,15 @@ end
 function expand_ouq(s::OUQSystem; name)
     cstrs = s.admissible.cstrs
     N = length(cstrs) + 1 # TODO preprocess cstrs
-    symbolic_measure = winklerize_measure(s.admissible.measure, N)
-    vars = [weights(symbolic_measure); supports(symbolic_measure)]
+    wm = winklerize_measure(s.admissible.measure, N)
+    symbolic_measure = product_measure(wm)
+    winklerized_cstrs = Symbolics.scalarize.(reduce(vcat, map(c->expand_exp(c, s.admissible.measure, symbolic_measure), s.admissible.cstrs)))
+    vars = sort(unique(reduce(vcat, get_variables.(winklerized_cstrs))); by=Symbol)
     return OptimizationSystem(-first(expand_exp(s.objective, s.admissible.measure, symbolic_measure)), vars, [];
-        constraints=[
-            Symbolics.scalarize(sum(weights(symbolic_measure))) ~ 1;
-            reduce(vcat, map(c->expand_exp(c, s.admissible.measure, symbolic_measure), s.admissible.cstrs))
+        constraints=Union{Equation, Inequality}[
+            #Symbolics.scalarize(sum(weights(symbolic_measure))) ~ 1;
+            weight_constraint(wm);
+            winklerized_cstrs
         ], name=name)
 end
 
