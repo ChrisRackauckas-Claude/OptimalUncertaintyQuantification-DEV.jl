@@ -14,7 +14,8 @@ function propagate_McCormick(prob, host_set, x, N)
     
     # Propagate McCormick objects through objective and constraint functions: 
     MC_f_out = prob.f(MC_f_in, prob.p) # Output McCormick. 
-    MC_g_out = Vector{MC{N, Diff}}(undef, length(prob.lcons)) # preallocate
+    num_cons = isnothing(prob.lcons) ? 0 : length(prob.lcons) 
+    MC_g_out = Vector{MC{N, Diff}}(undef, num_cons) # preallocate
     
     prob.f.cons(MC_g_out, MC_g_in, prob.p)
 
@@ -23,7 +24,7 @@ end
 
 function construct_MC_LBP(prob, host_set, num_linearizations::Int64)
     N = length(prob.u0)
-    M = length(prob.lcons)
+    M = isnothing(prob.lcons) ? 0 : length(prob.lcons) 
     # Assume we use the same linearization points for convexifying the constraints and the objective
     LBP_linpoints = LinRange(inf.(host_set), sup.(host_set), num_linearizations)
 

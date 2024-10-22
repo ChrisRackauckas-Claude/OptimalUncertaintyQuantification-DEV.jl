@@ -91,7 +91,12 @@ end
     
 DefaultSubProblemSolution() = SubProblemSolution(; retcode = UNDEFINED, bound = NaN, solution = NaN)
 function test_feasibility(x, prob)
-    res = Vector{eltype(prob.u0)}(undef, length(prob.lcons))
-    prob.f.cons(res, x, prob.p)
-    all(x .<= prob.ub) && all(x .>= prob.lb) && all(res .<= prob.ucons) && all(res .>= prob.lcons)
+    num_cons = isnothing(prob.lcons) ? 0 : length(prob.lcons) 
+    res = Vector{eltype(prob.u0)}(undef, num_cons)
+    if num_cons == 0 # Potentially dispatch here.
+        return all(x .<= prob.ub) && all(x .>= prob.lb)
+    else
+        prob.f.cons(res, x, prob.p)
+        return all(x .<= prob.ub) && all(x .>= prob.lb) && all(res .<= prob.ucons) && all(res .>= prob.lcons)
+    end
 end
