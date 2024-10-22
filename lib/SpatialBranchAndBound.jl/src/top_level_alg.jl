@@ -24,7 +24,7 @@ function global_solve(prob::OptimizationProblem, alg::SpatialBABOptimizer{A,B,C,
     
     while !converged(bab_tree)
         bab_tree.num_iters += 1
-        @debug "Iteration: $(bab_tree.num_iters)"
+        @show "Iteration: $(bab_tree.num_iters)"
         # 2. Fathom    
         #fathom!(bab_tree)
         
