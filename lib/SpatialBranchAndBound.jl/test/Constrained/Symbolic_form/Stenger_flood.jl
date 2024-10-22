@@ -27,6 +27,6 @@ alg = SpatialBABOptimizer(;
     abstol =  1e-2
 )
 
-ENV["JULIA_DEBUG"] = "SpatialBranchAndBound"
+#ENV["JULIA_DEBUG"] = "SpatialBranchAndBound"
 
 global_sol, bab_tree = SpatialBranchAndBound.global_solve(prob, alg)

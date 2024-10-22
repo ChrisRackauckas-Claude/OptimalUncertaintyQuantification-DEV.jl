@@ -2,6 +2,8 @@ using Optimization, OptimizationMOI, OptimizationOptimJL, Ipopt
 using ForwardDiff
 using Test
 
+# Original example: https://github.com/GAMS-dev/gamsworld/ GLOBALLIB benchmark suite
+
 obj_f(x, p=nothing) = sin(11*x[1]) + cos(13*x[1]) - sin(17*x[1]) - cos(19*x[1])
 xL = [-2.0]
 xU = [5.0]

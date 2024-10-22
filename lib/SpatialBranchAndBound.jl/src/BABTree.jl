@@ -35,7 +35,7 @@ function fathom!(bab_tree)
     for node in bab_tree.node_list
         if node.first.lbd >= bab_tree.global_ubd
             delete!(bab_tree.node_list, node.first)
-            @debug "Fathoming: $(node)"
+            @show "Fathoming: $(node)"
         end
     end
 end
@@ -48,13 +48,13 @@ function set_global_lbd!(bab_tree)
     global_lbd = get_global_lbd(bab_tree)
     if global_lbd > bab_tree.global_lbd
         bab_tree.global_lbd = global_lbd
-        @debug "New LBD: $(bab_tree.global_lbd)"
+        @show "New LBD: $(bab_tree.global_lbd)"
     end
 end   
 
 function set_global_ubd!(bab_tree, bound, solution)
     if bound < bab_tree.global_ubd
-        @debug "New UBD: $(bound)"
+        @show "New UBD: $(bound)"
         bab_tree.global_ubd = bound
         bab_tree.global_sol = solution 
     end
@@ -62,13 +62,13 @@ end
 
 function converged(bab_tree)
     if bab_tree.global_ubd - bab_tree.global_lbd < bab_tree.abstol
-        @debug "Converged to ϵ-optimality"
+        @show "Converged to ϵ-optimality"
         return true
     elseif isempty(bab_tree.node_list)
-        @debug "All nodes explored"
+        @show "All nodes explored"
         return true
     elseif bab_tree.num_iters >= bab_tree.max_iters
-        @info "Max iterations reached"
+        @show "Max iterations reached"
         return true
     end
     return false

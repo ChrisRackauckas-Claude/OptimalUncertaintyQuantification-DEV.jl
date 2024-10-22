@@ -97,7 +97,7 @@ alg = SpatialBABOptimizer(;
     abstol =  1e-2
 )
 
-#ENV["JULIA_DEBUG"] = "SpatialBranchAndBound"
+##ENV["JULIA_DEBUG"] = "SpatialBranchAndBound"
 ENV["JULIA_DEBUG"] = ""
 
 
