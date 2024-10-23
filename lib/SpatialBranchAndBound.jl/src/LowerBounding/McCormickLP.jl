@@ -17,7 +17,7 @@ function propagate_McCormick(prob, host_set, x, N)
     num_cons = isnothing(prob.lcons) ? 0 : length(prob.lcons) 
     MC_g_out = Vector{MC{N, Diff}}(undef, num_cons) # preallocate
     
-    prob.f.cons(MC_g_out, MC_g_in, prob.p)
+    num_cons > 0 && prob.f.cons(MC_g_out, MC_g_in, prob.p)
 
     return MC_f_out, MC_g_out
 end
@@ -89,13 +89,13 @@ function construct_MC_LBP(prob, host_set, num_linearizations::Int64)
     push!(ub, Inf)
 
     # 3. Formulate the LP problem:
+    #Main._deb_1 = (; obj_f, cons, u0, prob.p, lb, ub, lcons, ucons)
     MC_LP_fun = OptimizationFunction(obj_f, Optimization.AutoForwardDiff(); cons = cons)
     OptimizationProblem(MC_LP_fun, u0, prob.p; lb, ub, lcons, ucons) 
 end
 
 function get_LBD(prob, host_set, LBD_routine::McCormickLP{A, B}) where {A, B}
     MC_LP_prob = construct_MC_LBP(prob, host_set, LBD_routine.num_linearizations)
-    #Main._deb_1 = MC_LP_prob
     sol_lbd = solve(MC_LP_prob, LBD_routine.alg)
     if SciMLBase.successful_retcode(sol_lbd)
         @debug "LBD: $(only(sol_lbd.objective))"
