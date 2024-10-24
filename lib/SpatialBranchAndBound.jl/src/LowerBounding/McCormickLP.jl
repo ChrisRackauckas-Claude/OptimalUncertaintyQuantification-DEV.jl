@@ -58,11 +58,11 @@ function construct_MC_LBP(prob, host_set, num_linearizations::Int64)
 
             # TODO: Can potentially put the constraint equations separately incase we want different numbers of linearizations: 
             # g <= ucons
-            for k in 1:M # k indexes the number of constraints
+#=             for k in 1:M # k indexes the number of constraints
                 push!(res_loc, MC_g_out_vec[i][k].cv + MC_g_out_vec[i][k].cv_grad' * (x_orig .- LBP_linpoints[i]))# - prob.ucons[k]
 
                 push!(res_loc, MC_g_out_vec[i][k].cc + MC_g_out_vec[i][k].cc_grad' * (x_orig .- LBP_linpoints[i]))
-            end
+            end =#
         end
         #@show res_loc, typeof(res_loc)
         res .= res_loc
@@ -72,13 +72,13 @@ function construct_MC_LBP(prob, host_set, num_linearizations::Int64)
         push!(lcons, -Inf)
         push!(ucons, 0.0)
 
-        for k in 1:M # k indexes the number of constraints
+#=         for k in 1:M # k indexes the number of constraints
             push!(lcons, -Inf)
             push!(ucons, prob.ucons[k])
 
             push!(lcons, prob.lcons[k])
             push!(ucons, +Inf)
-        end
+        end =#
     end
 
     u0 = collect(mid(host_set))

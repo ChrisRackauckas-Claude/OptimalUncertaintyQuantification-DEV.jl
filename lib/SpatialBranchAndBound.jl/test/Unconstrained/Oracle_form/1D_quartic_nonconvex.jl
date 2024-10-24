@@ -68,7 +68,7 @@ alg = SpatialBABOptimizer(;
     abstol =  1e-6
 )
 
-@run global_sol, bab_tree = SpatialBranchAndBound.global_solve(prob, alg)
+global_sol, bab_tree = SpatialBranchAndBound.global_solve(prob, alg)
 
 prob1 = _deb_1
 opt_u0 = prob1.u0
