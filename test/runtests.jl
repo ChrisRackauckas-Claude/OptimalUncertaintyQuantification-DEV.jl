@@ -19,10 +19,10 @@ function activate_subpkg_env(subpkg)
     Pkg.instantiate()
 end
 
-if GROUP == "All" || GROUP == "Core"
+#= if GROUP == "All" || GROUP == "Core"
     dev_subpkg("SpatialBranchAndBound")
     dev_subpkg("CanonicalMoments")
-end
+end =#
 
 @time begin
     if GROUP == "All" || GROUP == "Core"
