@@ -1,4 +1,4 @@
-name: CI
+name: "Tests"
 on:
   pull_request:
     branches:
@@ -13,7 +13,6 @@ on:
 jobs:
   test:
     name: "Tests"
-    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
@@ -26,4 +25,5 @@ jobs:
     with:
       julia-version: "${{ matrix.version }}"
       group: "${{ matrix.group }}"
+      continue-on-error: true
     secrets: "inherit"
