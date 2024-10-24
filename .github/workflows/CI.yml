@@ -22,8 +22,8 @@ jobs:
           - CanonicalMoments
         version:
           - '1'
-      uses: "SciML/.github/.github/workflows/tests.yml@v1"
-      with:
-        julia-version: "${{ matrix.version }}"
-        group: "${{ matrix.group }}"
-      secrets: "inherit"
+    uses: "SciML/.github/.github/workflows/tests.yml@v1"
+    with:
+      julia-version: "${{ matrix.version }}"
+      group: "${{ matrix.group }}"
+    secrets: "inherit"
