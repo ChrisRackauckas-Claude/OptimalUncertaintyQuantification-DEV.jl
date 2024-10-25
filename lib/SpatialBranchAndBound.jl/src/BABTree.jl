@@ -31,12 +31,11 @@ function initialize_bab_tree(prob::OptimizationProblem; abstol, max_iters)
     BABTree(; node_list, global_lbd = -Inf, global_ubd = Inf, global_sol = fill(NaN, length(prob.u0)), abstol, num_iters = 0, max_iters)
 end
 
-
 function fathom!(bab_tree)
     for node in bab_tree.node_list
         if node.first.lbd >= bab_tree.global_ubd
             delete!(bab_tree.node_list, node.first)
-            @debug "Fathoming: $(node)"
+            @show "Fathoming: $(node)"
         end
     end
 end
@@ -49,13 +48,13 @@ function set_global_lbd!(bab_tree)
     global_lbd = get_global_lbd(bab_tree)
     if global_lbd > bab_tree.global_lbd
         bab_tree.global_lbd = global_lbd
-        @debug "New LBD: $(bab_tree.global_lbd)"
+        @show "New LBD: $(bab_tree.global_lbd)"
     end
 end   
 
 function set_global_ubd!(bab_tree, bound, solution)
     if bound < bab_tree.global_ubd
-        @debug "New UBD: $(bound)"
+        @show "New UBD: $(bound)"
         bab_tree.global_ubd = bound
         bab_tree.global_sol = solution 
     end
@@ -63,13 +62,13 @@ end
 
 function converged(bab_tree)
     if bab_tree.global_ubd - bab_tree.global_lbd < bab_tree.abstol
-        @debug "Converged to ϵ-optimality"
+        @show "Converged to ϵ-optimality"
         return true
     elseif isempty(bab_tree.node_list)
-        @debug "All nodes explored"
+        @show "All nodes explored"
         return true
     elseif bab_tree.num_iters >= bab_tree.max_iters
-        @info "Max iterations reached"
+        @show "Max iterations reached"
         return true
     end
     return false
@@ -92,5 +91,12 @@ end
     
 DefaultSubProblemSolution() = SubProblemSolution(; retcode = UNDEFINED, bound = NaN, solution = NaN)
 function test_feasibility(x, prob)
-    all(x .<= prob.ub) && all(x .>= prob.lb)
+    num_cons = isnothing(prob.lcons) ? 0 : length(prob.lcons) 
+    res = Vector{eltype(prob.u0)}(undef, num_cons)
+    if num_cons == 0 # Potentially dispatch here.
+        return all(x .<= prob.ub) && all(x .>= prob.lb)
+    else
+        prob.f.cons(res, x, prob.p)
+        return all(x .<= prob.ub) && all(x .>= prob.lb) && all(res .<= prob.ucons) && all(res .>= prob.lcons)
+    end
 end

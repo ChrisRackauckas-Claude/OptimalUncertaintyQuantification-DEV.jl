@@ -24,9 +24,9 @@ function global_solve(prob::OptimizationProblem, alg::SpatialBABOptimizer{A,B,C,
     
     while !converged(bab_tree)
         bab_tree.num_iters += 1
-        @debug "Iteration: $(bab_tree.num_iters)"
+        @show "Iteration: $(bab_tree.num_iters)"
         # 2. Fathom    
-        fathom!(bab_tree)
+        #fathom!(bab_tree)
         
         # 3. Update global lower bound
         set_global_lbd!(bab_tree)
@@ -34,7 +34,7 @@ function global_solve(prob::OptimizationProblem, alg::SpatialBABOptimizer{A,B,C,
         # 4. Get current node
         current_node = dequeue!(bab_tree.node_list)
         
-        # 5. Solve upper bounding problem.\
+        # 5. Solve upper bounding problem.
         sol_ubd = get_UBD(prob, current_node.host_set, UBD_routine)
         @set! current_node.ubd = sol_ubd.bound
         

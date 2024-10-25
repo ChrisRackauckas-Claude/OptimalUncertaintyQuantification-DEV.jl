@@ -1,0 +1,29 @@
+name: "Tests"
+on:
+  pull_request:
+    branches:
+      - main
+    paths-ignore:
+      - 'docs/**'
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - 'docs/**'
+jobs:
+  test:   
+    name: "Tests"
+    strategy:
+      fail-fast: false
+      matrix:
+        group:
+          - SpatialBranchAndBound
+          - CanonicalMoments
+        version:
+          - '1'
+    uses: "SciML/.github/.github/workflows/tests.yml@v1"
+    with:
+      julia-version: "${{ matrix.version }}"
+      group: "${{ matrix.group }}"
+      continue-on-error: true
+    secrets: "inherit"
