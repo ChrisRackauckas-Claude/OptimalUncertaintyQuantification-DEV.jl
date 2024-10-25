@@ -1,27 +1,19 @@
 using SafeTestsets, Pkg
 using Test
 
+using OptimalUncertaintyQuantification
+
 # OVERALL TESTS: 
 @safetestset "Moore Greitzer" begin include("ODESystems/Moore_Greitzer/OptimizationProblem.jl") end
 
 # SUBPACKAGE TESTS
 const GROUP = get(ENV, "GROUP", "All")
 
-function dev_subpkg(subpkg)
-    subpkg_path = joinpath(dirname(@__DIR__), "lib", subpkg)
-    Pkg.develop(PackageSpec(path = subpkg_path))
-end
 
-function activate_subpkg_env(subpkg)
-    subpkg_path = joinpath(dirname(@__DIR__), "lib", subpkg)
-    Pkg.activate(subpkg_path)
-    Pkg.develop(PackageSpec(path = subpkg_path))
-    Pkg.instantiate()
-end
 
 if GROUP == "All" || GROUP == "Core"
-    dev_subpkg("SpatialBranchAndBound")
-    dev_subpkg("CanonicalMoments")
+    dev_subpkg("SpatialBranchAndBound.jl")
+    dev_subpkg("CanonicalMoments.jl")
 end
 
 @time begin
