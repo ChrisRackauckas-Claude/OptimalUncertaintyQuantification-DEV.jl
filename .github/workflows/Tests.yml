@@ -11,7 +11,7 @@ on:
     paths-ignore:
       - 'docs/**'
 jobs:
-  test:
+  test:   
     name: "Tests"
     strategy:
       fail-fast: false

@@ -42,8 +42,8 @@ function construct_MC_LBP(prob, host_set, num_linearizations::Int64)
     n_cvx_i = 2M+1 # Number of convexification constraints per linearization point
     n_cvx_all = n_cvx_i*num_linearizations # Total number of convexification constraints
     
-    lcons = Vector{eltype(prob.lcons)}() # fill(-Inf, n_cvx_all)
-    ucons = Vector{eltype(prob.lcons)}() # zeros(n_cvx_all)
+    lcons = Vector{eltype(prob.u0)}() # fill(-Inf, n_cvx_all) eltype(prob.lcons) doesn't work because of unconstrained `nothing` case.
+    ucons = Vector{eltype(prob.u0)}() # zeros(n_cvx_all)
 
     # 2. Closure for the constraint function: 
     cons = function(res, x, p)
@@ -58,13 +58,12 @@ function construct_MC_LBP(prob, host_set, num_linearizations::Int64)
 
             # TODO: Can potentially put the constraint equations separately incase we want different numbers of linearizations: 
             # g <= ucons
-#=             for k in 1:M # k indexes the number of constraints
+            for k in 1:M # k indexes the number of constraints
                 push!(res_loc, MC_g_out_vec[i][k].cv + MC_g_out_vec[i][k].cv_grad' * (x_orig .- LBP_linpoints[i]))# - prob.ucons[k]
 
                 push!(res_loc, MC_g_out_vec[i][k].cc + MC_g_out_vec[i][k].cc_grad' * (x_orig .- LBP_linpoints[i]))
-            end =#
+            end
         end
-        #@show res_loc, typeof(res_loc)
         res .= res_loc
     end     
 
@@ -72,13 +71,13 @@ function construct_MC_LBP(prob, host_set, num_linearizations::Int64)
         push!(lcons, -Inf)
         push!(ucons, 0.0)
 
-#=         for k in 1:M # k indexes the number of constraints
+        for k in 1:M # k indexes the number of constraints
             push!(lcons, -Inf)
             push!(ucons, prob.ucons[k])
 
             push!(lcons, prob.lcons[k])
             push!(ucons, +Inf)
-        end =#
+        end
     end
 
     u0 = collect(mid(host_set))
@@ -89,7 +88,6 @@ function construct_MC_LBP(prob, host_set, num_linearizations::Int64)
     push!(ub, Inf)
 
     # 3. Formulate the LP problem:
-    #Main._deb_1 = (; obj_f, cons, u0, prob.p, lb, ub, lcons, ucons)
     MC_LP_fun = OptimizationFunction(obj_f, Optimization.AutoForwardDiff(); cons = cons)
     OptimizationProblem(MC_LP_fun, u0, prob.p; lb, ub, lcons, ucons) 
 end
