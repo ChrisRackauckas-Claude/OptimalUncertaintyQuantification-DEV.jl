@@ -4,7 +4,6 @@ authors = ["Avinash Subramanian (JuliaHub), Benjamin Chung (JuliaHub), Christoph
 version = "1.0.0"
 
 [deps]
-CanonicalMoments = "58d2c334-1a3c-4862-bb37-9012b9e58a38"
 DataStructures = "864edb3b-99cc-5e75-8d2d-829cb0a9cfe8"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 IntervalArithmetic = "d1acc4aa-44c8-5952-acd4-ba5d80a2a253"
@@ -21,7 +20,6 @@ ReachabilityAnalysis = "1e97bd63-91d1-579d-8e8d-501d2b57c93f"
 Reexport = "189a3867-3050-52da-a836-e630ba90ab69"
 SafeTestsets = "1bc83da4-3b8d-516f-aca4-4fe02f6d838f"
 Setfield = "efcf1570-3423-57d1-acb7-fd33fddbac46"
-SpatialBranchAndBound = "53ae7ec7-eb38-4214-b1c5-4eaf32291b8f"
 TaylorModels = "314ce334-5f6e-57ae-acf6-00b6e903104a"
 
 [extras]
