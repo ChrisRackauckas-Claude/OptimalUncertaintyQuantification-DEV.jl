@@ -69,10 +69,4 @@ alg = SpatialBABOptimizer(;
 )
 
 global_sol, bab_tree = SpatialBranchAndBound.global_solve(prob, alg)
-
-prob1 = _deb_1
-opt_u0 = prob1.u0
-
-#= prob1.f(opt_u0, prob1.p)
-res = Vector{Float64}(undef, length(prob1.lcons))
-prob1.f.cons(res, prob1.u0, prob1.p) =#
+@test isapprox(only(global_sol), 1.4143898, atol = 1e-6) || isapprox(only(global_sol), -1.414, atol = 1e-3)

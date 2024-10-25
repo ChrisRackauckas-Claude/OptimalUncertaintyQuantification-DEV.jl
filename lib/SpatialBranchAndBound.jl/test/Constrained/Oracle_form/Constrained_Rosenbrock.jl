@@ -14,7 +14,6 @@ prob = OptimizationProblem(opt_f, x0, _p, lb = xL, ub = xU, lcons = [-Inf, -1.0]
 
 # %%: Using SpatialBranchAndBound: 
 using SpatialBranchAndBound
-exportall(SpatialBranchAndBound)
 
 ipopt_silent = OptimizationMOI.MOI.OptimizerWithAttributes(Ipopt.Optimizer,"print_level" => 0)
 alg = SpatialBABOptimizer(;
