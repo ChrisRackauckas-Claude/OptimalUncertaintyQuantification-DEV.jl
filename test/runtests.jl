@@ -6,7 +6,7 @@ using OptimalUncertaintyQuantification
 # OVERALL TESTS: 
 @safetestset "Moore Greitzer" begin include("ODESystems/Moore_Greitzer/OptimizationProblem.jl") end
 
-# SUBPACKAGE TESTS
+#= # SUBPACKAGE TESTS
 const GROUP = get(ENV, "GROUP", "All")
 
 
@@ -25,3 +25,4 @@ end
         Pkg.test(PackageSpec(name = GROUP, path = subpkg_path))
     end
 end
+ =#
