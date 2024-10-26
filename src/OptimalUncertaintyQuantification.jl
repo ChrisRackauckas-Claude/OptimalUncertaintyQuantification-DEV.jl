@@ -7,11 +7,11 @@ dev_subpkg("SpatialBranchAndBound.jl")
 dev_subpkg("CanonicalMoments.jl")
 
 using Pkg
-Pkg.resolve()
+Pkg.instantiate()
 
 using Reexport
 
 @reexport using CanonicalMoments
 @reexport using SpatialBranchAndBound
 
-end
+end # module
