@@ -6,6 +6,9 @@ include("pkg_utils.jl")
 dev_subpkg("SpatialBranchAndBound.jl")
 dev_subpkg("CanonicalMoments.jl")
 
+using Pkg
+Pkg.resolve()
+
 using Reexport
 
 @reexport using CanonicalMoments
