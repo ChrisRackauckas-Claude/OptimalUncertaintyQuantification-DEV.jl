@@ -1,4 +1,6 @@
 using ModelingToolkit, Symbolics, OptimizationMOI, Ipopt
+using OptimalUncertaintyQuantification
+
 unks = Symbolics.@variables begin
     x[1:2], [bounds=(49.0,51.0)]
     y[1], [bounds=(0.0,1.0)]
@@ -18,7 +20,7 @@ using OptimalUncertaintyQuantification
 
 ipopt_silent = OptimizationMOI.MOI.OptimizerWithAttributes(Ipopt.Optimizer,"print_level" => 0)
 alg = SpatialBABOptimizer(;
-    LBD_routine = McCormickLP(ipopt_silent, 40),
+    LBD_routine = McCormickLP(ipopt_silent, 12),
     UBD_routine = ipopt_silent,
     branching_strategy = BreadthFirstSearch(),
     node_selection_strategy = HighestLBD(),
@@ -29,4 +31,8 @@ alg = SpatialBABOptimizer(;
 
 #ENV["JULIA_DEBUG"] = "SpatialBranchAndBound"
 
-global_sol, bab_tree = SpatialBranchAndBound.global_solve(prob, alg)
+try 
+    global_sol, bab_tree = SpatialBranchAndBound.global_solve(prob, alg)
+catch e
+    @warn "Failed to solve the problem $e"
+end

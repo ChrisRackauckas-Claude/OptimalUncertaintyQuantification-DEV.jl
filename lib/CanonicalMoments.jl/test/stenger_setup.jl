@@ -1,3 +1,5 @@
+using OptimalUncertaintyQuantification
+
 # Example from Stenger, J., Gamboa, F., Keller, M., and Iooss, B., “OPTIMAL UNCERTAINTY QUANTIFICATION OF A RISK MEASUREMENT FROM A THERMAL-HYDRAULIC CODE USING CANONICAL MOMENTS,” International Journal for Uncertainty Quantification, Vol. 10, No. 1, 2020. https://doi.org/10.1615/Int.J.UncertaintyQuantification.2020030800
 # results computed via Stenger's python code https://github.com/JeromeStenger/canonicalOUQ
 

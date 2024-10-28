@@ -4,13 +4,20 @@ using Test
 using OptimalUncertaintyQuantification
 
 # SUBPACKAGE TESTS
-const GROUP = get(ENV, "GROUP", "Main")
+const GROUP = get(ENV, "GROUP", "All")
 
 @time begin
-    if GROUP == "Main"
+    if GROUP == "All"
         # OVERALL TESTS: 
+        @info "Testing top level package"
         @safetestset "Moore Greitzer" begin include("ODESystems/Moore_Greitzer/OptimizationProblem.jl") end
-    else
+
+        @info "Testing SpatialBranchAndBound.jl"
+        include(joinpath(dirname(@__DIR__), "lib/SpatialBranchAndBound.jl/test/runtests.jl"))
+
+        @info "Testing CanonicalMoments.jl"
+        include(joinpath(dirname(@__DIR__), "lib/CanonicalMoments.jl/test/runtests.jl"))
+    else # Parallelization only in v1.12
         subpkg_test_path = joinpath(dirname(@__DIR__), "lib", GROUP*".jl/test/runtests.jl")
         include(subpkg_test_path)
     end

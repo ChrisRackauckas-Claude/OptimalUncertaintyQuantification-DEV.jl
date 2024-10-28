@@ -1,4 +1,5 @@
 using TestItemRunner
+using OptimalUncertaintyQuantification
 
 @run_package_tests verbose = true
 

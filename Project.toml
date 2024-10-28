@@ -34,6 +34,7 @@ Setfield = "efcf1570-3423-57d1-acb7-fd33fddbac46"
 Symbolics = "0c5d862f-8b57-4792-8d23-62f2024744c7"
 TaylorModels = "314ce334-5f6e-57ae-acf6-00b6e903104a"
 TaylorSeries = "6aa5eb33-94cf-58f4-a9d0-e4b2c4fc25ea"
+TestItemRunner = "f8b46487-2199-4994-9208-9a1283c18c0a"
 
 [extras]
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"

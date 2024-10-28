@@ -1,4 +1,4 @@
-using Optimization, SpatialBranchAndBound, IntervalArithmetic
+using Optimization, OptimalUncertaintyQuantification, IntervalArithmetic
 using Test
 using ForwardDiff
 
