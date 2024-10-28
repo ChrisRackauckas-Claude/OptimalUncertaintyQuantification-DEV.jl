@@ -17,8 +17,9 @@ jobs:
       fail-fast: false
       matrix:
         group:
-          - SpatialBranchAndBound
-          - CanonicalMoments
+          - All
+          #- SpatialBranchAndBound Add when Julia v1.12 is released
+          #- CanonicalMoments
         version:
           - '1'
     uses: "SciML/.github/.github/workflows/tests.yml@v1"

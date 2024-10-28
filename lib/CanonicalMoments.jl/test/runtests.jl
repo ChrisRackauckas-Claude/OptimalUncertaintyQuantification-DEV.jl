@@ -1,10 +1,12 @@
-using TestItemRunner
+using OptimalUncertaintyQuantification
+using SafeTestsets
+using Test
 
-@run_package_tests verbose = true
+#@run_package_tests verbose = true
 
-@testitem "Root Domain Restriction" begin
+@safetestset "Root Domain Restriction" begin
     using IntervalArithmetic
-    import CanonicalMoments: domain_restrict
+    import OptimalUncertaintyQuantification.CanonicalMoments: domain_restrict
 
     lb = 0.0; ub = 1.0
     @test domain_restrict([-1.0], lb, ub) == []
@@ -42,9 +44,9 @@ using TestItemRunner
 
 end
 
-@testitem "Equality Constraints" begin
+@safetestset "Equality Constraints" begin
     using IntervalArithmetic
-    import CanonicalMoments: moments_to_canonical, canonical_to_position
+    import OptimalUncertaintyQuantification.CanonicalMoments: moments_to_canonical, canonical_to_position
 
     include("stenger_setup.jl")
 

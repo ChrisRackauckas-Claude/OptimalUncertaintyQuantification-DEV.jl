@@ -19,7 +19,7 @@ prob = OptimizationProblem(optprob, x0, [], lb = xL, ub = xU, lcons = [-Inf], uc
 #sol = solve(prob, Ipopt.Optimizer())
 
 # %% 
-using SpatialBranchAndBound
+using OptimalUncertaintyQuantification
 #exportall(SpatialBranchAndBound)
 
 ipopt_silent = OptimizationMOI.MOI.OptimizerWithAttributes(Ipopt.Optimizer,"print_level" => 0)

@@ -1,27 +1,32 @@
 using SafeTestsets, Pkg
 using Test
 
-# OVERALL TESTS: 
-@safetestset "Moore Greitzer" begin include("ODESystems/Moore_Greitzer/OptimizationProblem.jl") end
+using OptimalUncertaintyQuantification
 
 # SUBPACKAGE TESTS
 const GROUP = get(ENV, "GROUP", "All")
 
-function dev_subpkg(subpkg)
-    subpkg_path = joinpath(dirname(@__DIR__), "lib", subpkg)
-    Pkg.develop(PackageSpec(path = subpkg_path))
+@time begin
+    if GROUP == "All"
+        # OVERALL TESTS: 
+        @info "Testing top level package"
+        @safetestset "Moore Greitzer" begin include("ODESystems/Moore_Greitzer/OptimizationProblem.jl") end
+
+        @info "Testing SpatialBranchAndBound.jl"
+        include(joinpath(dirname(@__DIR__), "lib/SpatialBranchAndBound.jl/test/runtests.jl"))
+
+        @info "Testing CanonicalMoments.jl"
+        include(joinpath(dirname(@__DIR__), "lib/CanonicalMoments.jl/test/runtests.jl"))
+    else # Parallelization only in v1.12
+        subpkg_test_path = joinpath(dirname(@__DIR__), "lib", GROUP*".jl/test/runtests.jl")
+        include(subpkg_test_path)
+    end
 end
 
-function activate_subpkg_env(subpkg)
-    subpkg_path = joinpath(dirname(@__DIR__), "lib", subpkg)
-    Pkg.activate(subpkg_path)
-    Pkg.develop(PackageSpec(path = subpkg_path))
-    Pkg.instantiate()
-end
-
-if GROUP == "All" || GROUP == "Core"
-    dev_subpkg("SpatialBranchAndBound")
-    dev_subpkg("CanonicalMoments")
+#= Switch to this when Julia v1.12 comes out: 
+ if GROUP == "All" || GROUP == "Core"
+    dev_subpkg("SpatialBranchAndBound.jl")
+    dev_subpkg("CanonicalMoments.jl")
 end
 
 @time begin
@@ -33,3 +38,4 @@ end
         Pkg.test(PackageSpec(name = GROUP, path = subpkg_path))
     end
 end
+ =#

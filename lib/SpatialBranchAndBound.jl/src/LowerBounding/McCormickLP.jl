@@ -11,7 +11,7 @@ end
 function propagate_McCormick(prob, host_set, x, N)
     MC_f_in = [MC{N,Diff}(x[j], host_set[j], j) for j in 1:N] # McCormick input objects for f. Create a McCormick object for each x dimension indexed by j.
     MC_g_in = [MC{N,Diff}(x[j], host_set[j], j) for j in 1:N] # McCormick input objects for f
-    
+
     # Propagate McCormick objects through objective and constraint functions: 
     MC_f_out = prob.f(MC_f_in, prob.p) # Output McCormick. 
     num_cons = isnothing(prob.lcons) ? 0 : length(prob.lcons) 
