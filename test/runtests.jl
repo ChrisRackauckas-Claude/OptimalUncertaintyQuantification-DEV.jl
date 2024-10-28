@@ -3,15 +3,21 @@ using Test
 
 using OptimalUncertaintyQuantification
 
-# OVERALL TESTS: 
-@safetestset "Moore Greitzer" begin include("ODESystems/Moore_Greitzer/OptimizationProblem.jl") end
+# SUBPACKAGE TESTS
+const GROUP = get(ENV, "GROUP", "Main")
 
-#= # SUBPACKAGE TESTS
-const GROUP = get(ENV, "GROUP", "All")
+@time begin
+    if GROUP == "Main"
+        # OVERALL TESTS: 
+        @safetestset "Moore Greitzer" begin include("ODESystems/Moore_Greitzer/OptimizationProblem.jl") end
+    else
+        subpkg_test_path = joinpath(dirname(@__DIR__), "lib", GROUP*".jl/test/runtests.jl")
+        include(subpkg_test_path)
+    end
+end
 
-
-
-if GROUP == "All" || GROUP == "Core"
+#= Switch to this when Julia v1.12 comes out: 
+ if GROUP == "All" || GROUP == "Core"
     dev_subpkg("SpatialBranchAndBound.jl")
     dev_subpkg("CanonicalMoments.jl")
 end
