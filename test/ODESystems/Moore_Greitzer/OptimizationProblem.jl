@@ -38,9 +38,8 @@ prob_min.f(mid(minimisers[3]), t)
 
 minimizer = unnormalize(mid(minimisers[3]))
 
-# %% Using SpatialBranchAndBound: 
-using SpatialBranchAndBound
-using OptimizationMOI, Ipopt
+# %%
+using OptimizationMOI, Ipopt        
 
 prob_min = OptimizationProblem(F, zeros(2), t, 
             lb = -ones(2), ub = ones(2),
@@ -60,8 +59,7 @@ alg = SpatialBABOptimizer(;
 @time global_sol, bab_tree = SpatialBranchAndBound.global_solve(prob_min, alg)
 
 
-# %% Using SpatialBranchAndBound v2: 
-using SpatialBranchAndBound
+# %%
 using OptimizationMOI, Ipopt
 
 prob_min = OptimizationProblem(F, zeros(2), t, 

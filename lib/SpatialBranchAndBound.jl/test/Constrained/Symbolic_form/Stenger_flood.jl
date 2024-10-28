@@ -14,7 +14,7 @@ sys = OptimizationSystem(
 sys = structural_simplify(sys)
 prob = OptimizationProblem(sys, unknowns(sys) .=> [50.0,50.5,0.25], [], cons_j=true, cons_h=true, grad = true, hess = true)#, nanmath = false)
 
-using SpatialBranchAndBound
+using OptimalUncertaintyQuantification
 
 ipopt_silent = OptimizationMOI.MOI.OptimizerWithAttributes(Ipopt.Optimizer,"print_level" => 0)
 alg = SpatialBABOptimizer(;

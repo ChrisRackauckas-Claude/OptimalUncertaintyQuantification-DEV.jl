@@ -84,7 +84,7 @@ sysRed = structural_simplify(abelsys)
 
 prob = OptimizationProblem(sysRed, unknowns(sysRed) .=> 150.0, [], cons_j=true, cons_h=true, grad = true, hess = true)
 
-using SpatialBranchAndBound
+using OptimalUncertaintyQuantification
 
 ipopt_silent = OptimizationMOI.MOI.OptimizerWithAttributes(Ipopt.Optimizer,"print_level" => 0)
 alg = SpatialBABOptimizer(;

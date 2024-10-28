@@ -37,7 +37,7 @@ prob = OptimizationProblem(sysRed, unknowns(sysRed) .=> 0.01, [], cons_j=true, c
 
 sol_local = solve(prob, Ipopt.Optimizer())
 
-using SpatialBranchAndBound
+using OptimalUncertaintyQuantification
 
 ipopt_silent = OptimizationMOI.MOI.OptimizerWithAttributes(Ipopt.Optimizer,"print_level" => 0)
 alg = SpatialBABOptimizer(;
