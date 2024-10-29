@@ -7,6 +7,7 @@ using TaylorSeries, TaylorModels
 const TM_TYPES = Union{TaylorModel1, TaylorModelN}
 
 include("quadratic.jl")
+include("IntervalArithmeticExt.jl")
 
 # MODIFIED VERSION OF PolynomialRoots.jl
 # TODO: IMPROVE USING INTERVAL SPECIFIC METHOD. 
