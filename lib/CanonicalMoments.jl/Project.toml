@@ -13,11 +13,5 @@ Polynomials = "f27b6e38-b328-58d1-80ce-0feddd5e7a45"
 TaylorModels = "314ce334-5f6e-57ae-acf6-00b6e903104a"
 TaylorSeries = "6aa5eb33-94cf-58f4-a9d0-e4b2c4fc25ea"
 
-[weakdeps]
-IntervalArithmetic = "d1acc4aa-44c8-5952-acd4-ba5d80a2a253"
-
-[extensions]
-IntervalArithmeticExt = "IntervalArithmetic"
-
 [compat]
 IntervalArithmetic = "0.16 - 0.20, =0.20.9"  # new versions require updates and are incompatible with dependencies
