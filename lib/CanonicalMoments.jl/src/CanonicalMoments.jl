@@ -297,24 +297,47 @@ end
 
 expectation = pof
 
-function measure(ql, qu, c, p_free; tol = nothing)
-    P = moments_to_canonical.(ql, qu, c, p_free)
-    X = canonical_to_position.(ql, qu, P)
-    Ω = position_to_weight.(X, c)
-
+function _tensor(X)
     ranges = [1:length(Xi) for Xi in X]
     index_combinations = Iterators.product(ranges...)
     loc =  map(index_combinations) do inds
         Xi = getindex.(X, inds)
         # prod(getindex.(ω, inds)) * g(getindex.(X, inds))
     end
-    loc = vec(reshape(loc, :, 1))
+    vec(reshape(loc, :, 1))
+end
 
-
+function _tensorweights(X, Ω)
+    ranges = [1:length(Xi) for Xi in X]
+    index_combinations = Iterators.product(ranges...)
     weights =  map(index_combinations) do inds
         prod(getindex.(Ω, inds))
     end
-    weights = vec(reshape(weights, :, 1))
+    vec(reshape(weights, :, 1))
+end
+
+
+
+function measure(ql, qu, c, p_free; tol = nothing)
+    P = moments_to_canonical.(ql, qu, c, p_free)
+    X = canonical_to_position.(ql, qu, P)
+    Ω = position_to_weight.(X, c)
+    @show X
+    ranges = [1:length(Xi) for Xi in X]
+    index_combinations = Iterators.product(ranges...)
+    # loc =  map(index_combinations) do inds
+    #     Xi = getindex.(X, inds)
+    #     # prod(getindex.(ω, inds)) * g(getindex.(X, inds))
+    # end
+    # loc = vec(reshape(loc, :, 1))
+    loc = _tensor(X)
+
+
+    # weights =  map(index_combinations) do inds
+    #     prod(getindex.(Ω, inds))
+    # end
+    # weights = vec(reshape(weights, :, 1))
+    weights = _tensorweights(X, Ω)
 
     if !isnothing(tol)
         z = filter(z -> z[2] > tol, collect(zip(loc, weights)))
