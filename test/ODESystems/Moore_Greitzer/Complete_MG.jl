@@ -32,6 +32,7 @@ function G_high(p::T, params) where T
     -sup(pof(lb, ub, constraints, myG, _p))
 end
 
+
 # define ambiguity set
 lb = [0.8, 0.8]
 ub = [2, 2.]
@@ -200,7 +201,7 @@ begin
 end
 
 #### Evolution of pullback and support. Solving OUQ at discrete times
-ts = LinRange(0, 4.5, 400)[2:end-1]
+ts = LinRange(0, 4.5, 200)[2:end-1]
 
 u0_min = deepcopy(prob_min.u0)
 u0_max = deepcopy(prob_max.u0)
@@ -224,13 +225,40 @@ ress = map(ts) do t
     xmax = bab_tree_max.global_sol
     u0_max .= xmax
 
-    weight_tol = 1e-4
-    μ_lb = measure(lb, ub, constraints, [xmin[1:n], xmin[n+1:2n]]; tol = weight_tol)
-    μ_ub = measure(lb, ub, constraints, [xmax[1:n], xmax[n+1:2n]]; tol = weight_tol)
+    weight_tol = 1e-2
+    q_lb = [xmin[1:n], xmin[n+1:2n]]
+    q_ub = [xmax[1:n], xmax[n+1:2n]]
+    μ_lb = measure(lb, ub, constraints, q_lb; tol = weight_tol)
+    μ_ub = measure(lb, ub, constraints, q_ub; tol = weight_tol)
 
-    q_lb = CanonicalMoments._tensor([xmin[1:n], xmin[n+1:2n]])
-    q_ub = CanonicalMoments._tensor([xmax[1:n], xmax[n+1:2n]])
 
+    q_lb_filt = map(q_lb, μ_lb.ind_weights) do q, w
+        r = filter(z->z[2] > weight_tol, collect(zip(q, w)))
+        getindex.(r, 1)
+    end
+
+    q_ub_filt = map(q_ub, μ_ub.ind_weights) do q, w
+        r = filter(z->z[2] > weight_tol, collect(zip(q, w)))
+        getindex.(r, 1)
+    end
+    
+
+
+
+
+    q_lb = CanonicalMoments._tensor(q_lb_filt)
+    # @show q_lb
+    # P = CanonicalMoments.moments_to_canonical.(lb, ub, constraints, q_lb)
+    # X = CanonicalMoments.canonical_to_position.(lb, ub, P)
+    # Ω = CanonicalMoments.position_to_weight.(X, constraints)
+    
+
+
+    q_ub = CanonicalMoments._tensor(q_ub_filt)
+
+
+
+    
     (; global_min, global_max, μ_lb, μ_ub, q_lb, q_ub)
 end
 
@@ -291,6 +319,8 @@ end
 gif(anim, "measure_flow.gif"; fps = 6)
 
 # Plot flow in free Canonical moment space
+ypts_norm = LinRange(0, 1, length(ypts))
+xpts_norm = LinRange(0, 1, length(xpts))
 anim = @animate for idx ∈ 1:length(ts)
     t = ts[idx]
     res = ress[idx]
@@ -312,6 +342,10 @@ anim = @animate for idx ∈ 1:length(ts)
     qlb = res.q_lb
     qub = res.q_ub
 
+    P = moments_to_canonical.(ql, qu, c, p_free)
+    X = canonical_to_position.(ql, qu, P)
+    
+    q_pullback_mid = [mid(G(normalize_tm([_x, _y],dom))) for _y in ypts_norm, _x in xpts_norm]'
     plt2 = scatter(getindex.(qlb, 1), getindex.(qlb, 2), c = :black, markersize = 8, aspect_ratio = :equal, lab = nothing)
     scatter!(getindex.(qub, 1), getindex.(qub, 2),  c = :red, markersize = 8, marker = :square, lab = nothing)
     xlims!(0.0,1.0)
