@@ -1,5 +1,5 @@
 using Pkg; cd(@__DIR__); Pkg.activate(".")
-using CanonicalMoments, ForwardDiff, SpatialBranchAndBound, OptimizationMOI, Ipopt, ReachabilityAnalysis, TaylorModels, Plots, Polyhedra, OrdinaryDiffEq, Folds
+using CanonicalMoments, ForwardDiff, SpatialBranchAndBound, OptimizationMOI, Ipopt, ReachabilityAnalysis, TaylorModels, Plots, Polyhedra, OrdinaryDiffEq
 import GLMakie
 const RA = ReachabilityAnalysis
 
@@ -82,14 +82,13 @@ ForwardDiff.gradient(x->G_low(x, params), 0.5ones(2n))
 ForwardDiff.gradient(x->G_high(x, params), 0.5ones(2n))
 
 # Solve global min
-ipopt_silent = OptimizationMOI.MOI.OptimizerWithAttributes(Ipopt.Optimizer,"print_level" => 0)
 alg = SpatialBABOptimizer(; 
-    LBD_routine = McCormickLP(ipopt_silent, 12),#IntervalLBD(),
-    UBD_routine = ipopt_silent,
+    LBD_routine = IntervalLBD(),
+    UBD_routine = OptimizationMOI.MOI.OptimizerWithAttributes(Ipopt.Optimizer,"print_level" => 0, "constr_viol_tol" => 1e-10),
     branching_strategy = BreadthFirstSearch(),
     node_selection_strategy = HighestLBD(),
     termination_criterion = CompleteEpsilonTol(),
-    max_iters = 100,
+    max_iters = 10,
     abstol =  1e-3
 )
 
@@ -201,7 +200,7 @@ begin
 end
 
 #### Evolution of pullback and support. Solving OUQ at discrete times
-ts = LinRange(0, 4.5, 200)[2:end-1]
+ts = LinRange(0, 4.5, 400)[2:end-1]
 
 u0_min = deepcopy(prob_min.u0)
 u0_max = deepcopy(prob_max.u0)
