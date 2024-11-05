@@ -1,9 +1,9 @@
-module IntervalArithmeticExt
+#= module IntervalArithmeticExt
 
 using CanonicalMoments, IntervalArithmetic, Polynomials
-import IntervalRootFinding
+import IntervalRootFinding =#
 
-function CanonicalMoments.poly_roots(coeff::AbstractVector{Interval}, lb, ub, kwargs...)
+function poly_roots(coeff::AbstractVector{Interval}, lb, ub, kwargs...)
     P = Polynomial(coeff)
     ∂P = Polynomials.derivative(P, 1)
 
@@ -18,7 +18,7 @@ function CanonicalMoments.poly_roots(coeff::AbstractVector{Interval}, lb, ub, kw
 end
 
 
-function CanonicalMoments.domain_restrict(roots::AbstractVector{T}, lb::T, ub::T) where T<:Interval
+function domain_restrict(roots::AbstractVector{T}, lb::T, ub::T) where T<:Interval
     roots = filter(r -> r.hi ≥ lb.lo && r.lo ≤ ub.hi , roots)
     map(roots) do r
         lower = max(r.lo, lb.lo)
@@ -28,7 +28,7 @@ function CanonicalMoments.domain_restrict(roots::AbstractVector{T}, lb::T, ub::T
 end
 
 
-function CanonicalMoments.weight_restrict(w::Interval{T}) where T
+function weight_restrict(w::Interval{T}) where T
     _w = if w.lo < 0
         Interval(0, w.hi)
     else
@@ -43,4 +43,4 @@ function CanonicalMoments.weight_restrict(w::Interval{T}) where T
 end
     
     
-end
+#end
