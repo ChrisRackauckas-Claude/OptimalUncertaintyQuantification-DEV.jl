@@ -1,3 +1,8 @@
+name = "SymbolicOUQ"
+uuid = "01930cae-99d2-7439-8f4f-ace2ece9f1b9"
+authors = ["Benjamin Chuhg"]
+version = "0.0.1"
+
 [deps]
 CanonicalMoments = "58d2c334-1a3c-4862-bb37-9012b9e58a38"
 DomainSets = "5b8099bc-c8ec-5219-889f-1d9e522a28bf"
@@ -14,6 +19,7 @@ Symbolics = "0c5d862f-8b57-4792-8d23-62f2024744c7"
 [extras]
 SafeTestsets = "1bc83da4-3b8d-516f-aca4-4fe02f6d838f"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+SpatialBranchAndBound = "53ae7ec7-eb38-4214-b1c5-4eaf32291b8f"
 
 [targets]
-test = ["Test", "SafeTestsets"]
+test = ["Test", "SafeTestsets", "SpatialBranchAndBound"]

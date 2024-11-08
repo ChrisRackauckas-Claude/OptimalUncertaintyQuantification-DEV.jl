@@ -132,7 +132,6 @@ function canonical_momentize(cstrs, m)
         has_floating_x = []
         for cstr in cstrs
             @variables placeholder
-            @show var
             flag[] = false
             mex = simplify(cstr, @rule (~f::(f->f isa 𝔼))($var, ~u) => indicator(placeholder))
             mex2 = simplify(mex, @rule (~f::(f->f isa 𝔼))(var^~k, ~u) => indicator(placeholder))
