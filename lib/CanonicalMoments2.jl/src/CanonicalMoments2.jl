@@ -1,6 +1,5 @@
 module CanonicalMoments2
 
-
 abstract type AbstractMomentSequence end
 
 struct RawMomentSequence{𝕋} <: AbstractMomentSequence
@@ -11,40 +10,70 @@ struct CentralMomentSequence{𝕋} <: AbstractMomentSequence
     moments::𝕋
 end
 
-function RawMomentSequence(cms::CentralMomentSequence)
+function RawMomentSequence(cms::CentralMomentSequence, μ)
+    RawMomentSequence(
+        sequence_center_transform(moments(cms), μ, 0)
+    )
+end
 
+function CentralMomentSequence(rms::RawMomentSequence)
+    m = moments(rms)
+    μ = first(m)
+    RawMomentSequence(
+        sequence_center_transform(m, 0, μ)
+    )
+end
+
+moments(m::AbstractMomentSequence) = m.moments
+
+"""
+    moment_center_transform(n, a, b)
+
+Transform from moment sequence about `a` to moment sequence about `b`
+"""
+function moment_center_transform(sequence, a, b)
+    n = length(sequence)
+    mapreduce(+, 1:n; init = (a-b)^n) do i
+        binomial(n, i) * sequence[i] * (a-b)^(n-i)
+    end
+end
+
+function sequence_center_transform(sequence, a, b)
+    map(_typed_eachindex(sequence)) do n
+        @views moment_center_transform(sequence[1:n], a, b)
+    end
 end
 
 
 
-struct CanonicalMomentTransformation{𝕃, 𝕌, 𝕄}
+struct CanonicalMomentTransform{𝕃, 𝕌, 𝕄}
     lb::𝕃
     ub::𝕌
     normalized_moments::𝕄
 
-    function CanonicalMomentTransformation(lb::𝕃, ub::𝕌, moments::𝕄) where {𝕃, 𝕌, 𝕄 <: RawMomentSequence}
+    function CanonicalMomentTransform(lb::𝕃, ub::𝕌, mseq::RawMomentSequence{𝕄}) where {𝕃, 𝕌, 𝕄}
         new{𝕃, 𝕌, 𝕄}(
             lb, 
             ub, 
-            norm_raw_moments(lb, ub, moments)
+            norm_raw_moments(lb, ub, moments(mseq))
         )
     end
 end
 
-function CanonicalMomentTransformation(lb, ub, cms::CentralMomentSequence)
-    CanonicalMomentTransformation(lb, ub, RawMomentSequence(cms))
+function CanonicalMomentTransform(lb, ub, μ, cms::CentralMomentSequence)
+    CanonicalMomentTransform(lb, ub, RawMomentSequence(cms, μ))
 end
 
 
 
-function (CM::CanonicalMomentTransformation)(p_free)
+function (CM::CanonicalMomentTransform)(p_free)
 
 end
 
 _typed_eachindex(x::Tuple) = ntuple(+, length(x))
 _typed_eachindex(x) = eachindex(x)
 
-function norm_raw_moments(lb::AbstractFloat, ub::AbstractFloat, moments)
+function norm_raw_moments(lb, ub, moments)
     map(moments, _typed_eachindex(moments)) do m, j
         s = mapreduce(+, 1:j) do k
             binomial(j, k) * (-lb)^(j - k) * m
