@@ -110,7 +110,7 @@ end
         @test issymmetric(CanonicalMomentSequence(rms, 0, 1)) == false
 
         rms = RawMomentSequence(beta_raw_moment.(2, 2, 1:7))
-        @test issymmetric(CanonicalMomentSequence(rms, 0, 1)) == true
+        @test issymmetric(CanonicalMomentSequence(rms, 0, 1)) == true #Dette pg 15 under eq. 1.3.11
 
     end
 end
@@ -169,6 +169,7 @@ end
     end
 end
 
+# Dette Thm 1.3.2
 @testset "Domain Interval Invariance" begin
     a1 =  0; b1 = 1
     a2 = -3; b2 = 11
