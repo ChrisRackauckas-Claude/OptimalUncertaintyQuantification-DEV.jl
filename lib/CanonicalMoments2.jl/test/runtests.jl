@@ -5,7 +5,7 @@ using Test
 
 #@run_package_tests verbose = true
 
-include("moment_sequence.jl")
+@safetestset "Moment Sequence" include("moment_sequence.jl")
 
 
 # @safetestset "Root Domain Restriction" begin
