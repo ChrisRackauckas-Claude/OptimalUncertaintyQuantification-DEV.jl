@@ -47,6 +47,12 @@ function RawMomentSequence(cms::CentralMomentSequence, μ)
     )
 end
 
+function RawMomentSequence(nrms::NormedRawMomentSequence)
+    RawMomentSequence(
+        _normed2raw(moments(nrms), lbound(nrms), ubound(nrms))
+    )
+end
+
 function CentralMomentSequence(rms::RawMomentSequence)
     m = moments(rms)
     μ = mean(rms)
@@ -56,7 +62,7 @@ function CentralMomentSequence(rms::RawMomentSequence)
 end
 
 function NormedRawMomentSequence(rms::RawMomentSequence, lb, ub)
-   nrm = _norm_raw_moments(moments(rms), lb, ub)
+   nrm = _raw2normed(moments(rms), lb, ub)
    NormedRawMomentSequence(nrm, lb, ub)
 end
 
@@ -70,7 +76,7 @@ end
 
 function CanonicalMomentSequence(nrms::NormedRawMomentSequence)
     CanonicalMomentSequence(
-        _normed_raw_to_canonical(moments(nrms)),
+        _normed2canonical(moments(nrms)),
         lbound(nrms),
         ubound(nrms)
     )
@@ -80,6 +86,12 @@ function CanonicalMomentSequence(rms::RawMomentSequence, lb, ub)
     CanonicalMomentSequence(
         NormedRawMomentSequence(rms, lb, ub)
     )
+end
+
+# Dette Corrollary 1.3.4
+function issymmetric(cms::CanonicalMomentSequence; kwargs...)
+    odd_moments = @views moments(cms)[1:2:end]
+    all(≈(1/2; kwargs...), odd_moments)
 end
 
 mean(rms::RawMomentSequence) = first(moments(rms))
@@ -118,22 +130,34 @@ function _sequence_center_transform(sequence, a, b)
     end
 end
 
-function _norm_raw_moments(moments, lb, ub)
-    map(moments, _typed_eachindex(moments)) do _, j
-        s = mapreduce(+, 1:j, moments) do k, m
-            binomial(j, k) * (-lb)^(j - k) * m
+# Dette eq 1.3.5, $c_n$
+function _raw2normed(moments, lb, ub)
+    map(moments, _typed_eachindex(moments)) do _, n
+        s = mapreduce(+, 1:n, moments) do j, mj
+            binomial(n, j) * (-lb)^(n - j) * mj
         end
-        (s + (-lb)^j) / (ub - lb)^j
+        (s + (-lb)^n) / (ub - lb)^n   #0th moment
     end
 end
 
+# Dette eq 1.3.5, $b_n$
+function _normed2raw(moments, lb, ub)
+    map(moments, _typed_eachindex(moments)) do _, n
+        s = mapreduce(+, 1:n, moments) do j, mj
+            binomial(n, j) * (ub - lb)^j * lb^(n - j) * mj
+        end
+        # (s + (-lb)^n) / (ub - lb)^n
+        s + lb^n
+    end
+end
 
-function _normed_raw_to_canonical(nrms)
+# TODO improve container type
+function _normed2canonical(nrms)
     N = length(nrms)
     if N == 1
-        first(nrms)
+        [first(nrms)]
     elseif N == 2
-        [first(nrms), p2(nrms)] 
+        [first(nrms), _p2(nrms)] 
     else
         QD(nrms)
     end
@@ -184,7 +208,7 @@ end
 #         new{𝕃, 𝕌, 𝕄}(
 #             lb, 
 #             ub, 
-#             _norm_raw_moments(moments(mseq))
+#             _raw2normed(moments(mseq))
 #         )
 #     end
 # end
