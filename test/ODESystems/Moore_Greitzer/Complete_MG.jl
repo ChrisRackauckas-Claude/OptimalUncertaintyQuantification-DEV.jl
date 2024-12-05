@@ -1,4 +1,4 @@
-#using Pkg; cd(@__DIR__); Pkg.activate(".")
+using Pkg; cd(@__DIR__); Pkg.activate(".")
 using CanonicalMoments, ForwardDiff, SpatialBranchAndBound, OptimizationMOI, Ipopt, ReachabilityAnalysis, TaylorModels, Plots, Polyhedra, OrdinaryDiffEq
 import GLMakie
 const RA = ReachabilityAnalysis
@@ -31,6 +31,7 @@ function G_high(p::T, params) where T
 
     -sup(pof(lb, ub, constraints, myG, _p))
 end
+
 
 # define ambiguity set
 lb = [0.8, 0.8]
@@ -88,7 +89,7 @@ alg = SpatialBABOptimizer(;
     branching_strategy = BreadthFirstSearch(),
     node_selection_strategy = HighestLBD(),
     termination_criterion = CompleteEpsilonTol(),
-    max_iters = 100,
+    max_iters = 10,
     abstol =  1e-3
 )
 
@@ -202,30 +203,63 @@ end
 #### Evolution of pullback and support. Solving OUQ at discrete times
 ts = LinRange(0, 4.5, 200)[2:end-1]
 
+u0_min = deepcopy(prob_min.u0)
+u0_max = deepcopy(prob_max.u0)
 ress = map(ts) do t
     G = Kg(S, t)
 
-    prob = remake(prob_min, p = (G, lb, ub, constraints, dom) )
+    prob = remake(prob_min, p = (G, lb, ub, constraints, dom), u0 = u0_min)
     global_sol_min, bab_tree_min = SpatialBranchAndBound.global_solve(prob, alg)
     # global_min = global_sol_min.bound
     # xmin = global_sol_min.solution
     global_min = bab_tree_min.global_ubd#bound
     xmin = bab_tree_min.global_sol
+    u0_min .= xmin
 
 
-    prob = remake(prob_max, p = (G, lb, ub, constraints, dom) )
+    prob = remake(prob_max, p = (G, lb, ub, constraints, dom), u0 = u0_max)
     global_sol_max, bab_tree_max = SpatialBranchAndBound.global_solve(prob, alg)
     # global_max = -global_sol_max.bound
     # xmax = global_sol_max.solution
     global_max = -bab_tree_max.global_ubd#bound
     xmax = bab_tree_max.global_sol
+    u0_max .= xmax
 
-    weight_tol = 1e-4
-    μ_lb = measure(lb, ub, constraints, [xmin[1:n], xmin[n+1:2n]]; tol = weight_tol)
-    μ_ub = measure(lb, ub, constraints, [xmax[1:n], xmax[n+1:2n]]; tol = weight_tol)
+    weight_tol = 1e-2
+    q_lb = [xmin[1:n], xmin[n+1:2n]]
+    q_ub = [xmax[1:n], xmax[n+1:2n]]
+    μ_lb = measure(lb, ub, constraints, q_lb; tol = weight_tol)
+    μ_ub = measure(lb, ub, constraints, q_ub; tol = weight_tol)
 
 
-    (; global_min, global_max, μ_lb, μ_ub)
+    q_lb_filt = map(q_lb, μ_lb.ind_weights) do q, w
+        r = filter(z->z[2] > weight_tol, collect(zip(q, w)))
+        getindex.(r, 1)
+    end
+
+    q_ub_filt = map(q_ub, μ_ub.ind_weights) do q, w
+        r = filter(z->z[2] > weight_tol, collect(zip(q, w)))
+        getindex.(r, 1)
+    end
+    
+
+
+
+
+    q_lb = CanonicalMoments._tensor(q_lb_filt)
+    # @show q_lb
+    # P = CanonicalMoments.moments_to_canonical.(lb, ub, constraints, q_lb)
+    # X = CanonicalMoments.canonical_to_position.(lb, ub, P)
+    # Ω = CanonicalMoments.position_to_weight.(X, constraints)
+    
+
+
+    q_ub = CanonicalMoments._tensor(q_ub_filt)
+
+
+
+    
+    (; global_min, global_max, μ_lb, μ_ub, q_lb, q_ub)
 end
 
 # Animate flow of measures
@@ -283,6 +317,77 @@ end
 
 # save animation
 gif(anim, "measure_flow.gif"; fps = 6)
+
+# Plot flow in free Canonical moment space
+ypts_norm = LinRange(0, 1, length(ypts))
+xpts_norm = LinRange(0, 1, length(xpts))
+anim = @animate for idx ∈ 1:length(ts)
+    t = ts[idx]
+    res = ress[idx]
+    G = Kg(S, t)
+    pullback_mid = [mid(G(normalize_tm([_x, _y],dom))) for _y in ypts, _x in xpts]'
+    plt1 = scatter([1.0], [1.0], lab = nothing, ms = 0, aspect_ratio = :equal)
+    plot!(dom, leg = :topleft)
+    contourf!(xpts, ypts, pullback_mid)
+    xlb = res.μ_lb.x
+    xub = res.μ_ub.x
+    scatter!(getindex.(xlb, 1), getindex.(xlb, 2), lab = "μ lower", c = :black, markersize = 8)
+    scatter!(getindex.(xub, 1), getindex.(xub, 2), lab = "μ upper", c = :red, markersize = 8, marker = :square)
+    # scatter!(getindex.(xlb, 1), getindex.(xlb, 2), lab = "μ lower", marker_z = res.μ_lb.weight, markersize = 8, colorbar_entry = false, color = :bamako)
+    # scatter!(getindex.(xub, 1), getindex.(xub, 2), lab = "μ upper", marker_z = res.μ_ub.weight, markersize = 8, colorbar_entry = false, color = :devon, marker = :square)
+    xlabel!("x")
+    ylabel!("y")
+    _title = "t = $(round(t, digits = 2)),   𝔼[g] ∈ [$(round(res.global_min, digits = 3)), $(round(res.global_max, digits = 3))]"
+
+    qlb = res.q_lb
+    qub = res.q_ub
+
+    P = moments_to_canonical.(ql, qu, c, p_free)
+    X = canonical_to_position.(ql, qu, P)
+    
+    q_pullback_mid = [mid(G(normalize_tm([_x, _y],dom))) for _y in ypts_norm, _x in xpts_norm]'
+    plt2 = scatter(getindex.(qlb, 1), getindex.(qlb, 2), c = :black, markersize = 8, aspect_ratio = :equal, lab = nothing)
+    scatter!(getindex.(qub, 1), getindex.(qub, 2),  c = :red, markersize = 8, marker = :square, lab = nothing)
+    xlims!(0.0,1.0)
+    ylims!(0.0,1.0)
+    xlabel!("q₁")
+    ylabel!("q₂")
+
+    plot(plt1, plt2, plot_title = _title)
+end
+
+gif(anim, "measure_flow_v_momentspace.gif"; fps = 6)
+
+# plot in canonical moment space
+begin
+    qlb = getfield.(ress, :q_lb)
+    qub = getfield.(ress, :q_ub)
+    qlb
+    # scatter([1.0], [1.0], lab = nothing, ms = 0, aspect_ratio = :equal)
+    qlbx = mapreduce(vcat, qlb) do q
+        getindex.(q, 1)
+    end
+    qlby = mapreduce(vcat, qlb) do q
+        getindex.(q, 2)
+    end
+    qubx = mapreduce(vcat, qub) do q
+        getindex.(q, 1)
+    end
+    quby = mapreduce(vcat, qub) do q
+        getindex.(q, 2)
+    end
+
+    plt = scatter(qlbx, qlby, aspect_ratio= :equal, lab = nothing, c = :black)#, markersize = 8, aspect_ratio = :equal, marker = :square)
+    scatter!(qubx, quby, lab = nothing, c = :red, marker = :square)#, markersize = 8)
+    xlims!(0.0,1.0)
+    ylims!(0.0,1.0)
+    xlabel!("q₁")
+    plt
+end
+
+
+
+
 
 # Plot evolution of expectation 
 begin
