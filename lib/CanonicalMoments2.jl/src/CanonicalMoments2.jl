@@ -226,10 +226,7 @@ function (dmt::DiscreteMeasureTransform)(p_free, args...; kwargs...)
     N = order(cms)
     @assert length(p_free) ≤ N + 1 
 
-    pn = vcat(moments(cms), p_free)
-    cms_free = CanonicalMomentSequence(pn, lbound(cms), ubound(cms))
-
-    P = orthopoly(cms_free)
+    P = orthopoly(cms, p_free)
     _coeffs = Complex.(coeffs(P))
     x = PolynomialRoots.roots(_coeffs, args...; kwargs...)#poly_roots(P, lbound(cms), ubound(cms))
     @assert all(abs.(imag.(x)) .< 1e-6) "Complex Roots, Real expected"
@@ -241,11 +238,12 @@ end
 
 _base_length(p) = Int(floor((length(p) - 1) / 2))
 
-function orthopoly(cms::CanonicalMomentSequence)
+function orthopoly(cms::CanonicalMomentSequence, p_free)
     l = lbound(cms)
     u = ubound(cms)
-    p = moments(cms)
-    _make_poly(l, u, p)
+
+    pn = vcat(moments(cms), p_free)
+    _make_poly(l, u, pn)
 end
 
 function _make_poly(l, u, p::Vector{T}) where T
