@@ -1,5 +1,7 @@
 module CanonicalMoments2
 
+using Polynomials, PolynomialRoots
+
 import Base.isapprox
 import Statistics: mean
 
@@ -202,6 +204,95 @@ function QD(c)
     return p
 end
 
+struct DiscreteMeasureTransform{ℝ, ℂ}
+    rm_seq::ℝ
+    cm_seq::ℂ
+    function DiscreteMeasureTransform(rm_seq::ℝ, cm_seq::ℂ) where {ℝ <: RawMomentSequence, ℂ <: CanonicalMomentSequence}
+         new{ℝ, ℂ}(rm_seq, cm_seq)
+    end
+end
+
+function DiscreteMeasureTransform(rm_seq::RawMomentSequence, lb, ub)
+    DiscreteMeasureTransform(
+        rm_seq,
+        CanonicalMomentSequence(rm_seq, lb, ub)
+    )
+end
+
+function (dmt::DiscreteMeasureTransform)(p_free, args...; kwargs...)
+    rms = dmt.rm_seq
+    cms = dmt.cm_seq
+
+    N = order(cms)
+    @assert length(p_free) ≤ N + 1 
+
+    pn = vcat(moments(cms), p_free)
+    cms_free = CanonicalMomentSequence(pn, lbound(cms), ubound(cms))
+
+    P = orthopoly(cms_free)
+    _coeffs = Complex.(coeffs(P))
+    x = PolynomialRoots.roots(_coeffs, args...; kwargs...)#poly_roots(P, lbound(cms), ubound(cms))
+    @assert all(abs.(imag.(x)) .< 1e-6) "Complex Roots, Real expected"
+    x = real(x)
+    w = _position_to_weight(x, moments(rms))
+
+    x, w
+end
+
+_base_length(p) = Int(floor((length(p) - 1) / 2))
+
+function orthopoly(cms::CanonicalMomentSequence)
+    l = lbound(cms)
+    u = ubound(cms)
+    p = moments(cms)
+    _make_poly(l, u, p)
+end
+
+function _make_poly(l, u, p::Vector{T}) where T
+    N = _base_length(p)
+    ζ_ = ζ(p)
+    P = Vector{Polynomial{T}}(undef, N + 2)
+    P[1] = 1
+    P[2] = Polynomial([-l - (u - l) * ζ_[1], 1])  # NOTE: this was missing from @stenger2020optimal but matches his code
+    for k in 1:N
+        ak = -ζ_[2*k-1] * ζ_[2*k] * (u - l)^2
+        bk = Polynomial([-l - (ζ_[2*k] + ζ_[2*k+1]) * (u - l), 1])
+        P[k+2] = bk * P[k+1] + ak * P[k]
+    end
+    P[end]
+end
+
+function ζ(p)
+    ζ_ = similar(p)
+    ζ_[1] = p[1]  # confirmed via Stenger's implementation: https://github.com/JeromeStenger/canonicalOUQ/blob/4abc16e7a4a2ffd003d93e5c70adc806f06eb4dc/CanonicalTools.py#L60
+    for i in 2:length(p)
+        # ζ_[i] = (1 - p[i]) * p[i-1] # from @stenger2020optimal, pg.7
+        ζ_[i] = (1 - p[i-1]) * p[i] # from @stenger2020optimal, pg.5 "We also introduce...", also from @stenger2018optimal, pg. 7
+        # ζ relation confirmed via Stenger's implementation: https://github.com/JeromeStenger/canonicalOUQ/blob/4abc16e7a4a2ffd003d93e5c70adc806f06eb4dc/CanonicalTools.py#L62
+    end
+    return ζ_
+end
+
+function _make_linear_system(x, c)
+    N = length(c)
+    # @show N
+    As = vcat(transpose([x.^j for j in 1:N])...)
+    # @show As
+    A = vcat(ones(N + 1)', As)
+    b = vcat(1, c)
+    return A, b
+end
+
+function _position_to_weight(x, c)
+    A, b = _make_linear_system(x, c)
+    w = A\b
+    # weight_restrict.(x)
+end
+
+
+
+
+
 
 # struct CanonicalMomentTransform{𝕃, 𝕌, 𝕄}
 #     lb::𝕃
@@ -235,7 +326,8 @@ end
 
 
 export RawMomentSequence, CentralMomentSequence, UnitIntervalRawMomentSequence, CanonicalMomentSequence
-export moments, order, lbound, ubound, mean
+export moments, order, lbound, ubound, mean, orthopoly
+export DiscreteMeasureTransform
 
 # export CanonicalMomentTransform
 

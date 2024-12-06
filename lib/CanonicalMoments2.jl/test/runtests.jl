@@ -7,7 +7,6 @@ using Test
 
 @safetestset "Moment Sequence" include("moment_sequence.jl")
 
-
 # @safetestset "Root Domain Restriction" begin
 #     using IntervalArithmetic
 #     import OptimalUncertaintyQuantification.CanonicalMoments: domain_restrict
