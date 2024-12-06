@@ -17,11 +17,11 @@ struct RawMomentSequence{𝕋} <: AbstractMomentSequence
     moments::𝕋
 end
 
-struct NormedRawMomentSequence{𝕋, 𝕃, 𝕌} <: AbstractCompactSupportMomentSequence
+struct UnitIntervalRawMomentSequence{𝕋, 𝕃, 𝕌} <: AbstractCompactSupportMomentSequence
     moments::𝕋
     lb::𝕃
     ub::𝕌
-    function NormedRawMomentSequence(moments::𝕋, lb::𝕃, ub::𝕌) where {𝕋, 𝕃, 𝕌}
+    function UnitIntervalRawMomentSequence(moments::𝕋, lb::𝕃, ub::𝕌) where {𝕋, 𝕃, 𝕌}
         _verify_bounds(lb, ub)
         new{𝕋, 𝕃, 𝕌}(moments, lb, ub)
     end
@@ -47,7 +47,7 @@ function RawMomentSequence(cms::CentralMomentSequence, μ)
     )
 end
 
-function RawMomentSequence(nrms::NormedRawMomentSequence)
+function RawMomentSequence(nrms::UnitIntervalRawMomentSequence)
     RawMomentSequence(
         _normed2raw(moments(nrms), lbound(nrms), ubound(nrms))
     )
@@ -61,20 +61,20 @@ function CentralMomentSequence(rms::RawMomentSequence)
     )
 end
 
-function NormedRawMomentSequence(rms::RawMomentSequence, lb, ub)
+function UnitIntervalRawMomentSequence(rms::RawMomentSequence, lb, ub)
    nrm = _raw2normed(moments(rms), lb, ub)
-   NormedRawMomentSequence(nrm, lb, ub)
+   UnitIntervalRawMomentSequence(nrm, lb, ub)
 end
 
-function NormedRawMomentSequence(cms::CentralMomentSequence, μ, lb, ub)
-    NormedRawMomentSequence(
+function UnitIntervalRawMomentSequence(cms::CentralMomentSequence, μ, lb, ub)
+    UnitIntervalRawMomentSequence(
         RawMomentSequence(cms, μ),
         lb,
         ub
     )
 end
 
-function CanonicalMomentSequence(nrms::NormedRawMomentSequence)
+function CanonicalMomentSequence(nrms::UnitIntervalRawMomentSequence)
     CanonicalMomentSequence(
         _normed2canonical(moments(nrms)),
         lbound(nrms),
@@ -84,7 +84,7 @@ end
 
 function CanonicalMomentSequence(rms::RawMomentSequence, lb, ub)
     CanonicalMomentSequence(
-        NormedRawMomentSequence(rms, lb, ub)
+        UnitIntervalRawMomentSequence(rms, lb, ub)
     )
 end
 
@@ -189,7 +189,11 @@ function QD(c)
             push!(Mat, [Mat[i-1][t+1] / Mat[i-1][t] * Mat[i-2][t+1] for t in 1:(length(Mat[i-1]) - 1)])
         end
     end
+    # for i in eachindex(Mat)
+    #     println("$(Mat[i])\n")
+    # end
     ζ = [Mat[i][1] for i in 2:(length(Mat))]
+    # @show ζ
     p = similar(ζ)
     p[1] = ζ[1]
     for i in 2:(length(ζ))
@@ -230,7 +234,7 @@ end
 
 
 
-export RawMomentSequence, CentralMomentSequence, NormedRawMomentSequence, CanonicalMomentSequence
+export RawMomentSequence, CentralMomentSequence, UnitIntervalRawMomentSequence, CanonicalMomentSequence
 export moments, order, lbound, ubound, mean
 
 # export CanonicalMomentTransform

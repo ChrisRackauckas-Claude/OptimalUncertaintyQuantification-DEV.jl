@@ -16,7 +16,7 @@ rawsN = (
 centralsN = (0.0, σN^2, 0.0, 3*σN^4)
 
 #uniform distribution, central -> raw and raw -> central
-# Analytical raw/cenral moments from https://mathworld.wolfram.com/UniformDistribution.html
+# Analytical raw/central moments from https://mathworld.wolfram.com/UniformDistribution.html
 n = 5
 as = (-10, 0, 10)
 bs = ((-1, 0, 1), (1,), (20,))
@@ -132,9 +132,9 @@ end
     @test RawMomentSequence(cms, μ) ≈ rms  # Central -> Raw
     @test CentralMomentSequence(rms) ≈ cms  # Raw -> Central
 
-    nrms = NormedRawMomentSequence(rms, a, b)
+    nrms = UnitIntervalRawMomentSequence(rms, a, b)
     @test all(0 .≤ moments(nrms) .≤ 1)
-    @test NormedRawMomentSequence(cms, μ, a, b) ≈ nrms
+    @test UnitIntervalRawMomentSequence(cms, μ, a, b) ≈ nrms
 
     @test RawMomentSequence(nrms) ≈ rms
     
