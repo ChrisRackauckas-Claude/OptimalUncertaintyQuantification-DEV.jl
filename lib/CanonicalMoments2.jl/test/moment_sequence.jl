@@ -1,4 +1,4 @@
-using CanonicalMoments2, InteractiveUtils, Statistics, SpecialFunctions
+using CanonicalMoments2, InteractiveUtils, Statistics, SpecialFunctions, LinearAlgebra
 import CanonicalMoments2: _moment_center_transform, _sequence_center_transform, AbstractMomentSequence, AbstractCompactSupportMomentSequence, issymmetric
 
 seq_types = filter(x->!isabstracttype(x), subtypes(AbstractMomentSequence))
@@ -16,7 +16,7 @@ rawsN = (
 centralsN = (0.0, σN^2, 0.0, 3*σN^4)
 
 #uniform distribution, central -> raw and raw -> central
-# Analytical raw/cenral moments from https://mathworld.wolfram.com/UniformDistribution.html
+# Analytical raw/central moments from https://mathworld.wolfram.com/UniformDistribution.html
 n = 5
 as = (-10, 0, 10)
 bs = ((-1, 0, 1), (1,), (20,))
@@ -132,9 +132,9 @@ end
     @test RawMomentSequence(cms, μ) ≈ rms  # Central -> Raw
     @test CentralMomentSequence(rms) ≈ cms  # Raw -> Central
 
-    nrms = NormedRawMomentSequence(rms, a, b)
+    nrms = UnitIntervalRawMomentSequence(rms, a, b)
     @test all(0 .≤ moments(nrms) .≤ 1)
-    @test NormedRawMomentSequence(cms, μ, a, b) ≈ nrms
+    @test UnitIntervalRawMomentSequence(cms, μ, a, b) ≈ nrms
 
     @test RawMomentSequence(nrms) ≈ rms
     
@@ -180,4 +180,34 @@ end
     @test  moments(CanonicalMomentSequence(r1, a1, b1)) ≈ moments(CanonicalMomentSequence(r2, a2, b2))
 end
 
+@testset "Raw <-> Canonical Moment Maps" begin
+    n = 3
+    m = 2n+1
+    as = (1, 0)
+    bs = (10, 1)
 
+    raws_truth = (
+        uniform_raw_moment.(as[1], bs[1], 1:m),
+        beta_raw_moment.(5, 7, 1:m)
+    )
+
+    for i in eachindex(as)
+        rms = RawMomentSequence(raws_truth[i])
+        cms = CanonicalMomentSequence(rms, as[i], bs[i])
+    
+        rms_part = RawMomentSequence(raws_truth[i][1:n])
+        dmt = DiscreteMeasureTransform(rms_part, as[i], bs[i])
+    
+        x,w = dmt(moments(cms)[n+1:end])
+    
+        @test all(as[i] .≤ x .≤ bs[i])
+        @test sum(w) ≈ 1
+    
+        raws = map(1:m) do i
+            dot(w, x.^i)
+        end
+    
+        @test raws ≈ raws_truth[i]
+    end
+
+end

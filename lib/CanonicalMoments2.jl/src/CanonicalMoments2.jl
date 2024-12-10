@@ -1,5 +1,7 @@
 module CanonicalMoments2
 
+using Polynomials, PolynomialRoots
+
 import Base.isapprox
 import Statistics: mean
 
@@ -17,11 +19,11 @@ struct RawMomentSequence{𝕋} <: AbstractMomentSequence
     moments::𝕋
 end
 
-struct NormedRawMomentSequence{𝕋, 𝕃, 𝕌} <: AbstractCompactSupportMomentSequence
+struct UnitIntervalRawMomentSequence{𝕋, 𝕃, 𝕌} <: AbstractCompactSupportMomentSequence
     moments::𝕋
     lb::𝕃
     ub::𝕌
-    function NormedRawMomentSequence(moments::𝕋, lb::𝕃, ub::𝕌) where {𝕋, 𝕃, 𝕌}
+    function UnitIntervalRawMomentSequence(moments::𝕋, lb::𝕃, ub::𝕌) where {𝕋, 𝕃, 𝕌}
         _verify_bounds(lb, ub)
         new{𝕋, 𝕃, 𝕌}(moments, lb, ub)
     end
@@ -47,7 +49,7 @@ function RawMomentSequence(cms::CentralMomentSequence, μ)
     )
 end
 
-function RawMomentSequence(nrms::NormedRawMomentSequence)
+function RawMomentSequence(nrms::UnitIntervalRawMomentSequence)
     RawMomentSequence(
         _normed2raw(moments(nrms), lbound(nrms), ubound(nrms))
     )
@@ -61,20 +63,20 @@ function CentralMomentSequence(rms::RawMomentSequence)
     )
 end
 
-function NormedRawMomentSequence(rms::RawMomentSequence, lb, ub)
+function UnitIntervalRawMomentSequence(rms::RawMomentSequence, lb, ub)
    nrm = _raw2normed(moments(rms), lb, ub)
-   NormedRawMomentSequence(nrm, lb, ub)
+   UnitIntervalRawMomentSequence(nrm, lb, ub)
 end
 
-function NormedRawMomentSequence(cms::CentralMomentSequence, μ, lb, ub)
-    NormedRawMomentSequence(
+function UnitIntervalRawMomentSequence(cms::CentralMomentSequence, μ, lb, ub)
+    UnitIntervalRawMomentSequence(
         RawMomentSequence(cms, μ),
         lb,
         ub
     )
 end
 
-function CanonicalMomentSequence(nrms::NormedRawMomentSequence)
+function CanonicalMomentSequence(nrms::UnitIntervalRawMomentSequence)
     CanonicalMomentSequence(
         _normed2canonical(moments(nrms)),
         lbound(nrms),
@@ -84,7 +86,7 @@ end
 
 function CanonicalMomentSequence(rms::RawMomentSequence, lb, ub)
     CanonicalMomentSequence(
-        NormedRawMomentSequence(rms, lb, ub)
+        UnitIntervalRawMomentSequence(rms, lb, ub)
     )
 end
 
@@ -189,7 +191,11 @@ function QD(c)
             push!(Mat, [Mat[i-1][t+1] / Mat[i-1][t] * Mat[i-2][t+1] for t in 1:(length(Mat[i-1]) - 1)])
         end
     end
+    # for i in eachindex(Mat)
+    #     println("$(Mat[i])\n")
+    # end
     ζ = [Mat[i][1] for i in 2:(length(Mat))]
+    # @show ζ
     p = similar(ζ)
     p[1] = ζ[1]
     for i in 2:(length(ζ))
@@ -197,6 +203,93 @@ function QD(c)
     end
     return p
 end
+
+struct DiscreteMeasureTransform{ℝ, ℂ}
+    rm_seq::ℝ
+    cm_seq::ℂ
+    function DiscreteMeasureTransform(rm_seq::ℝ, cm_seq::ℂ) where {ℝ <: RawMomentSequence, ℂ <: CanonicalMomentSequence}
+         new{ℝ, ℂ}(rm_seq, cm_seq)
+    end
+end
+
+function DiscreteMeasureTransform(rm_seq::RawMomentSequence, lb, ub)
+    DiscreteMeasureTransform(
+        rm_seq,
+        CanonicalMomentSequence(rm_seq, lb, ub)
+    )
+end
+
+function (dmt::DiscreteMeasureTransform)(p_free, args...; kwargs...)
+    rms = dmt.rm_seq
+    cms = dmt.cm_seq
+
+    N = order(cms)
+    @assert length(p_free) ≤ N + 1 
+
+    P = orthopoly(cms, p_free)
+    _coeffs = Complex.(coeffs(P))
+    x = PolynomialRoots.roots(_coeffs, args...; kwargs...)#poly_roots(P, lbound(cms), ubound(cms))
+    @assert all(abs.(imag.(x)) .< 1e-6) "Complex Roots, Real expected"
+    x = real(x)
+    w = _position_to_weight(x, moments(rms))
+
+    x, w
+end
+
+_base_length(p) = Int(floor((length(p) - 1) / 2))
+
+function orthopoly(cms::CanonicalMomentSequence, p_free)
+    l = lbound(cms)
+    u = ubound(cms)
+
+    pn = vcat(moments(cms), p_free)
+    _make_poly(l, u, pn)
+end
+
+function _make_poly(l, u, p::Vector{T}) where T
+    N = _base_length(p)
+    ζ_ = ζ(p)
+    P = Vector{Polynomial{T}}(undef, N + 2)
+    P[1] = 1
+    P[2] = Polynomial([-l - (u - l) * ζ_[1], 1])  # NOTE: this was missing from @stenger2020optimal but matches his code
+    for k in 1:N
+        ak = -ζ_[2*k-1] * ζ_[2*k] * (u - l)^2
+        bk = Polynomial([-l - (ζ_[2*k] + ζ_[2*k+1]) * (u - l), 1])
+        P[k+2] = bk * P[k+1] + ak * P[k]
+    end
+    P[end]
+end
+
+function ζ(p)
+    ζ_ = similar(p)
+    ζ_[1] = p[1]  # confirmed via Stenger's implementation: https://github.com/JeromeStenger/canonicalOUQ/blob/4abc16e7a4a2ffd003d93e5c70adc806f06eb4dc/CanonicalTools.py#L60
+    for i in 2:length(p)
+        # ζ_[i] = (1 - p[i]) * p[i-1] # from @stenger2020optimal, pg.7
+        ζ_[i] = (1 - p[i-1]) * p[i] # from @stenger2020optimal, pg.5 "We also introduce...", also from @stenger2018optimal, pg. 7
+        # ζ relation confirmed via Stenger's implementation: https://github.com/JeromeStenger/canonicalOUQ/blob/4abc16e7a4a2ffd003d93e5c70adc806f06eb4dc/CanonicalTools.py#L62
+    end
+    return ζ_
+end
+
+function _make_linear_system(x, c)
+    N = length(c)
+    # @show N
+    As = vcat(transpose([x.^j for j in 1:N])...)
+    # @show As
+    A = vcat(ones(N + 1)', As)
+    b = vcat(1, c)
+    return A, b
+end
+
+function _position_to_weight(x, c)
+    A, b = _make_linear_system(x, c)
+    w = A\b
+    # weight_restrict.(x)
+end
+
+
+
+
 
 
 # struct CanonicalMomentTransform{𝕃, 𝕌, 𝕄}
@@ -230,8 +323,9 @@ end
 
 
 
-export RawMomentSequence, CentralMomentSequence, NormedRawMomentSequence, CanonicalMomentSequence
-export moments, order, lbound, ubound, mean
+export RawMomentSequence, CentralMomentSequence, UnitIntervalRawMomentSequence, CanonicalMomentSequence
+export moments, order, lbound, ubound, mean, orthopoly
+export DiscreteMeasureTransform
 
 # export CanonicalMomentTransform
 
