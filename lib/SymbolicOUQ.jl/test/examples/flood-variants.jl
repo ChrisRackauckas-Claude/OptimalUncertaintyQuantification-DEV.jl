@@ -16,9 +16,13 @@ prob = OUQSystem(𝔼(H(Zᵥ),μ), AdmissableSet(μ, cstrs))
 using OptimizationMOI, Ipopt    
 
 sys = complete(optprob)
-probs = OptimizationProblem(sys, unknowns(sys) .=> zeros(3), [], cons_j=true, cons_h=true, grad = true, hess = true)
+probs = OptimizationProblem(sys, unknowns(sys) .=> zeros(2), [], cons_j=true, cons_h=true, grad = true, hess = true)
 solve(probs, Ipopt.Optimizer())  
 
+optprob = expand_ouq(prob; name=:optprob, enable_canonical_moments=false)
+sys = complete(optprob)
+probs = OptimizationProblem(sys, unknowns(sys) .=> zeros(3), [], cons_j=true, cons_h=true, grad = true, hess = true)
+np = solve(probs, Ipopt.Optimizer())
 
 μ = measure([Zᵥ])
 cstrs = [
@@ -29,12 +33,16 @@ cstrs = [
 H(Q, Kₛ, Zₘ, Zᵥ) = (Q/(300*Kₛ*sqrt((Zₘ - Zᵥ)/5000)))^(3//5)
 H(Zᵥ) = H(500, 30, 54.5, Zᵥ)
 prob = OUQSystem(𝔼(H(Zᵥ),μ), AdmissableSet(μ, cstrs))
-@named optprob = expand_ouq(prob)
 
+optprob = expand_ouq(prob; name=:optprob)
+sys = complete(optprob)
+probs = OptimizationProblem(sys, unknowns(sys) .=> zeros(3), [], cons_j=true, cons_h=true, grad = true, hess = true)
+np = solve(probs, Ipopt.Optimizer())
 
+optprob = expand_ouq(prob; name=:optprob, enable_canonical_moments=false)
 sys = complete(optprob)
 probs = OptimizationProblem(sys, unknowns(sys) .=> zeros(5), [], cons_j=true, cons_h=true, grad = true, hess = true)
-solve(probs, Ipopt.Optimizer())
+np = solve(probs, Ipopt.Optimizer())
 
 using DomainSets
 μ = measure([Zᵥ])
