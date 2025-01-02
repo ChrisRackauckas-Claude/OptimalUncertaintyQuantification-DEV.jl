@@ -58,9 +58,9 @@ function _build_submeasure(cstrs, vars::Vector, tup::Tuple, N::Int; enable_canon
         @assert any(isequal(v), vars)
     end
     if enable_canonical_moments
-        cm_tform, cm_cstrs = canonical_momentize(cstrs, tup)
+        cm_tform, cm_cstrs, cm_vars = canonical_momentize(cstrs, tup)
         if !isnothing(cm_tform)
-            return cm_cstrs, cm_tform
+            return cm_cstrs, cm_tform, cm_vars
         end
     end
 
@@ -77,7 +77,7 @@ function _build_submeasure(cstrs, vars::Vector, tup::Tuple, N::Int; enable_canon
     wis = (@variables ($w)[1:N-1], [bounds=(0.0,1.0)])[1]
     weights = [wis; 1-sum(wis)]
 
-    return cstrs, DiracMeasure(supports, weights)
+    return [cstrs; Symbolics.scalarize(sum(wis)) ≲ 1.0], DiracMeasure(supports, weights), Symbolics.scalarize(wis)
 end
 
 function winklerize_measure(cstrs, s::SymbolicMeasure, dep_N::Dict; enable_canonical_moments)
@@ -89,21 +89,18 @@ function winklerize_measure(cstrs, s::SymbolicMeasure, dep_N::Dict; enable_canon
     end
 
     sms = []
+    outvars = []
     for dep in dep_structure
-        cstrs, meas = _build_submeasure(cstrs, vars(s), dep, dep_N[dep]; enable_canonical_moments)
+        cstrs, meas, vs = _build_submeasure(cstrs, vars(s), dep, dep_N[dep]; enable_canonical_moments)
         push!(sms, meas)
+        append!(outvars, vs)
     end
 
-    return cstrs, JointMeasure((sms..., ))
+    return cstrs, JointMeasure((sms..., )), outvars
 end
-
-weight_constraint(μ::DiracMeasure) = [sum(weights(μ)[1:end-1]) ≲ 1.0]
-weight_constraint(μ::CanonicalDiracMeasure) = Symbolics.scalarize([0.0 .≲ μ.p; μ.p .≲ 1.0])
-weight_constraint(μ::JointMeasure) = reduce(vcat, map(weight_constraint, μ.measures))
 
 
 product_measure(μ::DiracMeasure) = μ
-product_measure(μ::CanonicalDiracMeasure) = μ
 function product_measure(μ::JointMeasure)
     support = []
     weight = []
@@ -148,14 +145,6 @@ function (m::MemoizingCanonicalMeasure{TA})(p::TA, ::Val{:Weight}, i) where TA
     supps, wts = m.μ.transform(p)
     m.xform = MemoizedTransform(p, supps, wts)
     return (m.xform.wts[i],)
-end 
-function winklerized_exp(f, μ::CanonicalDiracMeasure)
-    nd = length(μ.p)
-    mem = MemoizingCanonicalMeasure(μ)
-    
-    return sum(
-        f(mem(Symbolics.Arr(μ.p), Val{:Support}(), i)[1]) * 
-            mem(Symbolics.Arr(μ.p), Val{:Weight}(), i)[1] for (i,s) ∈ enumerate(μ.p))
 end
 
 winklerize(expr, s::SymbolicMeasure, μ::Measure) = 
@@ -207,7 +196,7 @@ function canonical_momentize(cstrs, deptuple)
     issympow(exp) = let ex = Symbolics.unwrap(exp); 
         iscall(ex) && operation(ex) == ^ end
     if !all(c->c isa Equation, cstrs)
-        return nothing, cstrs
+        return nothing, cstrs, []
     end
     for cstr in cstrs
         @variables placeholder
@@ -221,10 +210,10 @@ function canonical_momentize(cstrs, deptuple)
         flag[] = false
     end
     if !all((!).(has𝔼) .| ((!).(has_floating_x)))
-        return nothing, cstrs
+        return nothing, cstrs, []
     end
     if !all(rhs -> rhs isa Float64, map(c->c.rhs, cstrs))
-        return nothing, cstrs
+        return nothing, cstrs, []
     end
     # the constraints passed canonical momentization's requirements
     moments = Int[]
@@ -253,7 +242,12 @@ function canonical_momentize(cstrs, deptuple)
     
     p = gensym("p")
     pis = [(@variables ($(Symbol(string(p) * string(i)))), [bounds=(0.0,1.0)])[1] for i=1:nm+1]
-    return CanonicalDiracMeasure(transform, pis), []
+    μ = CanonicalDiracMeasure(transform, pis)
+    mem = MemoizingCanonicalMeasure(μ)
+    
+    return DiracMeasure(
+        [mem(Symbolics.Arr(pis), Val{:Support}(), i)[1] for (i, s) ∈ enumerate(pis)], 
+        [mem(Symbolics.Arr(pis), Val{:Weight}(), i)[1] for (i, s) ∈ enumerate(pis)]), [], Symbolics.scalarize(pis)
 end
 
 # if every mention is in expectation of x^k and x is independent of everything else then enable CANONICAL MOMEEEEENNNNTSSSSSSSSS!!!!!
@@ -262,14 +256,14 @@ function expand_ouq(s::OUQSystem; name, enable_canonical_moments=true)
     dep_N = countdeps(cstrs, s.admissible.measure)
     @show dep_N
 
-    cstrs, wm = winklerize_measure(cstrs, s.admissible.measure, dep_N; enable_canonical_moments)
+    cstrs, wm, vars = winklerize_measure(cstrs, s.admissible.measure, dep_N; enable_canonical_moments)
     symbolic_measure = product_measure(wm)
     winklerized_cstrs = Symbolics.scalarize.(reduce(vcat, map(c->expand_exp(c, s.admissible.measure, symbolic_measure), cstrs); init=[]))
-    vars = sort(unique(vcat(reduce(vcat, get_variables.(winklerized_cstrs); init=[]), reduce(vcat, reduce(vcat, Symbolics.scalarize.(get_variables.(weights(symbolic_measure))))))); by=Symbol)
-    return OptimizationSystem(-first(expand_exp(s.objective, s.admissible.measure, symbolic_measure)), vars, [];
+    objective = expand_exp(s.objective, s.admissible.measure, symbolic_measure)
+    vars = sort(unique(vcat(reduce(vcat, get_variables.(winklerized_cstrs); init=[]), vars)); by=Symbol)
+    return OptimizationSystem(-first(objective), vars, [];
         constraints=Union{Equation, Inequality}[
             #Symbolics.scalarize(sum(weights(symbolic_measure))) ~ 1;
-            weight_constraint(wm);
-            winklerized_cstrs
+            winklerized_cstrs;
         ], name=name)
 end
