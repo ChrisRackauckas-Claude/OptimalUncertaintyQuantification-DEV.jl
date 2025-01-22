@@ -1,5 +1,5 @@
 module SymbolicOUQ
-using ModelingToolkit, Symbolics, CanonicalMoments2
+using ModelingToolkit, Symbolics#, CanonicalMoments2
 
 include("interface.jl")
 include("operators.jl")

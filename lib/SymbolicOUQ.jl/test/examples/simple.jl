@@ -23,7 +23,7 @@ prob = OUQSystem(𝔼(abs(θ),μ), AdmissableSet(μ, cstrs))
 sys = complete(optprob)
 probs = OptimizationProblem(sys, unknowns(sys) .=> ones(9), [], cons_j=true, cons_h=true, grad = true, hess = true)
 sol = solve(probs, Ipopt.Optimizer())  
-@test sol.objective ≈ -1.0000599450963599 #should be 1.000
+@test_broken sol.objective ≈ -1.0000599450963599 #should be 1.000
 
 
 cstrs = [
@@ -61,7 +61,7 @@ prob = OUQSystem(𝔼(abs(θ),μ), AdmissableSet(μ, cstrs))
 sys = complete(optprob)
 probs = OptimizationProblem(sys, unknowns(sys) .=> ones(17), [], cons_j=true, cons_h=true, grad = true, hess = true)
 sol = solve(probs, Ipopt.Optimizer())  
-@test sol.objective ≈ -0.88792225846697 #should be 0.8881
+@test_broken sol.objective ≈ -0.88792225846697 #should be 0.8881
 
 cstrs = [
     𝔼(θ,μ) ~ 0

@@ -42,27 +42,27 @@ struct DiracMeasure{W,C,AW<:AbstractArray{W},AC<:AbstractArray{C}} <: Measure
     support::AC
     weight::AW
 end
-struct CanonicalDiracMeasure{TF, TP} <: Measure
+#= struct CanonicalDiracMeasure{TF, TP} <: Measure
     transform::TF
     p::TP
-end
+end =#
 weights(j::JointMeasure) = reduce(vcat, weights.(j.measures))
 weights(d::DiracMeasure) = d.weight
-weights(c::CanonicalDiracMeasure) = c.p
+#weights(c::CanonicalDiracMeasure) = c.p
 supports(j::JointMeasure) = reduce(vcat, supports.(j.measures))
 supports(d::DiracMeasure) = d.support
 # how to define weights/supports for canonicaldiracmeasure? not sure
 
-function _build_submeasure(cstrs, vars::Vector, tup::Tuple, N::Int; enable_canonical_moments = true)
+function _build_submeasure(cstrs, vars::Vector, tup::Tuple, N::Int; enable_canonical_moments = false)
     for v in tup 
         @assert any(isequal(v), vars)
     end
-    if enable_canonical_moments
+#=     if enable_canonical_moments
         cm_tform, cm_cstrs, cm_vars = canonical_momentize(cstrs, tup)
         if !isnothing(cm_tform)
             return cm_cstrs, cm_tform, cm_vars
         end
-    end
+    end =#
 
     dim = length(tup)
     s = gensym("s")
@@ -80,7 +80,7 @@ function _build_submeasure(cstrs, vars::Vector, tup::Tuple, N::Int; enable_canon
     return [cstrs; Symbolics.scalarize(sum(wis)) ≲ 1.0], DiracMeasure(supports, weights), Symbolics.scalarize(wis)
 end
 
-function winklerize_measure(cstrs, s::SymbolicMeasure, dep_N::Dict; enable_canonical_moments)
+function winklerize_measure(cstrs, s::SymbolicMeasure, dep_N::Dict; enable_canonical_moments = false)
     # todo: check nonoverlapping
     dep_structure = dependency_structure(s)
     @show dep_structure
@@ -113,13 +113,13 @@ end
 function winklerized_exp(f, μ::DiracMeasure)
     return sum(f(μ.support[i]) * μ.weight[i] for (i,s) ∈ enumerate(eachrow(μ.support)))
 end
-
+#=
 struct MemoizedTransform{TA}
     p_real::TA
     supps::TA
     wts::TA
 end
-mutable struct MemoizingCanonicalMeasure{TA, CDM <: CanonicalDiracMeasure}
+ mutable struct MemoizingCanonicalMeasure{TA, CDM <: CanonicalDiracMeasure}
     μ::CDM
     xform::Union{Nothing, MemoizedTransform{TA}}
     MemoizingCanonicalMeasure(μ::CDM) where CDM = new{Vector{Float64}, CDM}(μ, nothing)
@@ -128,9 +128,9 @@ Base.nameof(::MemoizingCanonicalMeasure) = :MemoizingCanonicalMeasure
 @register_array_symbolic (f::MemoizingCanonicalMeasure)(p::AbstractArray, v::Val, i::Int) begin 
     size=(1,)
     eltype=Float64
-end
+end =#
 
-function (m::MemoizingCanonicalMeasure{TA})(p::TA, ::Val{:Support}, i) where TA
+#= function (m::MemoizingCanonicalMeasure{TA})(p::TA, ::Val{:Support}, i) where TA
     if !isnothing(m.xform) && all(p .== m.xform.p_real)
         return (m.xform.supps[i],)
     end
@@ -145,7 +145,7 @@ function (m::MemoizingCanonicalMeasure{TA})(p::TA, ::Val{:Weight}, i) where TA
     supps, wts = m.μ.transform(p)
     m.xform = MemoizedTransform(p, supps, wts)
     return (m.xform.wts[i],)
-end
+end =#
 
 winklerize(expr, s::SymbolicMeasure, μ::Measure) = 
     simplify(expr, (@rule (~f::(f->f isa 𝔼))(~a,s) => winklerized_exp((args) -> substitute(~a, Symbolics.scalarize(s.vars .=> args)), μ)))
@@ -177,7 +177,7 @@ function countdeps(constraints, m)
     return dep_N
 end
 
-function canonical_momentize(cstrs, deptuple)
+#= function canonical_momentize(cstrs, deptuple)
     @show cstrs
     if length(deptuple) > 1 
         return nothing, cstrs # would require solving the roots of a multidimensional polynomial
@@ -248,7 +248,7 @@ function canonical_momentize(cstrs, deptuple)
     return DiracMeasure(
         [mem(Symbolics.Arr(pis), Val{:Support}(), i)[1] for (i, s) ∈ enumerate(pis)], 
         [mem(Symbolics.Arr(pis), Val{:Weight}(), i)[1] for (i, s) ∈ enumerate(pis)]), [], Symbolics.scalarize(pis)
-end
+end =#
 
 # if every mention is in expectation of x^k and x is independent of everything else then enable CANONICAL MOMEEEEENNNNTSSSSSSSSS!!!!!
 function expand_ouq(s::OUQSystem; name, enable_canonical_moments=true)

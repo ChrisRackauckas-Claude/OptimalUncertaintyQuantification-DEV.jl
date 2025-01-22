@@ -1,4 +1,4 @@
-import CanonicalMoments
+#= import CanonicalMoments
 
 function root_helper(l, u, coeffs)
     real.(CanonicalMoments.poly_roots(convert(Vector{Float64}, coeffs), l, u))
@@ -50,4 +50,4 @@ Qn = length(Qcnstrs) + 1
 
 Qp = CanonicalMoments.moments_to_canonical(getbounds(Q)..., Qcnstrs, Qfree)
 Qpoly = CanonicalMoments.make_poly(getbounds(Q)..., Qp)
-Qx = root_helper(getbounds(Q)..., Qpoly.coeffs)
+Qx = root_helper(getbounds(Q)..., Qpoly.coeffs) =#

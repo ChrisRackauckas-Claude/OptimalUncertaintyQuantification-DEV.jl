@@ -16,8 +16,8 @@ prob = OUQSystem(𝔼(H(Zᵥ),μ), AdmissableSet(μ, cstrs))
 using OptimizationMOI, Ipopt    
 
 sys = complete(optprob)
-probs = OptimizationProblem(sys, unknowns(sys) .=> zeros(2), [], cons_j=true, cons_h=true, grad = true, hess = true)
-solve(probs, Ipopt.Optimizer())  
+#probs = OptimizationProblem(sys, unknowns(sys) .=> zeros(2), [], cons_j=true, cons_h=true, grad = true, hess = true)
+#solve(probs, Ipopt.Optimizer())  
 
 optprob = expand_ouq(prob; name=:optprob, enable_canonical_moments=false)
 sys = complete(optprob)
@@ -34,10 +34,10 @@ H(Q, Kₛ, Zₘ, Zᵥ) = (Q/(300*Kₛ*sqrt((Zₘ - Zᵥ)/5000)))^(3//5)
 H(Zᵥ) = H(500, 30, 54.5, Zᵥ)
 prob = OUQSystem(𝔼(H(Zᵥ),μ), AdmissableSet(μ, cstrs))
 
-optprob = expand_ouq(prob; name=:optprob)
+#= optprob = expand_ouq(prob; name=:optprob)
 sys = complete(optprob)
 probs = OptimizationProblem(sys, unknowns(sys) .=> zeros(3), [], cons_j=true, cons_h=true, grad = true, hess = true)
-np = solve(probs, Ipopt.Optimizer())
+np = solve(probs, Ipopt.Optimizer()) =#
 
 optprob = expand_ouq(prob; name=:optprob, enable_canonical_moments=false)
 sys = complete(optprob)
@@ -69,9 +69,10 @@ cstrs = [
     𝔼(Q,μ) ∈ Interval(1300.42,1340.42)
 ]
 prob = OUQSystem(𝔼(H(Q, Zᵥ),μ), AdmissableSet(μ, cstrs))
-@named optprob = expand_ouq(prob)
+@named optprob = expand_ouq(prob; enable_canonical_moments=false)
 sys = complete(optprob)
-probs = OptimizationProblem(sys, unknowns(sys) .=> zeros(10), [], cons_j=true, cons_h=true, grad = true, hess = true)
+@test_broken length(unknowns(sys)) == 8
+probs = OptimizationProblem(sys, unknowns(sys) .=> zeros(length(unknowns(sys))), [], cons_j=true, cons_h=true, grad = true, hess = true)
 sol = solve(probs, Ipopt.Optimizer())
 
 
@@ -87,8 +88,9 @@ cstrs = [
     𝔼(Q,μ) ∈ Interval(1300.42,1340.42)
 ]
 prob = OUQSystem(𝔼(H(Q, Zᵥ),μ), AdmissableSet(μ, cstrs))
-@named optprob = expand_ouq(prob)
+@named optprob = expand_ouq(prob; enable_canonical_moments=false)
 sys = complete(optprob)
+@test_broken length(unknowns(sys)) == 7 # One fewer DOF due to dependence
 probs = OptimizationProblem(sys, unknowns(sys) .=> zeros(5), [], cons_j=true, cons_h=true, grad = true, hess = true)
 sol = solve(probs, Ipopt.Optimizer())
 
@@ -108,6 +110,7 @@ cstrs = [
 prob = OUQSystem(𝔼(H(Q, Zᵥ),μ), AdmissableSet(μ, cstrs))
 @named optprob = expand_ouq(prob)
 sys = complete(optprob)
+@test length(unknowns(sys)) == 8
 probs = OptimizationProblem(sys, unknowns(sys) .=> zeros(8), [], cons_j=true, cons_h=true, grad = true, hess = true)
 solve(probs, Ipopt.Optimizer())
 
@@ -121,6 +124,8 @@ end
 μ = measure([Q,Kₛ,Zᵥ,Zₘ]; dependency=((Q,),(Kₛ,),(Zᵥ,),(Zₘ,)))
 cstrs = [
     𝔼(Zᵥ,μ) ~ 50.0
+    #𝔼(Q,μ) ≲ 1340.42
+    #1300.42 ≲ 𝔼(Q,μ)
     𝔼(Q,μ) ∈ Interval(1300.42,1340.42)
 ]
 prob = OUQSystem(𝔼(H(Q, Zᵥ),μ), AdmissableSet(μ, cstrs))
