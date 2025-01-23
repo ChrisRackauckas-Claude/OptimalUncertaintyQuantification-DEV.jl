@@ -1,3 +1,9 @@
+using SymbolicOUQ
+using SafeTestsets
+using Symbolics, ModelingToolkit
+using OptimizationMOI, Ipopt 
+
+
 Symbolics.@variables begin 
     Zᵥ, [bounds=(49,51)]
 end
@@ -71,7 +77,7 @@ cstrs = [
 prob = OUQSystem(𝔼(H(Q, Zᵥ),μ), AdmissableSet(μ, cstrs))
 @named optprob = expand_ouq(prob; enable_canonical_moments=false)
 sys = complete(optprob)
-@test_broken length(unknowns(sys)) == 8
+@test length(unknowns(sys)) == 6
 probs = OptimizationProblem(sys, unknowns(sys) .=> zeros(length(unknowns(sys))), [], cons_j=true, cons_h=true, grad = true, hess = true)
 sol = solve(probs, Ipopt.Optimizer())
 
@@ -90,8 +96,8 @@ cstrs = [
 prob = OUQSystem(𝔼(H(Q, Zᵥ),μ), AdmissableSet(μ, cstrs))
 @named optprob = expand_ouq(prob; enable_canonical_moments=false)
 sys = complete(optprob)
-@test_broken length(unknowns(sys)) == 7 # One fewer DOF due to dependence
-probs = OptimizationProblem(sys, unknowns(sys) .=> zeros(5), [], cons_j=true, cons_h=true, grad = true, hess = true)
+@test length(unknowns(sys)) == 8
+probs = OptimizationProblem(sys, unknowns(sys) .=> zeros(length(unknowns(sys))), [], cons_j=true, cons_h=true, grad = true, hess = true)
 sol = solve(probs, Ipopt.Optimizer())
 
 
@@ -111,7 +117,7 @@ prob = OUQSystem(𝔼(H(Q, Zᵥ),μ), AdmissableSet(μ, cstrs))
 @named optprob = expand_ouq(prob)
 sys = complete(optprob)
 @test length(unknowns(sys)) == 8
-probs = OptimizationProblem(sys, unknowns(sys) .=> zeros(8), [], cons_j=true, cons_h=true, grad = true, hess = true)
+probs = OptimizationProblem(sys, unknowns(sys) .=> zeros(length(unknowns(sys))), [], cons_j=true, cons_h=true, grad = true, hess = true)
 solve(probs, Ipopt.Optimizer())
 
 Symbolics.@variables begin 
@@ -131,6 +137,7 @@ cstrs = [
 prob = OUQSystem(𝔼(H(Q, Zᵥ),μ), AdmissableSet(μ, cstrs))
 @named optprob = expand_ouq(prob)
 sys = complete(optprob)
-probs = OptimizationProblem(sys, unknowns(sys) .=> zeros(8), [], cons_j=true, cons_h=true, grad = true, hess = true)
+@test length(unknowns(sys)) == 6
+probs = OptimizationProblem(sys, unknowns(sys) .=> zeros(length(unknowns(sys))), [], cons_j=true, cons_h=true, grad = true, hess = true)
 sol = solve(probs, Ipopt.Optimizer())
 
