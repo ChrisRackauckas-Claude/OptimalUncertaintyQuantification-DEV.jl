@@ -1,10 +1,11 @@
 
 struct SymbolicMeasure 
-    vars
-    dep
+    random_variables
+    dependency  
 end
-vars(m::SymbolicMeasure) = m.vars
-dependency_structure(m::SymbolicMeasure) = m.dep
+
+random_variables(m::SymbolicMeasure) = m.random_variables
+dependency_structure(m::SymbolicMeasure) = m.dependency
 
 struct AdmissableSet
     symbolic_measure

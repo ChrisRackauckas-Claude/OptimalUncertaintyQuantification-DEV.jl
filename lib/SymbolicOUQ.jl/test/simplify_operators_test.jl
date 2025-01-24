@@ -1,4 +1,4 @@
-#= using SymbolicOUQ
+using SymbolicOUQ
 using Test
 using Symbolics, ModelingToolkit
 
@@ -48,4 +48,4 @@ end
 
 eqn(dependent_measure) -> ProductDiscreteMeasure -> product_measure
 
-eqn(independent_measure)  =#
+eqn(independent_measure) 
