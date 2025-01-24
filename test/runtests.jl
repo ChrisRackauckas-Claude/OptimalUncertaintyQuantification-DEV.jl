@@ -15,8 +15,13 @@ const GROUP = get(ENV, "GROUP", "All")
         @info "Testing SpatialBranchAndBound.jl"
         include(joinpath(dirname(@__DIR__), "lib/SpatialBranchAndBound.jl/test/runtests.jl"))
 
+        @info "Testing DiscreteMeasures.jl"
+        Pkg.test("DiscreteMeasures")
+
         @info "Testing CanonicalMoments.jl"
-        include(joinpath(dirname(@__DIR__), "lib/CanonicalMoments.jl/test/runtests.jl"))
+        Pkg.test("CanonicalMoments")
+        # include(joinpath(dirname(@__DIR__), "lib/CanonicalMoments.jl/test/runtests.jl"))
+
     else # Parallelization only in v1.12
         subpkg_test_path = joinpath(dirname(@__DIR__), "lib", GROUP*".jl/test/runtests.jl")
         include(subpkg_test_path)

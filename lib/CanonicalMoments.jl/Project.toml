@@ -4,14 +4,26 @@ authors = ["Alexander Von Moll, Adam R. Gerlach"]
 version = "0.1.0"
 
 [deps]
-IntervalArithmetic = "d1acc4aa-44c8-5952-acd4-ba5d80a2a253"
-IntervalRootFinding = "d2bf35a9-74e0-55ec-b149-d360ff49b807"
+DiscreteMeasures = "7766d772-2108-41ee-a4bd-11c51440a39b"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
-OffsetArrays = "6fe1bfb0-de20-5000-8ca7-80f57d26f881"
-PolynomialRoots = "3a141323-8675-5d76-9d11-e1df1406c778"
 Polynomials = "f27b6e38-b328-58d1-80ce-0feddd5e7a45"
-TaylorModels = "314ce334-5f6e-57ae-acf6-00b6e903104a"
-TaylorSeries = "6aa5eb33-94cf-58f4-a9d0-e4b2c4fc25ea"
+RecurrenceRelationships = "807425ed-42ea-44d6-a357-6771516d7b2c"
+Reexport = "189a3867-3050-52da-a836-e630ba90ab69"
+Statistics = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
+
+[weakdeps]
+ChainRulesCore = "d360d2e6-b24c-11e9-a2a3-2a2ae2dbcce4"
+ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
+IntervalArithmetic = "d1acc4aa-44c8-5952-acd4-ba5d80a2a253"
+
+[extensions]
+ChainRulesCoreExt = "ChainRulesCore"
+ForwardDiffExt = "ForwardDiff"
+IntervalArithmeticExt = "IntervalArithmetic"
+
+[sources]
+DiscreteMeasures = {path = "../DiscreteMeasures.jl"}
 
 [compat]
-IntervalArithmetic = "0.16 - 0.20, =0.20.9"  # new versions require updates and are incompatible with dependencies
+IntervalArithmetic = "0.16 - 0.20, =0.20.9"
+Reexport = "1.2.2"

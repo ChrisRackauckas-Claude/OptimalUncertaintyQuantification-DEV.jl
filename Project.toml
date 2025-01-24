@@ -5,6 +5,8 @@ version = "1.0.0"
 
 [deps]
 DataStructures = "864edb3b-99cc-5e75-8d2d-829cb0a9cfe8"
+DiscreteMeasures = "7766d772-2108-41ee-a4bd-11c51440a39b"
+CanonicalMoments = "58d2c334-1a3c-4862-bb37-9012b9e58a38"
 FiniteDifferences = "26cc04aa-876d-5657-8c51-4c34ba976000"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 HiGHS = "87dc4568-4c63-4d18-b0c0-bb2238e4078b"
@@ -54,3 +56,7 @@ Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
 test = ["Test", "ForwardDiff", "IntervalArithmetic", "IntervalOptimisation", "Ipopt", "LazySets", "LinearAlgebra", "Optimization", "OptimizationMOI", "OptimizationOptimJL", "OrdinaryDiffEq", "Plots", "ReachabilityAnalysis", "TaylorModels"]
+
+[sources]
+DiscreteMeasures = {path = "lib/DiscreteMeasures.jl"}
+CanonicalMoments = {path = "lib/CanonicalMoments.jl"}
