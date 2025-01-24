@@ -7,8 +7,9 @@ vars(m::SymbolicMeasure) = m.vars
 dependency_structure(m::SymbolicMeasure) = m.dep
 
 struct AdmissableSet
-    measure
+    symbolic_measure
     cstrs
+    #concrete_measure <: AbstractDiscreteMeasure
 end
 struct OUQSystem 
     objective
@@ -83,7 +84,7 @@ end
 function winklerize_measure(cstrs, s::SymbolicMeasure, dep_N::Dict; enable_canonical_moments = false)
     # todo: check nonoverlapping
     dep_structure = dependency_structure(s)
-    @show dep_structure
+    @debug dep_structure
     if length(dep_structure) == 1
         return _build_submeasure(cstrs, vars(s), dep_structure[1], dep_N[dep_structure[1]]; enable_canonical_moments)
     end
@@ -254,7 +255,6 @@ end =#
 function expand_ouq(s::OUQSystem; name, enable_canonical_moments=true)
     cstrs = s.admissible.cstrs
     dep_N = countdeps(cstrs, s.admissible.measure)
-    @show dep_N
 
     cstrs, wm, vars = winklerize_measure(cstrs, s.admissible.measure, dep_N; enable_canonical_moments)
     symbolic_measure = product_measure(wm)
