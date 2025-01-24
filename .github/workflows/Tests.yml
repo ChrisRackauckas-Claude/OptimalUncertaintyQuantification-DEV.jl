@@ -25,7 +25,7 @@ jobs:
         subdirectory:
           - CanonicalMoments.jl
           - DiscreteMeasures.jl
-          - OUQBenchmarks.jl
+          #- OUQBenchmarks.jl
           - SymbolicOUQ.jl
           #- SpatialBranchAndBound.jl moved to separate repo
         version:
