@@ -8,5 +8,8 @@ end
 
 dependency = dependency_structure(admissible_set.symbolic_measure)
 length(dependency)
-dep_tuple_name = Symbol(String(join("__", nameof.()))
+#dep_tuple_name = Symbol(String(join("__", nameof.()))
+
+Symbol("__" * join(String.(nameof.(random_variables))))
+
 

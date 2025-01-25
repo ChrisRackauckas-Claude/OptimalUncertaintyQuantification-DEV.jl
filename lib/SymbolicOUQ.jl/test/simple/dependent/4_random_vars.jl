@@ -11,7 +11,7 @@ random_variables = Symbolics.@variables begin
 end
 
 # Specify the symbolic measure: This indicates if any random variables are independent, and reads similar to the math notation
-@named μ = SymbolicMeasure(random_variables)
+@named μ = SymbolicMeasure(random_variables; all_dependent = true)
 
 # Specify the information constraints: 
 constraints = [

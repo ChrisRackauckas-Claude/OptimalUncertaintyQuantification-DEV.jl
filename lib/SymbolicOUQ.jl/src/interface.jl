@@ -10,22 +10,38 @@ Formally, two variables `a` and `b` depend on one another iff `(…,a,…,b,…)
 Variables are considered to be random variables iff they appear in μ.
 """
 struct SymbolicMeasure 
-    random_variables
-    dependency
+    random_variables::Vector{Num}
+    independent_random_variables::Dict{Symbol, Vector{Num}}
     name::Symbol  
 end
 
 Base.show(io::IO, m::SymbolicMeasure) = print(io, m.name)
 
-function SymbolicMeasure(random_variables; dependency = nothing, all_dependent = false, name)
-    if isnothing(dependency)
-        dependency = ((random_variables...,), )
+function SymbolicMeasure(random_variables::Vector{Num}; dependent::Vector{Tuple{Num, Num}} = Tuple{Num, Num}[], all_dependent::Bool = false, name = :__default_sym_measure)
+    independent_random_variables = Dict{Symbol, Vector{Num}}()
+    if all_dependent
+        ind_var_name = concat_var_names(random_variables)
+        independent_random_variables[ind_var_name] = random_variables
+    else
+        for dep_tuple in dependent
+            dep_vars = collect(dep_tuple)
+            ind_var_name = concat_var_names(dep_vars)
+            independent_random_variables[ind_var_name] = dep_vars
+        end
+        for rand_var in setdiff(random_variables, values(independent_random_variables))
+            ind_var_name = concat_var_names(collect(rand_var))
+            independent_random_variables[ind_var_name] = collect(rand_var)
+        end
     end
-    return SymbolicMeasure(random_variables, dependency, name)
+    return SymbolicMeasure(random_variables, independent_random_variables, name)
 end
 
-random_variables(m::SymbolicMeasure) = m.random_variables
-dependency_structure(m::SymbolicMeasure) = m.dependency
+function concat_var_names(random_variables::Vector{Num})
+    return Symbol("__" * join(String.(nameof.(random_variables))))
+end
+
+#= random_variables(m::SymbolicMeasure) = m.random_variables
+dependency_structure(m::SymbolicMeasure) = m.dependency =#
 
 abstract type AbstractAdmissibleSet end
 struct AdmissibleSet <: AbstractAdmissibleSet
@@ -45,7 +61,7 @@ struct OUQSystem
 end
 
 
-#= function measure(random_variables; dependency=nothing) # default dependency = ((vars...,))
+#= function measure(random_variables; dependency=nothing) # default dependency = ((variables...,))
     # todo: sanity checks on the  tuple structure
     if isnothing(dependency)
         dependency = ((random_variables...,), )
