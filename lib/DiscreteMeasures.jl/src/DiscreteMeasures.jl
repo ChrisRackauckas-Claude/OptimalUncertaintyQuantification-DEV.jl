@@ -26,11 +26,12 @@ struct DiscreteMeasure{𝕋, 𝕏, 𝕎} <: AbstractDiscreteMeasure
     n::Int64
     x::𝕏
     w::𝕎
+    random_variable::Symbol
 
-    function DiscreteMeasure(x::𝕏, w::𝕎) where {𝕋, 𝕏 <: AbstractVector{𝕋}, 𝕎 <: AbstractVector}
+    function DiscreteMeasure(x::𝕏, w::𝕎, random_variable = :_default_name) where {𝕋, 𝕏 <: AbstractVector{𝕋}, 𝕎 <: AbstractVector}
         @assert length(w) == length(x)
         @assert allequal(length, x)
-        new{𝕋, 𝕏, 𝕎}(length(first(x)), x, w)
+        new{𝕋, 𝕏, 𝕎}(length(first(x)), x, w, random_variable)
     end
 end
 

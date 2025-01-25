@@ -11,12 +11,14 @@ random_variables = Symbolics.@variables begin
 end
 
 # Specify the symbolic measure: This indicates if any random variables are independent, and reads similar to the math notation
-μ = measure(random_variables; independent_vars = Set(a,b))
+@named μ = SymbolicMeasure(random_variables)
 
 # Specify the information constraints: 
 constraints = [
-    𝔼(a) ~ 0.0
-    𝔼(b) ~ 0.0
-    𝔼(c) ~ 10.0
-    𝔼(d) ~ -20.0
+    𝔼(a, μ) ~ 0.0
+    𝔼(b, μ) ~ 0.0
+    𝔼(c, μ) ~ 10.0
+    𝔼(d, μ) ~ -20.0
 ]
+
+admissible_set = AdmissibleSet(μ, constraints)

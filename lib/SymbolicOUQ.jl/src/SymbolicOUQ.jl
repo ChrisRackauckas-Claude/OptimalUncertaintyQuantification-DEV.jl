@@ -1,8 +1,12 @@
 module SymbolicOUQ
 using ModelingToolkit, Symbolics#, CanonicalMoments2
 
-include("interface.jl")
+export 𝔼
 include("operators.jl")
 
-export measure, 𝔼, OUQSystem, expand_ouq, AdmissableSet
+export SymbolicMeasure, OUQSystem, expand_ouq, AdmissibleSet
+include("interface.jl")
+
+
+
 end
