@@ -8,7 +8,9 @@ end
 Base.show(io::IO, m::SymbolicMeasure) = print(io, m.name)
 
 """
-The `SymbolicMeasure` function builds a symbolic measure induced by the vector of `random_variable`s. 
+    `SymbolicMeasure(random_variables::Vector{Num}; dependent::Vector{Tuple{Num, Num}} = Tuple{Num, Num}[], all_dependent::Bool = false, name = :__default_sym_measure)`
+
+Builds a symbolic measure induced by the vector of `random_variable`s. 
 By default, each of the `random_variables` is independent from the others. This can be modified by: 
     - Setting `all_dependent = true` which makes all the random variables dependent.
     - Setting `dependent` to mark the subset of random variables that are dependent. This subset is independent from the rest of the random variables.
@@ -55,7 +57,6 @@ struct AdmissibleSet <: AbstractAdmissibleSet
         for c in constraints
             matches = [k for (k, v) in symbolic_measure.independent_random_variables if Set(get_variables(c)) ⊆ Set(v)] # Inefficient to hash v each time
             length(matches) == 1 || throw(ArgumentError("Constraint $c can only be formulated in terms of random variables specifed in the `symbolic_measure`"))
-            @show typeof(constraints_map[only(matches)])
             push!(constraints_map[only(matches)], c)
         end
         return new(symbolic_measure, constraints_map)
@@ -66,6 +67,7 @@ function Base.show(io::IO, a::AdmissibleSet)
     println("Symbolic Measure: ", a.symbolic_measure)
     println("Information Constraints:")
     display(reduce(vcat, (values(a.constraints_map))))
+    @debug display(a.constraints_map)
 end
 
 abstract type AbstractOUQSystem end

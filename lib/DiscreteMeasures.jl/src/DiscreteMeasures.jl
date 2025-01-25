@@ -15,6 +15,8 @@ Construct a discrete measure with support points `x` and weights `w`.
 - `x::AbstractVector`: A vector of supports. For a 1D measure, this is a vector of scalars.  For an N-dimensional measure, this is a vector of N-dimensional vectors.
 - `w::AbstractVector`: A vector of weights corresponding to the support points.
 
+For instance, if a probability measure is an N-dimensional measure, it is induced by `N` random variables.
+
 # Example
 ```julia
 x = [1.0, 2.0, 3.0]
@@ -26,12 +28,11 @@ struct DiscreteMeasure{𝕋, 𝕏, 𝕎} <: AbstractDiscreteMeasure
     n::Int64
     x::𝕏
     w::𝕎
-    random_variable::Symbol
 
-    function DiscreteMeasure(x::𝕏, w::𝕎, random_variable = :_default_name) where {𝕋, 𝕏 <: AbstractVector{𝕋}, 𝕎 <: AbstractVector}
+    function DiscreteMeasure(x::𝕏, w::𝕎) where {𝕋, 𝕏 <: AbstractVector{𝕋}, 𝕎 <: AbstractVector}
         @assert length(w) == length(x)
         @assert allequal(length, x)
-        new{𝕋, 𝕏, 𝕎}(length(first(x)), x, w, random_variable)
+        new{𝕋, 𝕏, 𝕎}(length(first(x)), x, w)
     end
 end
 
