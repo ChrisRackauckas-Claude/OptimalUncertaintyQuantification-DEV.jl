@@ -1,14 +1,4 @@
-"""
-The `SymbolicMeasure` function builds a SymbolicMeasure based on the given `random_variable`s and the `dependency` structure.
-`random_variables` is pretty simple - just a list of symbolic variables - but `dependency` is a little bit more complicated.
-Variables are marked as depending on one another if they are in the same tuple in `dependency`. Suppose we have 
-variables `x`, `y`, and `z`, and we know that `x`/`z` and `y` are mutually independent but that `x` and `z` depend 
-on one another. We would build a measure with this information by calling `measure([x,y,z], dependency=((x,y),(z,))`.
-If no `dependency` is given then we assume that all variables are dependent (e.g. `dependency=((x,y,z))` in the example).
-Formally, two variables `a` and `b` depend on one another iff `(…,a,…,b,…) ∈ dependency` or `(…,b,…,a,…) ∈ dependency`.
 
-Variables are considered to be random variables iff they appear in μ.
-"""
 struct SymbolicMeasure 
     random_variables::Vector{Num}
     independent_random_variables::Dict{Symbol, Vector{Num}}
@@ -17,6 +7,21 @@ end
 
 Base.show(io::IO, m::SymbolicMeasure) = print(io, m.name)
 
+"""
+The `SymbolicMeasure` function builds a symbolic measure induced by the vector of `random_variable`s. 
+By default, each of the `random_variables` is independent from the others. This can be modified by: 
+    - Setting `all_dependent = true` which makes all the random variables dependent.
+    - Setting `dependent` to mark the subset of random variables that are dependent. This subset is independent from the rest of the random variables.
+
+Example: 
+- `SymbolicMeasure([x,y,z], dependent = [(x,y)])` specifies that `x` and `y` are dependent on each other and mutually independent of `z`.
+
+Arguments: 
+- `random_variables::Vector{Num}`: A vector of random variables.
+- `dependent::Vector{Tuple{Num, Num}}`: A vector of tuples of random variables that are dependent on each other.
+- `all_dependent::Bool`: Defaults to `false`. If true, all the random variables are dependent.
+- `name::Symbol`: Defaults to `:__default_sym_measure`. The name of the symbolic measure.
+"""
 function SymbolicMeasure(random_variables::Vector{Num}; dependent::Vector{Tuple{Num, Num}} = Tuple{Num, Num}[], all_dependent::Bool = false, name = :__default_sym_measure)
     independent_random_variables = Dict{Symbol, Vector{Num}}()
     if all_dependent
@@ -40,33 +45,31 @@ function concat_var_names(random_variables::Vector{Num})
     return Symbol("__" * join(String.(nameof.(random_variables))))
 end
 
-#= random_variables(m::SymbolicMeasure) = m.random_variables
-dependency_structure(m::SymbolicMeasure) = m.dependency =#
-
 abstract type AbstractAdmissibleSet end
 struct AdmissibleSet <: AbstractAdmissibleSet
     symbolic_measure::SymbolicMeasure   
-    constraints::Vector{Union{Equation, Inequality}}
+    #constraints::Vector{Union{Equation, Inequality}} QN: Are constraints with multiple random variables allowed?
+    constraints_map::Dict{Symbol, Vector{Union{Equation, Inequality}}}
+    function AdmissibleSet(symbolic_measure, constraints)
+        constraints_map = Dict(k => Union{Equation, Inequality}[] for k in keys(symbolic_measure.independent_random_variables))
+        for c in constraints
+            matches = [k for (k, v) in symbolic_measure.independent_random_variables if Set(get_variables(c)) ⊆ Set(v)] # Inefficient to hash v each time
+            length(matches) == 1 || throw(ArgumentError("Constraint $c can only be formulated in terms of random variables specifed in the `symbolic_measure`"))
+            @show typeof(constraints_map[only(matches)])
+            push!(constraints_map[only(matches)], c)
+        end
+        return new(symbolic_measure, constraints_map)
+    end
 end
 
 function Base.show(io::IO, a::AdmissibleSet)
     println("Symbolic Measure: ", a.symbolic_measure)
     println("Information Constraints:")
-    display(a.constraints)
+    display(reduce(vcat, (values(a.constraints_map))))
 end
 
-struct OUQSystem 
+abstract type AbstractOUQSystem end
+struct OUQSystem <: AbstractOUQSystem
     objective
-    admissible_set
+    admissible_set::AdmissibleSet
 end
-
-
-#= function measure(random_variables; dependency=nothing) # default dependency = ((variables...,))
-    # todo: sanity checks on the  tuple structure
-    if isnothing(dependency)
-        dependency = ((random_variables...,), )
-    end
-    return SymbolicMeasure(random_variables, dependency)
-end =#
-
-#function
