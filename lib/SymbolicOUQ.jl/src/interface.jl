@@ -1,7 +1,7 @@
 
 struct SymbolicMeasure 
     random_variables::Vector{Num}
-    independent_random_variables::Dict{Symbol, Vector{Num}}
+    independent_random_variables::Dict{Symbol, Union{Num, Vector{Num}}} # Num for a single independent random variable. Vector{Num} for dependent random variables grouped together. Transformations dispatch on Num vs Vector{Num}.
     name::Symbol  
 end
 
@@ -25,7 +25,7 @@ Arguments:
 - `name::Symbol`: Defaults to `:__default_sym_measure`. The name of the symbolic measure.
 """
 function SymbolicMeasure(random_variables::Vector{Num}; dependent::Vector{Tuple{Num, Num}} = Tuple{Num, Num}[], all_dependent::Bool = false, name = :__default_sym_measure)
-    independent_random_variables = Dict{Symbol, Vector{Num}}()
+    independent_random_variables = Dict{Symbol, Union{Num, Vector{Num}}}()
     if all_dependent
         ind_var_name = concat_var_names(random_variables)
         independent_random_variables[ind_var_name] = random_variables
@@ -36,8 +36,8 @@ function SymbolicMeasure(random_variables::Vector{Num}; dependent::Vector{Tuple{
             independent_random_variables[ind_var_name] = dep_vars
         end
         for rand_var in setdiff(random_variables, values(independent_random_variables))
-            ind_var_name = concat_var_names(collect(rand_var))
-            independent_random_variables[ind_var_name] = collect(rand_var)
+            ind_var_name = concat_var_names(rand_var)
+            independent_random_variables[ind_var_name] = rand_var
         end
     end
     return SymbolicMeasure(random_variables, independent_random_variables, name)
@@ -47,15 +47,19 @@ function concat_var_names(random_variables::Vector{Num})
     return Symbol("__" * join(String.(nameof.(random_variables))))
 end
 
+function concat_var_names(random_variable::Num)
+    return Symbol("__" * join(String(nameof(random_variable))))
+end
+
 abstract type AbstractAdmissibleSet end
 struct AdmissibleSet <: AbstractAdmissibleSet
     symbolic_measure::SymbolicMeasure   
-    #constraints::Vector{Union{Equation, Inequality}} QN: Are constraints with multiple random variables allowed?
-    constraints_map::Dict{Symbol, Vector{Union{Equation, Inequality}}}
+    #constraints::Vector{Union{Equation, Inequality}} QN: Are constraints containing multiple random variables allowed?
+    constraints_map::Dict{Num, Vector{Union{Equation, Inequality}}}
     function AdmissibleSet(symbolic_measure, constraints)
-        constraints_map = Dict(k => Union{Equation, Inequality}[] for k in keys(symbolic_measure.independent_random_variables))
+        constraints_map = Dict(var => Union{Equation, Inequality}[] for var in symbolic_measure.random_variables)
         for c in constraints
-            matches = [k for (k, v) in symbolic_measure.independent_random_variables if Set(get_variables(c)) ⊆ Set(v)] # Inefficient to hash v each time
+            matches = [var for var in symbolic_measure.random_variables if isequal(only(get_variables(c)), var)] # Only specifies that constraints should be in terms of a single random variable.
             length(matches) == 1 || throw(ArgumentError("Constraint $c can only be formulated in terms of random variables specifed in the `symbolic_measure`"))
             push!(constraints_map[only(matches)], c)
         end
