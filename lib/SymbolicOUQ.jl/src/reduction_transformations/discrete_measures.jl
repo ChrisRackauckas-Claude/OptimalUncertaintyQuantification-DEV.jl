@@ -24,21 +24,25 @@ function create_discrete_measure(random_variables::Vector{Num}, n_supports)
     @error "Not implemented for dependent random variables"
 end
 
-function create_discrete_measure_map(admissible_set::AbstractAdmissibleSet)
+function create_product_discrete_measure(admissible_set::AbstractAdmissibleSet)
     dm_map = Dict{Symbol, DiscreteMeasure}()
     for (k, v) in admissible_set.symbolic_measure.independent_random_variables
         n_supports = length(admissible_set.constraints_map[v]) + 1 # TODO: Dependent variable case
         dm_map[k] = create_discrete_measure(v, n_supports)
     end
-    return dm_map
+    return ProductDiscreteMeasure(collect(values(dm_map))) # Don't need dm_map but helps with debugging
 end
 
+
+
+
+pdm = create_product_discrete_measure(admissible_set)
 
 dm = DiscreteMeasure(decision_vars2[1], decision_vars2[2])
 
 f(x) = x
 
-expectation(f, dm)
+expectation(f, pdm)
 
 discrete_measure_map = Vector[]
 
