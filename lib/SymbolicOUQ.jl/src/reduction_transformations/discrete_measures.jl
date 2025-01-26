@@ -3,8 +3,42 @@ using DiscreteMeasures
 using SymbolicOUQ
 exportall(SymbolicOUQ)
 
+
 #= function DiscreteMeasures.ProductDiscreteMeasure(admissible_set::AbstractAdmissibleSet)
 end =#
+
+# Creates a 1D DiscreteMeasure (dispatches on Num vs Vector{Num}) with `n_supports` supports. The supports `x` and weights `w` are vectors of symbolic variables.
+function create_discrete_measure(random_variable::Num, n_supports::Int64)
+    support_name = Symbol(:__, nameof(random_variable), :__x)
+    weight_name = Symbol(:__, nameof(random_variable), :__w)
+
+    decision_vars = Symbolics.@variables  begin
+        $support_name[1:n_supports], [bounds = getbounds(random_variable)]
+        $weight_name[1:n_supports], [bounds = (0.0, 1.0)]
+    end
+    decision_vars = Symbolics.scalarize(decision_vars)    
+    return DiscreteMeasure(decision_vars[1], decision_vars[2])
+end
+
+function create_discrete_measure(random_variables::Vector{Num}, n_supports)
+    @error "Not implemented for dependent random variables"
+end
+
+function create_discrete_measure_map(admissible_set::AbstractAdmissibleSet)
+    dm_map = Dict{Symbol, DiscreteMeasure}()
+    for (k, v) in admissible_set.symbolic_measure.independent_random_variables
+        n_supports = length(admissible_set.constraints_map[v]) + 1 # TODO: Dependent variable case
+        dm_map[k] = create_discrete_measure(v, n_supports)
+    end
+    return dm_map
+end
+
+
+dm = DiscreteMeasure(decision_vars2[1], decision_vars2[2])
+
+f(x) = x
+
+expectation(f, dm)
 
 discrete_measure_map = Vector[]
 
