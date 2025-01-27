@@ -30,19 +30,22 @@ function create_product_discrete_measure(admissible_set::AbstractAdmissibleSet)
         n_supports = length(admissible_set.constraints_map[v]) + 1 # TODO: Dependent variable case
         dm_map[k] = create_discrete_measure(v, n_supports)
     end
-    return ProductDiscreteMeasure(collect(values(dm_map))) # Don't need dm_map but helps with debugging
+    @show dm_map
+    return dm_map, ProductDiscreteMeasure(collect(values(dm_map))) # Don't need dm_map but helps with debugging
 end
 
 
 
 
-pdm = create_product_discrete_measure(admissible_set)
+dm_map, pdm = create_product_discrete_measure(admissible_set)
 
 dm = DiscreteMeasure(decision_vars2[1], decision_vars2[2])
 
 f(x) = x
 
 expectation(f, pdm)
+
+expectation(f, dm_map[:__a])
 
 discrete_measure_map = Vector[]
 
