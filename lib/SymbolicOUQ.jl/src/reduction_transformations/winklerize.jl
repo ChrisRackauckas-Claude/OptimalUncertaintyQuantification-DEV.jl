@@ -44,7 +44,7 @@ function _build_submeasure(cstrs, vars::Vector, tup::Tuple, N::Int; enable_canon
     return [cstrs; Symbolics.scalarize(sum(wis)) ≲ 1.0], DiracMeasure(supports, weights), Symbolics.scalarize(wis)
 end
 
-function winklerize_measure(cstrs, s::SymbolicMeasure, dep_N::Dict; enable_canonical_moments = false)
+function winklerize_measure(cstrs, s::SymbolicMeasure, dep_N::Dict; enable_canonical_momen ts = false)
     # todo: check nonoverlapping
     dep_structure = dependency_structure(s)
     @debug dep_structure

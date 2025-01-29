@@ -1,8 +1,98 @@
+struct IndependentRandomVariable{A}
+    group_name::Symbol
+    grouped_random_variables::A # Num or Vector{Num}
+end
+
+"""
+Macro that parses:
+    @RandomVariables begin
+        Independent(a, bounds=(0,1))
+        Independent([x,y,z], bounds=[...])
+    end
+Returns a Vector of IndependentRandomVariable objects.
+"""
+macro RandomVariables(block)
+    @show block
+    # Convert single line or multi-line block into a list of expressions
+    lines = block isa Expr && block.head === :block ? block.args : [block]
+
+    #= # We'll store the final expressions in a block
+    expansions = Expr(:block)
+
+    # Create an array `res` in local scope
+    push!(expansions.args, :(local res = IndependentRandomVariable[]))
+
+    for line in lines
+        # Each line must look like: Independent(..., bounds=...) or domain=..., etc.
+        @assert line isa Expr && line.head === :call && line.args[1] === :Independent \
+            "@RandomVariables: Each line must be `Independent(...)`"
+
+        # The variable expression is line.args[2]
+        var_expr = line.args[2]
+
+        # For demonstration, we'll look for a `domain=...` or `bounds=...` kwarg
+        # and pass that to our function. If you don't need it, omit this parsing.
+        domain_expr = nothing
+        for kwarg in line.args[3:end]
+            if kwarg isa Expr && kwarg.head === :kw
+                if kwarg.args[1] === :domain
+                    domain_expr = kwarg.args[2]
+                elseif kwarg.args[1] === :bounds
+                    # Possibly interpret `bounds` as a domain or store in metadata
+                    # Just parse or do whatever logic you'd like.
+                    domain_expr = kwarg.args[2]
+                end
+            end
+        end
+
+        # Generate the code for single or multiple variables
+        define_code = MyRandomVars.build_independent_expr!(var_expr, domain_expr)
+        push!(expansions.args, define_code)
+    end
+
+    # Return `res` at the end
+    push!(expansions.args, :(return res))
+
+    return esc(expansions) =#
+end
+
+
+
+
 
 struct SymbolicMeasure 
     random_variables::Vector{Num}
     independent_random_variables::Dict{Symbol, Union{Num, Vector{Num}}} # Num for a single independent random variable. Vector{Num} for dependent random variables grouped together. Transformations dispatch on Num vs Vector{Num}.
     name::Symbol  
+end
+
+function build_independent_expr!(var_expr, domain_expr)
+    if var_expr isa Symbol
+        group_name = var_expr
+        return quote
+            if $(domain_expr) === nothing
+                @variables $(esc(var_expr))
+            else
+                @variables $(esc(var_expr)) domain=$(esc(domain_expr))
+            end
+            push!(res, IndependentRandomVariable($(esc(group_name)), $(esc(var_expr))))
+        end
+    elseif var_expr isa Expr && var_expr.head === :vect
+        syms = var_expr.args
+        group_str = join(string.(syms), "_")
+        group_name = Symbol(group_str)
+        return quote
+            if $(domain_expr) === nothing
+                @variables $(esc.(syms))...
+            else
+                @variables $(esc.(syms))... domain=$(esc(domain_expr))
+            end
+            local vars_vec = [$(esc.(syms))...]
+            push!(res, IndependentRandomVariable($(esc(group_name)), vars_vec))
+        end
+    else
+        error("Unrecognized variable expression in `Independent(...)`: $var_expr")
+    end
 end
 
 Base.show(io::IO, m::SymbolicMeasure) = print(io, m.name)
