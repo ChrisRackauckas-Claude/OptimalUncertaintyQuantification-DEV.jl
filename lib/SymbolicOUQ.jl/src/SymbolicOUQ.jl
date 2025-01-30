@@ -8,7 +8,7 @@ export 𝔼
 include("operators.jl")
 
 
-export @random_variables, OUQSystem, AdmissibleSet
+export @random_variables, AdmissibleSet, OUQSystem, OUQProblem, WinklerExtremalMeasures
 include("interface.jl")
 
 include("reduction_transformations/discrete_measures.jl")

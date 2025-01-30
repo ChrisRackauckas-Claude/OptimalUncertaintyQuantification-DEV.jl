@@ -38,7 +38,7 @@ function Base.show(io::IO, a::AdmissibleSet)
 end
 
 abstract type AbstractOUQSystem end
-struct OUQSystem <: AbstractOUQSystem
+@kwdef struct OUQSystem <: AbstractOUQSystem
     objective::Num
     admissible_set::AdmissibleSet
 end

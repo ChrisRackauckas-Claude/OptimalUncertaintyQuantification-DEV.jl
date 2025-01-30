@@ -17,7 +17,11 @@ constraints = [
 admissible_set = AdmissibleSet(rand_vars, constraints)
 
 ouq_sys = OUQSystem(; objective = 𝔼(abs(θ)), admissible_set)
+ouq_prob = OUQProblem(ouq_sys, WinklerExtremalMeasures())
 
+
+#using Gurobi
+#sol = solve(ouq_prob, Gurobi.Optimizer())
 
 @named optprob = expand_ouq(prob)
 
