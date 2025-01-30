@@ -1,8 +1,3 @@
-using OrderedCollections
-using Symbolics
-using DiscreteMeasures
-using Optimization, JuMP
-
 macro random_variables(block)
     lines = block isa Expr && block.head === :block ? block.args : [block]
     Base.remove_linenums!(block)
@@ -60,7 +55,7 @@ struct StengerCanonicalMoments <: AbstractReductionAlgorithm end
 
 function OUQProblem(ouq_sys::OUQSystem, reduction_alg::AbstractReductionAlgorithm)
     optimization_problem = JuMP.Model()
-    return OUQProblem(optimization_problem)
+    OUQProblem(optimization_problem)
 end
 
 # Where to store these for the user to inspect? 
