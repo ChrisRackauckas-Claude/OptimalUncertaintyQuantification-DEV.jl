@@ -2,15 +2,16 @@ using DiscreteMeasures
 
 using SymbolicOUQ
 exportall(SymbolicOUQ)
+ENV["JULIA_DEBUG"] = "all"
 
-
+using OrderedCollections
 #= function DiscreteMeasures.ProductDiscreteMeasure(admissible_set::AbstractAdmissibleSet)
 end =#
 
 # Creates a 1D DiscreteMeasure (dispatches on Num vs Vector{Num}) with `n_supports` supports. The supports `x` and weights `w` are vectors of symbolic variables.
-function create_discrete_measure(random_variable::Num, n_supports::Int64)
-    support_name = Symbol(:__, nameof(random_variable), :__x)
-    weight_name = Symbol(:__, nameof(random_variable), :__w)
+function create_discrete_measure(ind_var_name::Symbol, random_variable::Num, n_supports::Int64)
+    support_name = Symbol(ind_var_name, :_x)
+    weight_name = Symbol(ind_var_name, :_w)
 
     decision_vars = Symbolics.@variables  begin
         $support_name[1:n_supports], [bounds = getbounds(random_variable)]
@@ -23,6 +24,35 @@ end
 function create_discrete_measure(random_variables::Vector{Num}, n_supports)
     @error "Not implemented for dependent random variables"
 end
+
+# Each constraint is assigned to the independent random variable it is part of.
+# Currently, each constraint can only be defined in terms of a single random variable.
+function create_constraints_map(admissible_set::AbstractAdmissibleSet)
+    constraints_map = OrderedDict(var => Union{Equation, Inequality}[] for var in keys(admissible_set.random_variable_map))
+    for c in admissible_set.constraints
+        matches = [k for (k,v) in admissible_set.random_variable_map if isequal(only(get_variables(c)), v)] # Only specifies that constraints should be in terms of a single random variable.
+        length(matches) == 1 || throw(ArgumentError("Constraint $c can only be formulated in terms of random variables specifed in the `symbolic_measure`"))
+        push!(constraints_map[only(matches)], c)
+    end
+    return constraints_map
+end
+
+constraints_map = create_constraints_map(admissible_set)
+
+
+
+function create_discrete_measure_map(admissible_set::AbstractAdmissibleSet)
+end
+
+dm_map = OrderedDict{Symbol, DiscreteMeasure}()
+for (k, v) in constraints_map
+    n_supports = length(v) + 1
+    @debug "Creating discrete measure for $k with $n_supports supports"
+    dm_map[k] = create_discrete_measure(k, admissible_set.random_variable_map[k], n_supports)
+end
+
+
+
 
 function create_product_discrete_measure(admissible_set::AbstractAdmissibleSet)
     dm_map = Dict{Symbol, DiscreteMeasure}()

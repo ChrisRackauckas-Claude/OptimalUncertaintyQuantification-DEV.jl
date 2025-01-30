@@ -4,8 +4,8 @@ using ModelingToolkit, Symbolics#, CanonicalMoments2
 export 𝔼
 include("operators.jl")
 
-#export OUQSystem, AdmissibleSet
-export @random_variables
+
+export @random_variables, OUQSystem, AdmissibleSet
 include("interface.jl")
 
 

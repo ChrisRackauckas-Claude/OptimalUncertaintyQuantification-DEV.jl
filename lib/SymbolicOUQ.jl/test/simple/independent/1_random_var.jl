@@ -3,22 +3,22 @@ using Test
 using Symbolics, ModelingToolkit
 using OptimizationMOI, Ipopt  
 
-random_variables = Symbolics.@variables begin 
-    θ
+rand_vars = @random_variables begin 
+    Independent(θ)
 end
 
-@named μ = SymbolicMeasure(random_variables)
-
 constraints = [
-    𝔼(θ,μ) ~ 0
-    𝔼(θ^2,μ) ~ 1
-    𝔼(θ^3,μ) ~ 0
-    𝔼(θ^4,μ) ~ 3
+    𝔼(θ) ~ 0.0
+    𝔼(θ^2) ~ 1.0
+    𝔼(θ^3) ~ 0.0
+    𝔼(θ^4) ~ 3.0
 ]
 
-admissible_set = AdmissibleSet(μ, constraints)
+admissible_set = AdmissibleSet(rand_vars, constraints)
 
-prob = OUQSystem(𝔼(abs(θ),μ), admissible_set)
+ouq_sys = OUQSystem(; objective = 𝔼(abs(θ)), admissible_set)
+
+
 @named optprob = expand_ouq(prob)
 
 sys = complete(optprob)
