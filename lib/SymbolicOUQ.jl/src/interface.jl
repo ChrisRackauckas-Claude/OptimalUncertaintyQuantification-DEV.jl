@@ -43,16 +43,29 @@ abstract type AbstractOUQSystem end
     admissible_set::AdmissibleSet
 end
 
-# Contains the reduced OUQ Problem
-abstract type AbstractOUQProblem end
-struct OUQProblem <: AbstractOUQProblem
-    optimization_model::Union{OptimizationProblem, JuMP.GenericModel{Float64}}
-    reduction_data::Dict{Any, Any}
-end
-
 abstract type AbstractReductionAlgorithm end
 struct WinklerExtremalMeasures <: AbstractReductionAlgorithm end
 struct StengerCanonicalMoments <: AbstractReductionAlgorithm end
+
+
+struct ReductionData{A <: AbstractReductionAlgorithm}
+    constraints_map::OrderedDict{Symbol, Vector{Union{Equation, Inequality}}}
+    discrete_measure_map::OrderedDict{Symbol, DiscreteMeasure}
+end
+
+# Contains the reduced OUQ Problem
+abstract type AbstractOUQProblem end
+struct OUQProblem{A <: AbstractReductionAlgorithm} <: AbstractOUQProblem
+    optim_model::Union{OptimizationProblem, JuMP.GenericModel{Float64}}
+    reduction_data::ReductionData{A}
+end
+
+
+function ReductionData(ouq_sys::OUQSystem, ::WinklerExtremalMeasures)
+    constraints_map = create_constraints_map(ouq_sys.admissible_set)
+    discrete_measure_map = create_discrete_measure_map(ouq_sys.admissible_set)
+    ReductionData{WinklerExtremalMeasures}(constraints_map, discrete_measure_map)
+end
 
 abstract type AbstractOptimizationLanguage end
 struct JuMPModel <: AbstractOptimizationLanguage end
@@ -62,14 +75,11 @@ function OUQProblem(ouq_sys::OUQSystem, reduction_alg::AbstractReductionAlgorith
     OUQProblem(ouq_sys, reduction_alg, optimization_language)
 end
 
-# QN: 1) Should we create a struct for reduction_data? 
-# TODO: 2) create_constraints_map and create_discrete_measure_map may need to dispatch on the reduction_alg
+# TODO: Create_constraints_map and create_discrete_measure_map may need to dispatch on the reduction_alg
 function OUQProblem(ouq_sys::OUQSystem, reduction_alg::WinklerExtremalMeasures, optimization_language::JuMPModel)
-    constraints_map = create_constraints_map(ouq_sys.admissible_set) # 
-    discrete_measure_map = create_discrete_measure_map(ouq_sys.admissible_set)
-    reduction_data = Dict(:constraints_map => constraints_map, :discrete_measure_map => discrete_measure_map)
-    optimization_model = JuMP.Model()
-    OUQProblem(optimization_model, reduction_data)
+    reduction_data = ReductionData(ouq_sys, reduction_alg)
+    optim_model = construct_optimization_problem(ouq_sys, reduction_data, optimization_language)
+    OUQProblem(optim_model, reduction_data)
 end
 
 

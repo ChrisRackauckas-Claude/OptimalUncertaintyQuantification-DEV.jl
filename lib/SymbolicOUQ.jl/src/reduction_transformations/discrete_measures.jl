@@ -17,7 +17,7 @@ end
 
 # Each constraint is assigned to the independent random variable it is part of.
 # Currently, each constraint can only be defined in terms of a single random variable.
-function create_constraints_map(admissible_set::AbstractAdmissibleSet)
+function create_constraints_map(admissible_set::AbstractAdmissibleSet) # TODO: rite in terms of map_vars_to_group
     constraints_map = OrderedDict(var => Union{Equation, Inequality}[] for var in keys(admissible_set.random_variable_map))
     for c in admissible_set.constraints
         matches = [k for (k,v) in admissible_set.random_variable_map if isequal(only(get_variables(c)), v)] # Only specifies that constraints should be in terms of a single random variable.
@@ -25,6 +25,16 @@ function create_constraints_map(admissible_set::AbstractAdmissibleSet)
         push!(constraints_map[only(matches)], c)
     end
     return constraints_map
+end
+
+#vars::Vector{Union{Num, BasicSymbolic}}
+function map_vars_to_group(vars, random_variable_map::OrderedDict{Symbol, Union{Num, Vector{Num}}}; ensure_singleton=true)
+    if ensure_singleton
+        matches = [k for (k,v) in random_variable_map if isequal(only(vars), v)] # Only specifies that constraints should be in terms of a single random variable.
+        length(matches) == 1 || throw(ArgumentError("Only expression in terms of a single random variable is supported"))
+        return only(matches)
+    end
+    @error "Expressions with multiple random variables not implemented"
 end
 
 function create_discrete_measure_map(admissible_set::AbstractAdmissibleSet)

@@ -1,101 +1,90 @@
-using SymbolicOUQ
-using JuMP 
-using DiscreteMeasures
-using OrderedCollections
-
-exportall(SymbolicOUQ)
-ENV["JULIA_DEBUG"] = "all"
-
-constraints_map = create_constraints_map(ouq_sys.admissible_set)
-dm_map = create_discrete_measure_map(ouq_sys.admissible_set)
-
-function create_optimization_problem(ouq_sys::OUQSystem, ::typeof(JuMP.Model()))
-end
-
-
-
-optimization_problem = JuMP.Model()
-
-
-
-all_weights = reduce(vcat, weights.(values(dm_map)))
-all_supports = reduce(vcat, support.(values(dm_map)))
-
-optim_vars = reduce(vcat, [weights.(values(dm_map)) ; support.(values(dm_map))])
-all_bounds = getbounds.(optim_vars)
 function get_finite_bounds(optim_vars; min_bound = 1e-10, max_bound = 1e10)
+    all_bounds = getbounds.(optim_vars)
     @debug "Making bounds finite: min_bound = $min_bound, max_bound = $max_bound"
     lower_bound = map(x -> x[1] != -Inf ? x[1] : min_bound, all_bounds)
     upper_bound = map(x -> x[2] != Inf ? x[2] : max_bound, all_bounds)
     return lower_bound, upper_bound
 end
 
-
-lower_bounds, upper_bounds = get_finite_bounds(optim_vars)
-
-
-JuMP.@variable(optimization_problem, jump_vars[1:length(optim_vars)])
-
-
-set_lower_bound.(jump_vars, lower_bounds)
-set_upper_bound.(jump_vars, upper_bounds)
-
-optim_vars_sub = OrderedDict(optim_vars[i] => jump_vars[i] for i in 1:length(optim_vars))
-
-function convert_constraint(constraint_map::OrderedDict{Symbol, Vector{Equation}}, discrete_measure_map::OrderedDict{Symbol, DiscreteMeasure}, optimization_problem::JuMP.Model, optim_vars_sub::OrderedDict{Num, JuMP.VariableRef}, reduction_algorithm::AbstractReductionAlgorithm)
+# Note: We need to keep both the symbolics vars and the JuMP vars
+function add_optim_vars!(optim_model, optim_vars)
+    lower_bounds, upper_bounds = get_finite_bounds(optim_vars)
+    @variable(optim_model, jump_vars[1:length(optim_vars)])
+    set_lower_bound.(jump_vars, lower_bounds)
+    set_upper_bound.(jump_vars, upper_bounds)
+    optim_to_jump_dict = OrderedDict(optim_vars[i] => jump_vars[i] for i in 1:length(optim_vars))
+    return optim_to_jump_dict
 end
 
-constraints_map = create_constraints_map(admissible_set)
+# We need to provide:
+# 1) right DiscreteMeasure/ProductDiscreteMeasure and the right set of full random variable group the random variable of the constraint belongs to.
+# 2) right optim_vars_sub
+# Possible other things like dispatch on reduction_algorithm or backend, but for now it is JuMP and WinklerExtremalMeasures.
+# We can rewrite it using map_vars_to_group.
+function convert_to_JuMP_constraint!(optim_model, constraint::Union{Equation, Inequality}, discrete_measure::Union{DiscreteMeasure, ProductDiscreteMeasure}, random_variable_group::Union{Num, Vector{Num}}, optim_to_jump_dict)
+    @debug "Original constraint: $constraint"
+    expectation_rule = @rule 𝔼(~f) => expectation((args) -> substitute(~f, Dict(random_variable_group .=> args)), discrete_measure)
+    reduced_constraint = simplify(constraint, expectation_rule)
+    @debug "Symbolics reduced constraint: $reduced_constraint"
+    if isa(reduced_constraint, Equation)
+        equality_lhs = reduced_constraint.lhs - reduced_constraint.rhs
+        jump_constraint_lhs = only(map(identity, substitute(equality_lhs, optim_to_jump_dict)))
+        @debug "JuMP constraint: $jump_constraint_lhs == 0.0"
+        @constraint(optim_model, jump_constraint_lhs == 0.0)
+    elseif isa(reduced_constraint, Inequality)
+        @error "Inequality constraints not supported yet"
+    else
+        @error "Unknown constraint type"
+    end
+end
 
-c1 = admissible_set.constraints[2].lhs
-dm = dm_map[:_θ]
-dependent_rand_vars = admissible_set.random_variable_map[:_θ]
+function add_weight_constraints!(optim_model, discrete_measure::DiscreteMeasure, optim_to_jump_dict)
+    symbolics_constraint = sum(weights(discrete_measure)) ~ 1.0
+    @debug "Symbolics weight constraint: $symbolics_constraint"
+    symbolics_lhs = symbolics_constraint.lhs - symbolics_constraint.rhs
+    jump_weight_lhs = only(map(identity, substitute(symbolics_lhs, optim_to_jump_dict)))
+    @debug "JuMP weight constraint: $jump_weight_lhs == 0.0"
+    @constraint(optim_model, jump_weight_lhs == 0.0)
+    return nothing
+end
 
-expectation_rule = @rule 𝔼(~f) => expectation((args) -> substitute(~f, Dict(dependent_rand_vars .=> args)), dm)
-c1_exp = expectation_rule(c1)
+function add_objective!(optim_model,  objective, random_variable_group, discrete_measure, optim_to_jump_dict)
+    @debug "Objective: $objective"
+    expectation_rule = @rule 𝔼(~f) => expectation((args) -> substitute(~f, Dict(random_variable_group .=> args)), discrete_measure)
+    reduced_objective = simplify(objective, expectation_rule)
+    @debug "Symbolics reduced objective: $reduced_objective"
+    jump_objective = only(map(identity, substitute(reduced_objective, optim_to_jump_dict)))
+    @debug "JuMP objective: $jump_objective"
+    @objective(optim_model, Min, jump_objective)
+    return nothing
+end
 
+function construct_optimization_problem(ouq_sys::OUQSystem, reduction_data, ::JuMPModel)
+    optim_model = JuMP.Model()
+    (; constraints_map, discrete_measure_map) = reduction_data
+    optim_vars = reduce(vcat, [weights.(values(discrete_measure_map)) ; support.(values(discrete_measure_map))])
+    
+    optim_to_jump_dict = add_optim_vars!(optim_model, optim_vars)
+    
+    for ind_var in keys(constraints_map)
+        @debug "Adding constraints for $ind_var"
+        for constraint in constraints_map[ind_var]
+            convert_to_JuMP_constraint!(optim_model, constraint, discrete_measure_map[ind_var], ouq_sys.admissible_set.random_variable_map[ind_var], optim_to_jump_dict)
+        end
+    end
+    for ind_var in keys(discrete_measure_map)
+        @debug "Adding weight constraints for $ind_var"
+        add_weight_constraints!(optim_model, discrete_measure_map[ind_var], optim_to_jump_dict)
+    end
+    
+    objective = ouq_sys.objective
+    get_variables(objective)
+    objective_var_group = map_vars_to_group(get_variables(objective), ouq_sys.admissible_set.random_variable_map)
+    
+    random_variable_group = ouq_sys.admissible_set.random_variable_map[objective_var_group]
+    discrete_measure = discrete_measure_map[objective_var_group]
+    
+    add_objective!(optim_model,  objective, random_variable_group, discrete_measure, optim_to_jump_dict)    
+    return optim_model
+end
 
-#= expectation_rule = @rule 𝔼(~x) => ~x
-
-expectation(~x->~x, dm)
-
-expectation_rule = @rule 𝔼(~f) => expectation(eval(build_function(~f, θ)), dm)
-# Note: All you need to do is the functional form inside E
-# Nothing to do with random variables or symbolic variables at all.
-# Just need to lambda function inside.
-
-expectation(θ->θ, dm)
-expectation(θ->θ^2, dm)
-
-numeric_function = eval(build_function(θ^2, θ))
-numeric_function(1.0)
-
-expectation(numeric_function, dm)
-
-numeric_function = eval(toexpr(θ^2))
-c1_exp = expectation_rule(c1)
-
-expectation(a->a, dm)
-
-x = [
-    [1.0, 2.0, 2.5],
-    [3.0, 4.0, 5.0]
-]
-
-w = [
-    [10.0, 20.0, 25],
-    [30.0, 40.0, 6.0]
-]
-
-_3ddm = DiscreteMeasure(x, w)
-
-#pdm = ProductDiscreteMeasure([dm, dm])
-dms = DiscreteMeasure.(x, w)
-expectation(a->a, _3ddm)
-
-
-numeric_function2(e, args) = substitute(e, Dict(get_variables(e) .=> args))
-numeric_function2(θ^2, 2.0)
- =#
-
-#expectation_rule = @rule 𝔼(~f) => expectation((args) -> substitute(~f, 

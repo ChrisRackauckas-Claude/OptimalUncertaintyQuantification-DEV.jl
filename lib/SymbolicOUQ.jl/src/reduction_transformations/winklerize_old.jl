@@ -1,4 +1,4 @@
-abstract type Measure end
+#= abstract type Measure end
 struct JointMeasure{Ts<:Tuple{Vararg{Measure}}} <: Measure
     measures::Ts
 end
@@ -229,4 +229,4 @@ function expand_ouq(s::OUQSystem; name, enable_canonical_moments=true)
             #Symbolics.scalarize(sum(weights(symbolic_measure))) ~ 1;
             winklerized_cstrs;
         ], name=name)
-end
+end =#
