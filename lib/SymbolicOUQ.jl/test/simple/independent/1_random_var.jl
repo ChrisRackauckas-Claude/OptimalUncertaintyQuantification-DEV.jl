@@ -2,6 +2,7 @@ using SymbolicOUQ
 using Test
 using Symbolics, ModelingToolkit
 using OptimizationMOI, Ipopt  
+using JuMP
 
 rand_vars = @random_variables begin 
     Independent(θ)
@@ -16,30 +17,65 @@ constraints = [
 
 admissible_set = AdmissibleSet(rand_vars, constraints)
 
+#ouq_sys = OUQSystem(; objective = 𝔼(abs(θ)), admissible_set) # JuMP can't handle abs
 ouq_sys = OUQSystem(; objective = 𝔼(θ^2), admissible_set) # JuMP can't handle abs
 
+ENV["JULIA_DEBUG"] = "SymbolicOUQ"
 ouq_prob = OUQProblem(ouq_sys, WinklerExtremalMeasures())
+print(ouq_prob.optim_model)
+
+using Gurobi
+
+solver = optimizer_with_attributes(Gurobi.Optimizer, "TimeLimit" => 100, "Presolve" => 0)#, "OutputFlag" => 0)
+set_optimizer(ouq_prob.optim_model, solver)
+optimize!(ouq_prob.optim_model)
+
+print(ouq_prob.optim_model)
+solution_summary(ouq_prob.optim_model)
+@test objective_value(ouq_prob.optim_model) ≈ 1.0
 
 
-#using Gurobi
-#sol = solve(ouq_prob, Gurobi.Optimizer())
-
-@named optprob = expand_ouq(prob)
+#= @named optprob = expand_ouq(prob)
 
 sys = complete(optprob)
 probs = OptimizationProblem(sys, unknowns(sys) .=> ones(9), [], cons_j=true, cons_h=true, grad = true, hess = true)
 sol = solve(probs, Ipopt.Optimizer())  
-@test sol.objective ≈ -1.0000599450963599 #should be 1.000
+@test sol.objective ≈ -1.0000599450963599 #should be 1.000 =#
 
+# Problem 2: 
 
-cstrs = [
-    𝔼(θ,μ) ~ 0
-    𝔼(θ^2,μ) ~ 1
-    𝔼(θ^3,μ) ~ 0
-    𝔼(θ^4,μ) ~ 3
-    𝔼(θ^5,μ) ~ 0
-    𝔼(θ^6,μ) ~ 15
+constraints = [
+    𝔼(θ) ~ 0.0
+    𝔼(θ^2) ~ 1.0
+    𝔼(θ^3) ~ 0.0
+    𝔼(θ^4) ~ 3.0
+    𝔼(θ^5) ~ 0.0
+    𝔼(θ^6) ~ 15.0
 ]
+
+admissible_set = AdmissibleSet(rand_vars, constraints)
+
+ouq_sys = OUQSystem(; objective = 𝔼(θ^2), admissible_set) # JuMP can't handle abs
+
+#ENV["JULIA_DEBUG"] = "SymbolicOUQ"
+ouq_prob = OUQProblem(ouq_sys, WinklerExtremalMeasures())
+print(ouq_prob.optim_model)
+#= 
+using Gurobi
+=#
+#solver = optimizer_with_attributes(Gurobi.Optimizer, "TimeLimit" => 100, "Presolve" => 0)
+
+solver = optimizer_with_attributes(Ipopt.Optimizer, "print_level" => 0)
+set_optimizer(ouq_prob.optim_model, solver)
+optimize!(ouq_prob.optim_model)
+
+print(ouq_prob.optim_model)
+solution_summary(ouq_prob.optim_model)
+@test objective_value(ouq_prob.optim_model) ≈ 1.0
+
+
+
+
 
 prob = OUQSystem(𝔼(abs(θ),μ), AdmissableSet(μ, cstrs))
 @named optprob = expand_ouq(prob)

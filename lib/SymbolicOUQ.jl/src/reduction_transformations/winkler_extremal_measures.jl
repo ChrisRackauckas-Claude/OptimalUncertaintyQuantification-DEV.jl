@@ -1,4 +1,4 @@
-function get_finite_bounds(optim_vars; min_bound = 1e-10, max_bound = 1e10)
+function get_finite_bounds(optim_vars; min_bound = -1e10, max_bound = 1e10)
     all_bounds = getbounds.(optim_vars)
     @debug "Making bounds finite: min_bound = $min_bound, max_bound = $max_bound"
     lower_bound = map(x -> x[1] != -Inf ? x[1] : min_bound, all_bounds)
@@ -53,9 +53,10 @@ function add_objective!(optim_model,  objective, random_variable_group, discrete
     expectation_rule = @rule 𝔼(~f) => expectation((args) -> substitute(~f, Dict(random_variable_group .=> args)), discrete_measure)
     reduced_objective = simplify(objective, expectation_rule)
     @debug "Symbolics reduced objective: $reduced_objective"
-    jump_objective = only(map(identity, substitute(reduced_objective, optim_to_jump_dict)))
+    #Main._deb_1 = (; reduced_objective, optim_to_jump_dict)
+    jump_objective = substitute(reduced_objective ~ 0.0, optim_to_jump_dict)
     @debug "JuMP objective: $jump_objective"
-    @objective(optim_model, Min, jump_objective)
+    @objective(optim_model, Min, jump_objective.lhs)
     return nothing
 end
 
