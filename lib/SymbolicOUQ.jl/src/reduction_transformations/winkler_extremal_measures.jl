@@ -6,14 +6,17 @@ using OrderedCollections
 exportall(SymbolicOUQ)
 ENV["JULIA_DEBUG"] = "all"
 
+constraints_map = create_constraints_map(ouq_sys.admissible_set)
+dm_map = create_discrete_measure_map(ouq_sys.admissible_set)
+
 function create_optimization_problem(ouq_sys::OUQSystem, ::typeof(JuMP.Model()))
 end
 
+
+
 optimization_problem = JuMP.Model()
 
-constraints_map = create_constraints_map(ouq_sys.admissible_set)
 
-dm_map = create_discrete_measure_map(ouq_sys.admissible_set)
 
 all_weights = reduce(vcat, weights.(values(dm_map)))
 all_supports = reduce(vcat, support.(values(dm_map)))
@@ -45,9 +48,14 @@ end
 constraints_map = create_constraints_map(admissible_set)
 
 c1 = admissible_set.constraints[2].lhs
-
 dm = dm_map[:_θ]
-expectation_rule = @rule 𝔼(~x) => ~x
+dependent_rand_vars = admissible_set.random_variable_map[:_θ]
+
+expectation_rule = @rule 𝔼(~f) => expectation((args) -> substitute(~f, Dict(dependent_rand_vars .=> args)), dm)
+c1_exp = expectation_rule(c1)
+
+
+#= expectation_rule = @rule 𝔼(~x) => ~x
 
 expectation(~x->~x, dm)
 
@@ -88,9 +96,6 @@ expectation(a->a, _3ddm)
 
 numeric_function2(e, args) = substitute(e, Dict(get_variables(e) .=> args))
 numeric_function2(θ^2, 2.0)
+ =#
 
-expectation_rule = @rule 𝔼(~f) => expectation((args) -> substitute(~f, Dict(get_variables(~f) .=> args)), dm)
-c1_exp = expectation_rule(c1)
 #expectation_rule = @rule 𝔼(~f) => expectation((args) -> substitute(~f, 
-
-using SymbolicUtils

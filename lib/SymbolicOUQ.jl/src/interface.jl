@@ -46,21 +46,30 @@ end
 # Contains the reduced OUQ Problem
 abstract type AbstractOUQProblem end
 struct OUQProblem <: AbstractOUQProblem
-    optimization_problem::Union{OptimizationProblem, JuMP.GenericModel{Float64}}
+    optimization_model::Union{OptimizationProblem, JuMP.GenericModel{Float64}}
+    reduction_data::Dict{Any, Any}
 end
 
 abstract type AbstractReductionAlgorithm end
 struct WinklerExtremalMeasures <: AbstractReductionAlgorithm end
 struct StengerCanonicalMoments <: AbstractReductionAlgorithm end
 
-function OUQProblem(ouq_sys::OUQSystem, reduction_alg::AbstractReductionAlgorithm)
-    optimization_problem = JuMP.Model()
-    OUQProblem(optimization_problem)
+abstract type AbstractOptimizationLanguage end
+struct JuMPModel <: AbstractOptimizationLanguage end
+struct OptimizationModel <: AbstractOptimizationLanguage end
+
+function OUQProblem(ouq_sys::OUQSystem, reduction_alg::AbstractReductionAlgorithm, optimization_language::AbstractOptimizationLanguage = JuMPModel())
+    OUQProblem(ouq_sys, reduction_alg, optimization_language)
 end
 
-# Where to store these for the user to inspect? 
-#discrete_measure_map::OrderedDict{Symbol, DiscreteMeasure}
-#constraints_map::OrderedDict{Symbol, Vector{Union{Equation, Inequality}}}
-
+# QN: 1) Should we create a struct for reduction_data? 
+# TODO: 2) create_constraints_map and create_discrete_measure_map may need to dispatch on the reduction_alg
+function OUQProblem(ouq_sys::OUQSystem, reduction_alg::WinklerExtremalMeasures, optimization_language::JuMPModel)
+    constraints_map = create_constraints_map(ouq_sys.admissible_set) # 
+    discrete_measure_map = create_discrete_measure_map(ouq_sys.admissible_set)
+    reduction_data = Dict(:constraints_map => constraints_map, :discrete_measure_map => discrete_measure_map)
+    optimization_model = JuMP.Model()
+    OUQProblem(optimization_model, reduction_data)
+end
 
 
