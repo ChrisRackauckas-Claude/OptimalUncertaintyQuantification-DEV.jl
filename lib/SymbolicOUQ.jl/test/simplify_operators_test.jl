@@ -3,7 +3,30 @@ using Test
 using Symbolics, ModelingToolkit
 
 # Simplify expressions: 
-e1 = 𝔼(θ,μ) 
+#= rand_vars = @random_variables begin
+    Independent(θ)
+end =#
+
+@variables θ
+e1 = 𝔼(θ) 
+
+@test Symbolics.symtype(θ) == Real
+@test Symbolics.symtype(e1) == Real
+
+# Term re-writing: 
+expectation_rule = @rule (~f::(f->f isa typeof(𝔼)))(~x) => ~x
+
+e1_rewritten = expectation_rule(e1)
+
+expectation_rule_2 = @rule 𝔼(~x) => ~x
+
+e1_rewritten_2 = expectation_rule_2(e1)
+
+expectation_rule_3 = @rule (~f::𝔼)(~x) => ~x
+
+e1_rewritten_3 = expectation_rule_3(e1)
+
+
 
 # Simplify constraints: 
 c1 = 𝔼(θ,μ) ≤ 1 -> winklerized_cst 

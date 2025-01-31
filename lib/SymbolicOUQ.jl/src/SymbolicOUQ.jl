@@ -5,6 +5,7 @@ using DiscreteMeasures
 using Optimization, JuMP
 
 export 𝔼
+export 𝔼_ # for nicer printing 
 include("operators.jl")
 
 

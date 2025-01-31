@@ -1,7 +1,7 @@
 # Creates a 1D DiscreteMeasure (dispatches on Num vs Vector{Num}) with `n_supports` supports. The supports `x` and weights `w` are vectors of symbolic variables.
 function create_discrete_measure(ind_var_name::Symbol, random_variable::Num, n_supports::Int64)
-    support_name = Symbol(ind_var_name, :_x)
-    weight_name = Symbol(ind_var_name, :_w)
+    support_name = Symbol(:x, ind_var_name)
+    weight_name = Symbol(:w, ind_var_name)
 
     decision_vars = Symbolics.@variables  begin
         $support_name[1:n_supports], [bounds = getbounds(random_variable)]
