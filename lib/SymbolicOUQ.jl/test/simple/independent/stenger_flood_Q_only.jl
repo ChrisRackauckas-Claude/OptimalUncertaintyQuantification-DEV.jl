@@ -1,57 +1,43 @@
 using Symbolics, ModelingToolkit
 using SymbolicOUQ
 
+# Case1: Q is independent
 rand_vars = @random_variables begin
     Independent(Q, bounds = (160.0, 3580.0))
 end
 
-head: Symbol call
-args: Array{Any}((3,))
-  1: Symbol Independent
-  2: Symbol Q
-  3: Expr
-    head: Symbol kw
-    args: Array{Any}((2,))
-      1: Symbol bounds
-      2: Expr
-        head: Symbol tuple
-        args: Array{Any}((2,))
-          1: Float64 160.0
-          2: Float64 3580.0
+constraints = [
+    𝔼(Q) ~ 1320.42
+]
 
-@variables begin
-    Q, [bounds = (160.0, 3580.0)]
-end
+admissible_set = AdmissibleSet(rand_vars, constraints)
+
+Kₛ = 30.0
+Zₘ = 54.5
+Zᵥ = 50.0
+
+objective = 𝔼((Q/(300*Kₛ*((Zₘ - Zᵥ)/5000)^(0.5)))^(3/5))
+
+ouq_sys = OUQSystem(; objective, admissible_set)
+
+ENV["JULIA_DEBUG"] = "SymbolicOUQ"
+ouq_prob = OUQProblem(ouq_sys, WinklerExtremalMeasures())
+
+print(ouq_prob.optim_model)
+
+using Gurobi, JuMP
+
+solver = optimizer_with_attributes(Gurobi.Optimizer, "TimeLimit" => 100, "Presolve" => 0)#, "OutputFlag" => 0)
+set_optimizer(ouq_prob.optim_model, solver)
+optimize!(ouq_prob.optim_model)
+
+objective_value(ouq_prob.optim_model)
+solution_summary(ouq_prob.optim_model)
+value(ouq_prob.optim_model[:w_Q1])
+value(ouq_prob.optim_model[:w_Q2])
+value(ouq_prob.optim_model[:x_Q1])
+value(ouq_prob.optim_model[:x_Q2])
 
 
-e2 = dump(:(Independent([x,y],
-        bounds = [
-                (0.0,5.0), # bounds for x
-                (-2.0,2.0) # bounds for y
-            ])))
-Expr
-head: Symbol call
-args: Array{Any}((3,))
-    1: Symbol Independent
-    2: Expr
-    head: Symbol vect
-    args: Array{Any}((2,))
-        1: Symbol x
-        2: Symbol y
-    3: Expr
-    head: Symbol kw
-    args: Array{Any}((2,))
-        1: Symbol bounds
-        2: Expr
-        head: Symbol vect
-        args: Array{Any}((2,))
-            1: Expr
-            head: Symbol tuple
-            args: Array{Any}((2,))
-                1: Float64 0.0
-                2: Float64 5.0
-            2: Expr
-            head: Symbol tuple
-            args: Array{Any}((2,))
-                1: Float64 -2.0
-                2: Float64 2.0
+
+

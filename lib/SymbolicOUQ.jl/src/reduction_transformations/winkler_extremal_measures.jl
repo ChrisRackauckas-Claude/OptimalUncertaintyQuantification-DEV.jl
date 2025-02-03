@@ -1,15 +1,29 @@
 function get_finite_bounds(optim_vars; min_bound = -1e10, max_bound = 1e10)
     all_bounds = getbounds.(optim_vars)
-    @debug "Making bounds finite: min_bound = $min_bound, max_bound = $max_bound"
+
     lower_bound = map(x -> x[1] != -Inf ? x[1] : min_bound, all_bounds)
     upper_bound = map(x -> x[2] != Inf ? x[2] : max_bound, all_bounds)
+    if any(isequal(-Inf), lower_bound)
+        @debug "Lower bound made finite: $lower_bound"
+    end
+    if any(isequal(Inf), upper_bound)
+        @debug "Upper bound made finite: $upper_bound"
+    end
     return lower_bound, upper_bound
 end
 
 # Note: We need to keep both the symbolics vars and the JuMP vars
 function add_optim_vars!(optim_model, optim_vars)
+
     lower_bounds, upper_bounds = get_finite_bounds(optim_vars)
-    @variable(optim_model, jump_vars[1:length(optim_vars)])
+    optim_var_names = map(i->Symbol(optim_vars[i].val.metadata[Symbolics.VariableSource][2], i), 1:length(optim_vars))
+    
+    jump_vars = @variable(optim_model, [1:length(optim_vars)])
+
+    for i in 1:length(optim_vars)
+        set_name(jump_vars[i], String(optim_var_names[i]))
+        optim_model[optim_var_names[i]] = jump_vars[i]
+    end
     set_lower_bound.(jump_vars, lower_bounds)
     set_upper_bound.(jump_vars, upper_bounds)
     optim_to_jump_dict = OrderedDict(optim_vars[i] => jump_vars[i] for i in 1:length(optim_vars))
@@ -55,7 +69,7 @@ function add_objective!(optim_model,  objective, random_variable_group, discrete
     @debug "Symbolics reduced objective: $reduced_objective"
     #Main._deb_1 = (; reduced_objective, optim_to_jump_dict)
     jump_objective = substitute(reduced_objective ~ 0.0, optim_to_jump_dict)
-    @debug "JuMP objective: $jump_objective"
+    @debug "JuMP objective: $(jump_objective.lhs)"
     @objective(optim_model, Min, jump_objective.lhs)
     return nothing
 end
@@ -63,10 +77,14 @@ end
 function construct_optimization_problem(ouq_sys::OUQSystem, reduction_data, ::JuMPModel)
     optim_model = JuMP.Model()
     (; constraints_map, discrete_measure_map) = reduction_data
-    optim_vars = reduce(vcat, [weights.(values(discrete_measure_map)) ; support.(values(discrete_measure_map))])
+    weight_vars, support_vars = reduce(vcat, weights.(values(discrete_measure_map))), reduce(vcat, support.(values(discrete_measure_map)))
     
-    optim_to_jump_dict = add_optim_vars!(optim_model, optim_vars)
-    
+    Main._deb_1 = (; weight_vars, support_vars)
+    weight_vars_to_jump_dict = add_optim_vars!(optim_model, weight_vars)
+    support_vars_to_jump_dict = add_optim_vars!(optim_model, support_vars)
+
+    optim_to_jump_dict = merge(weight_vars_to_jump_dict, support_vars_to_jump_dict)
+
     for ind_var in keys(constraints_map)
         @debug "Adding constraints for $ind_var"
         for constraint in constraints_map[ind_var]
