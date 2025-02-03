@@ -15,13 +15,17 @@ macro random_variables(block)
 end
 
 function _build_independent_expr(line::Expr)
-    var_name = line.args[2]
-    if var_name isa Symbol
+    # Single variable case: 
+    var_names = line.args[2]
+    if var_names isa Symbol
+        var_bound = (line.args[3].args[2].args[1], line.args[3].args[2].args[2])
         # Use esc() to evaluate @variables in the caller's scope
         return quote
-            var_binding = first($(esc(:(Symbolics.@variables $var_name))))
+            var_binding = first($(esc(:(Symbolics.@variables $var_names, [bounds = $var_bound]))))
             Symbol(:_, nameof(var_binding)) => var_binding
         end
+    # Multiple dependent variables:
+    elseif var_names isa Expr 
     end
 end
 
