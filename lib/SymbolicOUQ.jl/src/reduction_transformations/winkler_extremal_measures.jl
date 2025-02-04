@@ -37,6 +37,8 @@ end
 # We can rewrite it using map_vars_to_group.
 function convert_to_JuMP_constraint!(optim_model, constraint::Union{Equation, Inequality}, discrete_measure::Union{DiscreteMeasure, ProductDiscreteMeasure}, random_variable_group::Union{Num, Vector{Num}}, optim_to_jump_dict)
     @debug "Original constraint: $constraint"
+    @debug "Random variable group: $random_variable_group"
+    # Note: (args) below will the decision_variable corresponding to each support point (which may be multi-dimension for the dependent group case). WILL THIS WORK?
     expectation_rule = @rule 𝔼(~f) => expectation((args) -> substitute(~f, Dict(random_variable_group .=> args)), discrete_measure)
     reduced_constraint = simplify(constraint, expectation_rule)
     @debug "Symbolics reduced constraint: $reduced_constraint"
@@ -76,12 +78,10 @@ end
 
 # This should be sufficient for cases where the objective is a simple expectation of a single random variable.
 function process_objective!(optim_model, objective::Num, ouq_sys, discrete_measure_map, optim_to_jump_dict)
-    objective_var_group = map_vars_to_group(get_variables(objective), ouq_sys.admissible_set.random_variable_map)
-    
-    random_variable_group = ouq_sys.admissible_set.random_variable_map[objective_var_group]
-    discrete_measure = discrete_measure_map[objective_var_group]
-    
-    add_objective!(optim_model,  objective, random_variable_group, discrete_measure, optim_to_jump_dict) 
+    var_to_group_map = map_expression_to_group(objective, ouq_sys.admissible_set.random_variable_map, ensure_singleton=true)
+    random_variable_group = ouq_sys.admissible_set.random_variable_map[only(values(var_to_group_map))]
+    discrete_measure = discrete_measure_map[only(values(var_to_group_map))]  
+    add_objective!(optim_model,  objective, random_variable_group, discrete_measure, optim_to_jump_dict)
 end
 
 # Probabilistic constraints: 

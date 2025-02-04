@@ -27,15 +27,41 @@ function create_constraints_map(admissible_set::AbstractAdmissibleSet) # TODO: r
     return constraints_map
 end
 
-#vars::Vector{Union{Num, BasicSymbolic}}
-function map_vars_to_group(vars, random_variable_map::OrderedDict{Symbol, Union{Num, Vector{Num}}}; ensure_singleton=true)
-    if ensure_singleton
-        matches = [k for (k,v) in random_variable_map if isequal(only(vars), v)] # Only specifies that constraints should be in terms of a single random variable.
-        length(matches) == 1 || throw(ArgumentError("Only expression in terms of a single random variable is supported"))
-        return only(matches)
-    end
-    @error "Expressions with multiple random variables not implemented"
+# Var is after calling get_variables(expression)
+function map_var_to_group(var::Num, random_variable_map::OrderedDict{Symbol, Union{Num, Vector{Num}}})
+    matches = [k for (k,v) in random_variable_map if isequal(var, v)]
+    length(matches) == 1 || throw(ArgumentError("A random variable can only belong to one random variable group"))
+    return only(matches)
 end
+
+function map_expression_to_group(expression::Union{Num, Symbolics.BasicSymbolic}, random_variable_map::OrderedDict{Symbol, Union{Num, Vector{Num}}}; ensure_singleton=true)
+    if ensure_singleton
+        vars = get_variables(expression)
+        @assert length(vars) == 1
+        return OrderedDict(only(vars) => map_var_to_group(only(vars), random_variable_map))
+    else
+        vars = get_variables(expression)
+        @debug "Expression $expression has multiple random variables $vars"
+        return OrderedDict(var => map_var_to_group(var, random_variable_map) for var in vars)
+    end 
+end
+
+#vars::Vector{Union{Num, BasicSymbolic}}
+# wrap(var::Num) gives a BasicSymbolic
+function map_var_to_group(var::Union{Num, BasicSymbolic}, random_variable_map::OrderedDict{Symbol, Union{Num, Vector{Num}}}; ensure_singleton=true)
+    if ensure_singleton # get_variables(var) returns a single variable and only matches one random variable group
+        matches = [k for (k,v) in random_variable_map if isequal(only(get_variables(var)), v)] # Only specifies that constraints should be in terms of a single random variable.
+        length(matches) == 1 || throw(ArgumentError("Only expressions in terms of a single random variable are supported"))
+        return only(matches)
+    else
+        @error "Not implemented for multiple random variables"
+        for var in get_variables(var)
+        end
+    end
+end
+
+#function map_var_to_group(Vector{Union{Num, BasicSymbolic}}, random_variable_map::OrderedDict{Symbol, Union{Num, Vector{Num}}}; ensure_singleton=true)
+
 
 function create_discrete_measure_map(admissible_set::AbstractAdmissibleSet)
     constraints_map = create_constraints_map(admissible_set)

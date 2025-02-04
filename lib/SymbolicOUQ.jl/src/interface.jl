@@ -15,6 +15,7 @@ macro random_variables(block)
 end
 
 function _build_independent_expr(line::Expr)
+    @debug "line: $line"
     # Single variable case: 
     var_names = line.args[2]
     if var_names isa Symbol

@@ -5,6 +5,8 @@ using DiscreteMeasures
 using Optimization, JuMP
 using SymbolicUtils
 
+import Symbolics: BasicSymbolic
+
 export 𝔼, ℙ
 export 𝔼_, ℙ_ # for nicer printing 
 include("operators.jl")
