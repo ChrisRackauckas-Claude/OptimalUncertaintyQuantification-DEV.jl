@@ -74,18 +74,18 @@ discrete_measure_map(ouq_sys::OUQSystem) = ouq_sys.reduction_data.discrete_measu
 random_variable_map(ouq_sys::OUQSystem) = ouq_sys.admissible_set.random_variable_map
 
 # Given a rand variable, get the name of the group it belongs to:
-function get_group_name(var::Num, ouq_sys::OUQSystem)
+function get_group_name(var, ouq_sys::OUQSystem)
     matches = [k for (k,v) in ouq_sys.admissible_set.random_variable_map if isequal(var, v)]
     length(matches) == 1 || throw(ArgumentError("A random variable can only belong to one random variable group"))
     return only(matches)
 end
 
 # Given an expression (function or equation involving random variables), get the names of all the groups of random variables it depends on:
-function get_group_names(expression, ouq_sys; ensure_singleton=true)
+function get_group_names(expression, ouq_sys::OUQSystem; ensure_singleton=true)
     if ensure_singleton
         vars = get_variables(expression)
         @assert length(vars) == 1
-        return get_group_name(only(vars), ouq_sys)
+        return [get_group_name(only(vars), ouq_sys)]
     else
         vars = get_variables(expression)
         @debug "Expression $expression has multiple random variables $vars"
@@ -103,8 +103,8 @@ abstract type AbstractOptimizationLanguage end
 struct JuMPModel <: AbstractOptimizationLanguage end
 struct OptimizationModel <: AbstractOptimizationLanguage end
 
-function OUQProblem(ouq_sys::OUQSystem, reduction_alg::AbstractReductionAlgorithm, optimization_language::AbstractOptimizationLanguage = JuMPModel())
-    OUQProblem(ouq_sys, reduction_alg, optimization_language)
+function OUQProblem(ouq_sys::OUQSystem, optimization_language::AbstractOptimizationLanguage = JuMPModel())
+    OUQProblem(ouq_sys, optimization_language)
 end
 
 # TODO: Create_constraints_map and create_discrete_measure_map may need to dispatch on the reduction_alg

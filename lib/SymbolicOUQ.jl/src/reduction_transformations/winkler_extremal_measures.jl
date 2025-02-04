@@ -70,59 +70,27 @@ function add_weight_constraints!(optim_model, discrete_measure::DiscreteMeasure,
     return nothing
 end
 
-#= function add_objective!(optim_model, objective, random_variable_group::Union{Num, Vector{Num}}, discrete_measure, optim_to_jump_dict)
-    @debug "Objective: $objective"
-    expectation_rule = @rule 𝔼(~f) => expectation((args) -> substitute(~f, Dict(random_variable_group .=> args)), discrete_measure)
-    reduced_objective = simplify(objective, expectation_rule)
-    @debug "Symbolics reduced objective: $reduced_objective"
-    #Main._deb_1 = (; reduced_objective, optim_to_jump_dict)
-    jump_objective = substitute(reduced_objective ~ 0.0, optim_to_jump_dict)
-    @debug "JuMP objective: $(jump_objective.lhs)"
-    @objective(optim_model, Min, jump_objective.lhs)
+function convert_objective!(optim_model, ouq_sys, optim_to_jump_dict)
+    if isa(ouq_sys.objective, BasicSymbolic) && ouq_sys.objective.f isa ℙ_ # probabilistic objective
+        @error "Probabilistic objective not supported yet"
+    else # Expectation objective, with one or more random variables
+        @debug "Objective: $ouq_sys.objective"
+        group_names = get_group_names(ouq_sys.objective, ouq_sys)
+        if length(group_names) == 1 # Single random variable
+            random_variable_group = ouq_sys.admissible_set.random_variable_map[only(group_names)]
+            discrete_measure = discrete_measure_map(ouq_sys)[only(group_names)]
+            expectation_rule = @rule 𝔼(~f) => expectation((single_support) -> substitute(~f, Dict(random_variable_group .=> single_support)), discrete_measure)
+            reduced_objective = simplify(ouq_sys.objective, expectation_rule)
+            @debug "Symbolics reduced objective: $reduced_objective"
+            jump_objective = substitute(reduced_objective ~ 0.0, optim_to_jump_dict)
+            @debug "JuMP objective: $(jump_objective.lhs)"
+            @objective(optim_model, Min, jump_objective.lhs)
+        else # Multiple random variables
+            @error "Expectation objective with multiple random variables not supported yet"
+        end
+    end
     return nothing
 end
-
-function add_objective!(optim_model, objective::SymbolicUtils.BasicSymbolic, random_variable_group::Union{Num, Vector{Num}}, discrete_measure, optim_to_jump_dict)
-    @debug "Objective: $objective"
-    condition = only(arguments(objective))
-
-#=     jump_bin_indicator_vars = @variable(optim_model, [1:order(discrete_measure)], Bin)
-    for i in 1:order(discrete_measure)
-        set_name(jump_bin_indicator_vars[i], String()
-
-
-
-
-    expectation_rule = @rule 𝔼(~f) => expectation((args) -> substitute(~f, Dict(random_variable_group .=> args)), discrete_measure)
-    reduced_objective = simplify(objective, expectation_rule)
-    @debug "Symbolics reduced objective: $reduced_objective"
-    #Main._deb_1 = (; reduced_objective, optim_to_jump_dict)
-    jump_objective = substitute(reduced_objective ~ 0.0, optim_to_jump_dict)
-    @debug "JuMP objective: $(jump_objective.lhs)"
-    @objective(optim_model, Min, jump_objective.lhs)
-    return nothing =#
-end
-
-# This should be sufficient for cases where the objective is a simple expectation of a single random variable.
-function process_objective!(optim_model, objective::Num, ouq_sys, discrete_measure_map, optim_to_jump_dict)
-    var_to_group_map = map_expression_to_group(objective, ouq_sys.admissible_set.random_variable_map, ensure_singleton=true)
-    random_variable_group = ouq_sys.admissible_set.random_variable_map[only(values(var_to_group_map))]
-    discrete_measure = discrete_measure_map[only(values(var_to_group_map))]  
-    add_objective!(optim_model, objective, random_variable_group, discrete_measure, optim_to_jump_dict)
-end
-
-# Probabilistic constraints: Single random variable case.
-function process_objective!(optim_model, objective::SymbolicUtils.BasicSymbolic, ouq_sys, discrete_measure_map, optim_to_jump_dict)
-    condition = only(arguments(objective))
-    var_to_group_map = map_expression_to_group(condition, ouq_sys.admissible_set.random_variable_map, ensure_singleton=true)
-    random_variable_group = ouq_sys.admissible_set.random_variable_map[only(values(var_to_group_map))]
-    discrete_measure = discrete_measure_map[only(values(var_to_group_map))]  
-end =#
-
-# Probabilistic constraints: Multi-random variable case, need to use ProductDiscreteMeasure. This dispatch is ambiguous
-#= function process_objective!(optim_model, objective::SymbolicUtils.BasicSymbolic, ouq_sys, discrete_measure_map, optim_to_jump_dict)
-    @error "Probabilistic constraints not supported yet"
-end =#
 
 
 function construct_optimization_problem(ouq_sys::OUQSystem, ::JuMPModel)
@@ -145,9 +113,8 @@ function construct_optimization_problem(ouq_sys::OUQSystem, ::JuMPModel)
         @debug "Adding weight constraints for $group_name"
         add_weight_constraints!(optim_model, discrete_measure_map[group_name], optim_to_jump_dict)
     end
-    
-    objective = ouq_sys.objective
-    #process_objective!(optim_model, objective, ouq_sys, discrete_measure_map, optim_to_jump_dict)
+
+    convert_objective!(optim_model, ouq_sys, optim_to_jump_dict)
        
     return optim_model
 end

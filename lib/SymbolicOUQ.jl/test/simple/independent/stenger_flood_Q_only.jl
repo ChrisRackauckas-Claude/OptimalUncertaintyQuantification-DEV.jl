@@ -19,10 +19,10 @@ Zᵥ = 50.0
 
 objective = 𝔼((Q/(300*Kₛ*((Zₘ - Zᵥ)/5000)^(0.5)))^(3/5))
 
-ouq_sys = OUQSystem(; objective, admissible_set)
+ouq_sys = OUQSystem(; objective, admissible_set, reduction_alg=WinklerExtremalMeasures())
 
 ENV["JULIA_DEBUG"] = "SymbolicOUQ"
-ouq_prob = OUQProblem(ouq_sys, WinklerExtremalMeasures())
+ouq_prob = OUQProblem(ouq_sys)
 
 print(ouq_prob.optim_model)
 
@@ -40,7 +40,6 @@ value(ouq_prob.optim_model[:x_Q2])
 
 
 @test isapprox(objective_value(ouq_prob.optim_model), 2.08, atol=1e-2)
-
 
 
 
