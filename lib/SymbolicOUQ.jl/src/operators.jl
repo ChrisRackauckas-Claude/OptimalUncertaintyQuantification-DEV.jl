@@ -11,3 +11,15 @@ const 𝔼 = 𝔼_() # To get same object
 SymbolicUtils.promote_symtype(::𝔼_, x) = x
 Base.nameof(::𝔼_) = :𝔼
 SymbolicUtils.isbinop(::𝔼_) = false
+
+
+struct ℙ_ <: Operator end
+
+const ℙ = ℙ_() # To get same object
+
+(::ℙ_)(x) = Term{symtype(x)}(ℙ, Any[x])
+(::ℙ_)(x::Num) = Num(ℙ(value(x)))
+
+SymbolicUtils.promote_symtype(::ℙ_, x) = x
+Base.nameof(::ℙ_) = :ℙ
+SymbolicUtils.isbinop(::ℙ_) = false

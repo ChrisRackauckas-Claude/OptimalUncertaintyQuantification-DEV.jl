@@ -3,9 +3,10 @@ using ModelingToolkit, Symbolics
 using OrderedCollections
 using DiscreteMeasures
 using Optimization, JuMP
+using SymbolicUtils
 
-export 𝔼
-export 𝔼_ # for nicer printing 
+export 𝔼, ℙ
+export 𝔼_, ℙ_ # for nicer printing 
 include("operators.jl")
 
 

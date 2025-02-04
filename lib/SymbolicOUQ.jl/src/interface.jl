@@ -43,7 +43,7 @@ end
 
 abstract type AbstractOUQSystem end
 @kwdef struct OUQSystem <: AbstractOUQSystem
-    objective::Num
+    objective::Union{Num, SymbolicUtils.BasicSymbolic} # Equation or Inequality for probabilistic constraints
     admissible_set::AdmissibleSet
 end
 

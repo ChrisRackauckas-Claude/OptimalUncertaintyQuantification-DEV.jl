@@ -1,5 +1,6 @@
 using Symbolics, ModelingToolkit
 using SymbolicOUQ
+using Test
 
 # Case1: Q is independent
 rand_vars = @random_variables begin
@@ -31,12 +32,15 @@ solver = optimizer_with_attributes(Gurobi.Optimizer, "TimeLimit" => 100, "Presol
 set_optimizer(ouq_prob.optim_model, solver)
 optimize!(ouq_prob.optim_model)
 
-objective_value(ouq_prob.optim_model)
 solution_summary(ouq_prob.optim_model)
 value(ouq_prob.optim_model[:w_Q1])
 value(ouq_prob.optim_model[:w_Q2])
 value(ouq_prob.optim_model[:x_Q1])
 value(ouq_prob.optim_model[:x_Q2])
+
+
+@test isapprox(objective_value(ouq_prob.optim_model), 2.08, atol=1e-2)
+
 
 
 

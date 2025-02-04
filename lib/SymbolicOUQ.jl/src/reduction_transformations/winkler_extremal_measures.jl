@@ -74,12 +74,26 @@ function add_objective!(optim_model,  objective, random_variable_group, discrete
     return nothing
 end
 
+# This should be sufficient for cases where the objective is a simple expectation of a single random variable.
+function process_objective!(optim_model, objective::Num, ouq_sys, discrete_measure_map, optim_to_jump_dict)
+    objective_var_group = map_vars_to_group(get_variables(objective), ouq_sys.admissible_set.random_variable_map)
+    
+    random_variable_group = ouq_sys.admissible_set.random_variable_map[objective_var_group]
+    discrete_measure = discrete_measure_map[objective_var_group]
+    
+    add_objective!(optim_model,  objective, random_variable_group, discrete_measure, optim_to_jump_dict) 
+end
+
+# Probabilistic constraints: 
+function process_objective!(optim_model, objective::SymbolicUtils.BasicSymbolic, ouq_sys, discrete_measure_map, optim_to_jump_dict)
+    @error "Probabilistic constraints not supported yet"
+end
+
 function construct_optimization_problem(ouq_sys::OUQSystem, reduction_data, ::JuMPModel)
     optim_model = JuMP.Model()
     (; constraints_map, discrete_measure_map) = reduction_data
     weight_vars, support_vars = reduce(vcat, weights.(values(discrete_measure_map))), reduce(vcat, support.(values(discrete_measure_map)))
     
-    Main._deb_1 = (; weight_vars, support_vars)
     weight_vars_to_jump_dict = add_optim_vars!(optim_model, weight_vars)
     support_vars_to_jump_dict = add_optim_vars!(optim_model, support_vars)
 
@@ -97,13 +111,10 @@ function construct_optimization_problem(ouq_sys::OUQSystem, reduction_data, ::Ju
     end
     
     objective = ouq_sys.objective
-    get_variables(objective)
-    objective_var_group = map_vars_to_group(get_variables(objective), ouq_sys.admissible_set.random_variable_map)
-    
-    random_variable_group = ouq_sys.admissible_set.random_variable_map[objective_var_group]
-    discrete_measure = discrete_measure_map[objective_var_group]
-    
-    add_objective!(optim_model,  objective, random_variable_group, discrete_measure, optim_to_jump_dict)    
+    process_objective!(optim_model, objective, ouq_sys, discrete_measure_map, optim_to_jump_dict)
+       
     return optim_model
 end
+
+
 
