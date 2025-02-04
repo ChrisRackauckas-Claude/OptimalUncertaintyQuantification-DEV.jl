@@ -70,7 +70,7 @@ function add_weight_constraints!(optim_model, discrete_measure::DiscreteMeasure,
     return nothing
 end
 
-function add_objective!(optim_model, objective, random_variable_group::Union{Num, Vector{Num}}, discrete_measure, optim_to_jump_dict)
+#= function add_objective!(optim_model, objective, random_variable_group::Union{Num, Vector{Num}}, discrete_measure, optim_to_jump_dict)
     @debug "Objective: $objective"
     expectation_rule = @rule 𝔼(~f) => expectation((args) -> substitute(~f, Dict(random_variable_group .=> args)), discrete_measure)
     reduced_objective = simplify(objective, expectation_rule)
@@ -86,7 +86,7 @@ function add_objective!(optim_model, objective::SymbolicUtils.BasicSymbolic, ran
     @debug "Objective: $objective"
     condition = only(arguments(objective))
 
-    jump_bin_indicator_vars = @variable(optim_model, [1:order(discrete_measure)], Bin)
+#=     jump_bin_indicator_vars = @variable(optim_model, [1:order(discrete_measure)], Bin)
     for i in 1:order(discrete_measure)
         set_name(jump_bin_indicator_vars[i], String()
 
@@ -100,7 +100,7 @@ function add_objective!(optim_model, objective::SymbolicUtils.BasicSymbolic, ran
     jump_objective = substitute(reduced_objective ~ 0.0, optim_to_jump_dict)
     @debug "JuMP objective: $(jump_objective.lhs)"
     @objective(optim_model, Min, jump_objective.lhs)
-    return nothing
+    return nothing =#
 end
 
 # This should be sufficient for cases where the objective is a simple expectation of a single random variable.
@@ -117,12 +117,12 @@ function process_objective!(optim_model, objective::SymbolicUtils.BasicSymbolic,
     var_to_group_map = map_expression_to_group(condition, ouq_sys.admissible_set.random_variable_map, ensure_singleton=true)
     random_variable_group = ouq_sys.admissible_set.random_variable_map[only(values(var_to_group_map))]
     discrete_measure = discrete_measure_map[only(values(var_to_group_map))]  
-end
+end =#
 
-# Probabilistic constraints: Multi-random variable case, need to use ProductDiscreteMeasure.
-function process_objective!(optim_model, objective::SymbolicUtils.BasicSymbolic, ouq_sys, discrete_measure_map, optim_to_jump_dict)
+# Probabilistic constraints: Multi-random variable case, need to use ProductDiscreteMeasure. This dispatch is ambiguous
+#= function process_objective!(optim_model, objective::SymbolicUtils.BasicSymbolic, ouq_sys, discrete_measure_map, optim_to_jump_dict)
     @error "Probabilistic constraints not supported yet"
-end
+end =#
 
 
 function construct_optimization_problem(ouq_sys::OUQSystem, ::JuMPModel)
@@ -135,19 +135,19 @@ function construct_optimization_problem(ouq_sys::OUQSystem, ::JuMPModel)
 
     optim_to_jump_dict = merge(weight_vars_to_jump_dict, support_vars_to_jump_dict)
 
-    for ind_var in keys(constraints_map)
-        @debug "Adding constraints for $ind_var"
-        for constraint in constraints_map[ind_var]
-            convert_to_JuMP_constraint!(optim_model, constraint, discrete_measure_map[ind_var], ouq_sys.admissible_set.random_variable_map[ind_var], optim_to_jump_dict)
+    for group_name in keys(constraints_map)
+        @debug "Adding constraints for $group_name"
+        for constraint in constraints_map[group_name]
+            convert_to_JuMP_constraint!(optim_model, constraint, discrete_measure_map[group_name], ouq_sys.admissible_set.random_variable_map[group_name], optim_to_jump_dict)
         end
     end
-    for ind_var in keys(discrete_measure_map)
-        @debug "Adding weight constraints for $ind_var"
-        add_weight_constraints!(optim_model, discrete_measure_map[ind_var], optim_to_jump_dict)
+    for group_name in keys(discrete_measure_map)
+        @debug "Adding weight constraints for $group_name"
+        add_weight_constraints!(optim_model, discrete_measure_map[group_name], optim_to_jump_dict)
     end
     
     objective = ouq_sys.objective
-    process_objective!(optim_model, objective, ouq_sys, discrete_measure_map, optim_to_jump_dict)
+    #process_objective!(optim_model, objective, ouq_sys, discrete_measure_map, optim_to_jump_dict)
        
     return optim_model
 end

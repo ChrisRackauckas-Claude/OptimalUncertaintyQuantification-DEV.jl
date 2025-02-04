@@ -23,18 +23,18 @@ H = (Q/(300*Kₛ*((Zₘ - Zᵥ)/5000)^(0.5)))^(3/5)
 
 objective = ℙ(H ≳ h)
 
-
-
-ouq_sys = OUQSystem(; objective, admissible_set)
+ouq_sys = OUQSystem(; objective, admissible_set, reduction_alg=WinklerExtremalMeasures())
 
 ENV["JULIA_DEBUG"] = "SymbolicOUQ"
-ouq_prob = OUQProblem(ouq_sys, WinklerExtremalMeasures())
+#ouq_prob = OUQProblem(ouq_sys, WinklerExtremalMeasures())
 
 
 # %% 
-#= exportall(SymbolicOUQ)
+exportall(SymbolicOUQ)
 condition = only(arguments(objective))
-
+var_to_group_map = map_expression_to_group(condition, ouq_sys)
+random_variable_group = ouq_sys.admissible_set.random_variable_map[only(values(var_to_group_map))]
+discrete_measure = discrete_measure_map[only(values(var_to_group_map))]  
 
 
 reduction_data = ReductionData(ouq_sys, WinklerExtremalMeasures())
@@ -60,7 +60,7 @@ objective_var_groups =  map_vars_to_group.(objective_random_variables, Ref(ouq_s
 
 
 
-
+#=
 
 print(ouq_prob.optim_model)
 

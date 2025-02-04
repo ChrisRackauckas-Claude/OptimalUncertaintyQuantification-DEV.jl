@@ -4,13 +4,13 @@ macro random_variables(block)
 
     expansions = Expr(:block)
 
-    push!(expansions.args, :(local ind_vars_dict = SymbolicOUQ.OrderedCollections.OrderedDict{Symbol,Union{Num,Vector{Num}}}()))
+    push!(expansions.args, :(local group_names_dict = SymbolicOUQ.OrderedCollections.OrderedDict{Symbol,Union{Num,Vector{Num}}}()))
     for line in lines
         @assert line isa Expr && line.head === :call && line.args[1] === :Independent "Each line must be of the form `Independent(var_name)`"
         pair = _build_independent_expr(line)
-        push!(expansions.args, :(push!(ind_vars_dict, $pair)))
+        push!(expansions.args, :(push!(group_names_dict, $pair)))
     end
-    push!(expansions.args, :(ind_vars_dict))
+    push!(expansions.args, :(group_names_dict))
     return expansions
 end
 
@@ -52,18 +52,18 @@ struct ReductionData{A <: AbstractReductionAlgorithm}
     discrete_measure_map::OrderedDict{Symbol, DiscreteMeasure}
 end
 
-function ReductionData(ouq_sys::OUQSystem, ::WinklerExtremalMeasures)
-    constraints_map = create_constraints_map(ouq_sys.admissible_set)
-    discrete_measure_map = create_discrete_measure_map(ouq_sys.admissible_set)
+function ReductionData(admissible_set::AdmissibleSet, reduction_alg::WinklerExtremalMeasures)
+    constraints_map = create_constraints_map(admissible_set)
+    discrete_measure_map = create_discrete_measure_map(admissible_set)
     ReductionData{WinklerExtremalMeasures}(constraints_map, discrete_measure_map)
 end
 
 abstract type AbstractOUQSystem end
-@kwdef struct OUQSystem{A <: AbstractReductionAlgorithm} <: AbstractOUQSystem
+struct OUQSystem{A <: AbstractReductionAlgorithm} <: AbstractOUQSystem
     objective::Union{Num, SymbolicUtils.BasicSymbolic} # Equation or Inequality for probabilistic constraints
     admissible_set::AdmissibleSet
     reduction_data::ReductionData{A}
-    function OUQSystem(objective, admissible_set, reduction_alg::A)
+    function OUQSystem(; objective, admissible_set, reduction_alg::A) where {A}
         reduction_data = ReductionData(admissible_set, reduction_alg)
         new{A}(objective, admissible_set, reduction_data)
     end
@@ -72,6 +72,26 @@ end
 constraints_map(ouq_sys::OUQSystem) = ouq_sys.reduction_data.constraints_map
 discrete_measure_map(ouq_sys::OUQSystem) = ouq_sys.reduction_data.discrete_measure_map
 random_variable_map(ouq_sys::OUQSystem) = ouq_sys.admissible_set.random_variable_map
+
+# Given a rand variable, get the name of the group it belongs to:
+function get_group_name(var::Num, ouq_sys::OUQSystem)
+    matches = [k for (k,v) in ouq_sys.admissible_set.random_variable_map if isequal(var, v)]
+    length(matches) == 1 || throw(ArgumentError("A random variable can only belong to one random variable group"))
+    return only(matches)
+end
+
+# Given an expression (function or equation involving random variables), get the names of all the groups of random variables it depends on:
+function get_group_names(expression, ouq_sys; ensure_singleton=true)
+    if ensure_singleton
+        vars = get_variables(expression)
+        @assert length(vars) == 1
+        return get_group_name(only(vars), ouq_sys)
+    else
+        vars = get_variables(expression)
+        @debug "Expression $expression has multiple random variables $vars"
+        return [get_group_name(var, ouq_sys) for var in vars]
+    end 
+end
 
 # Contains the reduced OUQ Problem
 abstract type AbstractOUQProblem end
