@@ -42,12 +42,6 @@ function Base.show(io::IO, a::AdmissibleSet)
     display(a.constraints)
 end
 
-abstract type AbstractOUQSystem end
-@kwdef struct OUQSystem <: AbstractOUQSystem
-    objective::Union{Num, SymbolicUtils.BasicSymbolic} # Equation or Inequality for probabilistic constraints
-    admissible_set::AdmissibleSet
-end
-
 abstract type AbstractReductionAlgorithm end
 struct WinklerExtremalMeasures <: AbstractReductionAlgorithm end
 struct StengerCanonicalMoments <: AbstractReductionAlgorithm end
@@ -58,18 +52,31 @@ struct ReductionData{A <: AbstractReductionAlgorithm}
     discrete_measure_map::OrderedDict{Symbol, DiscreteMeasure}
 end
 
-# Contains the reduced OUQ Problem
-abstract type AbstractOUQProblem end
-struct OUQProblem{A <: AbstractReductionAlgorithm} <: AbstractOUQProblem
-    optim_model::Union{OptimizationProblem, JuMP.GenericModel{Float64}}
-    reduction_data::ReductionData{A}
-end
-
-
 function ReductionData(ouq_sys::OUQSystem, ::WinklerExtremalMeasures)
     constraints_map = create_constraints_map(ouq_sys.admissible_set)
     discrete_measure_map = create_discrete_measure_map(ouq_sys.admissible_set)
     ReductionData{WinklerExtremalMeasures}(constraints_map, discrete_measure_map)
+end
+
+abstract type AbstractOUQSystem end
+@kwdef struct OUQSystem{A <: AbstractReductionAlgorithm} <: AbstractOUQSystem
+    objective::Union{Num, SymbolicUtils.BasicSymbolic} # Equation or Inequality for probabilistic constraints
+    admissible_set::AdmissibleSet
+    reduction_data::ReductionData{A}
+    function OUQSystem(objective, admissible_set, reduction_alg::A)
+        reduction_data = ReductionData(admissible_set, reduction_alg)
+        new{A}(objective, admissible_set, reduction_data)
+    end
+end
+
+constraints_map(ouq_sys::OUQSystem) = ouq_sys.reduction_data.constraints_map
+discrete_measure_map(ouq_sys::OUQSystem) = ouq_sys.reduction_data.discrete_measure_map
+random_variable_map(ouq_sys::OUQSystem) = ouq_sys.admissible_set.random_variable_map
+
+# Contains the reduced OUQ Problem
+abstract type AbstractOUQProblem end
+struct OUQProblem <: AbstractOUQProblem
+    optim_model::Union{OptimizationProblem, JuMP.GenericModel{Float64}}
 end
 
 abstract type AbstractOptimizationLanguage end
@@ -81,10 +88,9 @@ function OUQProblem(ouq_sys::OUQSystem, reduction_alg::AbstractReductionAlgorith
 end
 
 # TODO: Create_constraints_map and create_discrete_measure_map may need to dispatch on the reduction_alg
-function OUQProblem(ouq_sys::OUQSystem, reduction_alg::WinklerExtremalMeasures, optimization_language::JuMPModel)
-    reduction_data = ReductionData(ouq_sys, reduction_alg)
-    optim_model = construct_optimization_problem(ouq_sys, reduction_data, optimization_language)
-    OUQProblem(optim_model, reduction_data)
+function OUQProblem(ouq_sys::OUQSystem, optimization_language::JuMPModel)
+    optim_model = construct_optimization_problem(ouq_sys, optimization_language)
+    OUQProblem(optim_model)
 end
 
 

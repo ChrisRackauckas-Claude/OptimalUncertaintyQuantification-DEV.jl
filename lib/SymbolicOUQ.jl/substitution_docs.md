@@ -1,6 +1,6 @@
 Consider a measure space $(\mathit{X}, \mathcal{F}, μ)$.
 
-**Case 1: Scalar-valued random variable:**
+**Case 1: Scalar-valued random variable, Expectation information constraint:**
 
 Let $\theta : \mathit{X} \to \mathbb{R}$ be a scalar-valued random variable.
 
@@ -58,6 +58,29 @@ breaking down the rule for 𝔼(θ^2):
 - For the given discrete measure, `x` can only take on the 3 values: 1.0, 2.0, 3.0.
 - Thus, `args` will be the scalar support values $x_i$ (1.0, 2.0, 3.0 in turn) with θ replaced by these $f(x_i)$, and the weighted sum taken appropriately.   
 
+**Case 2: Scalar-valued random variable, Probabilistic information constraint:**
+
+Consider an information constraint on this random variable of the form: 
+
+$\mathbb{P}$($f(θ)$ ≳ c1) ~ c2
+
+where $f: \mathbb{R} \to \mathbb{R}$ is a scalar-valued test function that maps the range of the random variable $\theta$ to a scalar.
+
+This translates to: 
+
+$\mathbb{E}$($\mathbb{I}_{f(θ) ≳ c1}$) ~ c2
+
+where the indicator function $\mathbb{I}_{f(θ) ≳ c1}$ is 1 if $f(θ) ≳ c1$ and 0 otherwise.
+
+This can be translated in a two-step process:
+
+1. Transform the internal indicator function by introducing one binary indicator variable per support point and adding two indicator constraints per support point. Simplify the 
+
+```julia
+constraint = [
+    𝔼(θ^2) ~ 2.0
+]
+```
 
 
 

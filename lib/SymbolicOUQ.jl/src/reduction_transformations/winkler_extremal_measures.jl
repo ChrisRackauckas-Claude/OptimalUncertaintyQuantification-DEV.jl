@@ -35,6 +35,12 @@ end
 # 2) right optim_vars_sub
 # Possible other things like dispatch on reduction_algorithm or backend, but for now it is JuMP and WinklerExtremalMeasures.
 # We can rewrite it using map_vars_to_group.
+# 1D case: 
+
+# random_variable:
+
+# consider a test function:
+# f(support_row) -> 
 function convert_to_JuMP_constraint!(optim_model, constraint::Union{Equation, Inequality}, discrete_measure::Union{DiscreteMeasure, ProductDiscreteMeasure}, random_variable_group::Union{Num, Vector{Num}}, optim_to_jump_dict)
     @debug "Original constraint: $constraint"
     @debug "Random variable group: $random_variable_group"
@@ -64,8 +70,29 @@ function add_weight_constraints!(optim_model, discrete_measure::DiscreteMeasure,
     return nothing
 end
 
-function add_objective!(optim_model,  objective, random_variable_group, discrete_measure, optim_to_jump_dict)
+function add_objective!(optim_model, objective, random_variable_group::Union{Num, Vector{Num}}, discrete_measure, optim_to_jump_dict)
     @debug "Objective: $objective"
+    expectation_rule = @rule 𝔼(~f) => expectation((args) -> substitute(~f, Dict(random_variable_group .=> args)), discrete_measure)
+    reduced_objective = simplify(objective, expectation_rule)
+    @debug "Symbolics reduced objective: $reduced_objective"
+    #Main._deb_1 = (; reduced_objective, optim_to_jump_dict)
+    jump_objective = substitute(reduced_objective ~ 0.0, optim_to_jump_dict)
+    @debug "JuMP objective: $(jump_objective.lhs)"
+    @objective(optim_model, Min, jump_objective.lhs)
+    return nothing
+end
+
+function add_objective!(optim_model, objective::SymbolicUtils.BasicSymbolic, random_variable_group::Union{Num, Vector{Num}}, discrete_measure, optim_to_jump_dict)
+    @debug "Objective: $objective"
+    condition = only(arguments(objective))
+
+    jump_bin_indicator_vars = @variable(optim_model, [1:order(discrete_measure)], Bin)
+    for i in 1:order(discrete_measure)
+        set_name(jump_bin_indicator_vars[i], String()
+
+
+
+
     expectation_rule = @rule 𝔼(~f) => expectation((args) -> substitute(~f, Dict(random_variable_group .=> args)), discrete_measure)
     reduced_objective = simplify(objective, expectation_rule)
     @debug "Symbolics reduced objective: $reduced_objective"
@@ -81,17 +108,26 @@ function process_objective!(optim_model, objective::Num, ouq_sys, discrete_measu
     var_to_group_map = map_expression_to_group(objective, ouq_sys.admissible_set.random_variable_map, ensure_singleton=true)
     random_variable_group = ouq_sys.admissible_set.random_variable_map[only(values(var_to_group_map))]
     discrete_measure = discrete_measure_map[only(values(var_to_group_map))]  
-    add_objective!(optim_model,  objective, random_variable_group, discrete_measure, optim_to_jump_dict)
+    add_objective!(optim_model, objective, random_variable_group, discrete_measure, optim_to_jump_dict)
 end
 
-# Probabilistic constraints: 
+# Probabilistic constraints: Single random variable case.
+function process_objective!(optim_model, objective::SymbolicUtils.BasicSymbolic, ouq_sys, discrete_measure_map, optim_to_jump_dict)
+    condition = only(arguments(objective))
+    var_to_group_map = map_expression_to_group(condition, ouq_sys.admissible_set.random_variable_map, ensure_singleton=true)
+    random_variable_group = ouq_sys.admissible_set.random_variable_map[only(values(var_to_group_map))]
+    discrete_measure = discrete_measure_map[only(values(var_to_group_map))]  
+end
+
+# Probabilistic constraints: Multi-random variable case, need to use ProductDiscreteMeasure.
 function process_objective!(optim_model, objective::SymbolicUtils.BasicSymbolic, ouq_sys, discrete_measure_map, optim_to_jump_dict)
     @error "Probabilistic constraints not supported yet"
 end
 
-function construct_optimization_problem(ouq_sys::OUQSystem, reduction_data, ::JuMPModel)
+
+function construct_optimization_problem(ouq_sys::OUQSystem, ::JuMPModel)
     optim_model = JuMP.Model()
-    (; constraints_map, discrete_measure_map) = reduction_data
+    (; constraints_map, discrete_measure_map) = ouq_sys.reduction_data
     weight_vars, support_vars = reduce(vcat, weights.(values(discrete_measure_map))), reduce(vcat, support.(values(discrete_measure_map)))
     
     weight_vars_to_jump_dict = add_optim_vars!(optim_model, weight_vars)
