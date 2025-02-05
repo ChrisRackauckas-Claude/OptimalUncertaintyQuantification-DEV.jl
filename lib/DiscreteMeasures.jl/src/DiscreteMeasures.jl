@@ -48,7 +48,7 @@ order(d::AbstractDiscreteMeasure) = length(support(d))
 
 Returns the dimension of the support points in the discrete measure `d`. 
 """
-ndims(d::AbstractDiscreteMeasure) = d.n
+ndims(d::DiscreteMeasure) = d.n
 
 """ 
     ProductDiscreteMeasure(dms)
