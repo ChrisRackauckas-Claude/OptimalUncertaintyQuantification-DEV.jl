@@ -146,17 +146,17 @@ function convert_objective!(optim_model, ouq_sys, optim_to_jump_dict)
             add_indicator_constraint_for_support!(i, jump_on_var)
             add_indicator_constraint_for_support!(i, jump_on_var; off_constraint = true)            
         end
-            #Dict()
-            # First substitute in the support points then replace them with the jump decision variables.
-            probability_rule = @rule ℙ(~condition) => expectation((args)-> (args), discrete_measure)
-            reduced_objective = simplify(ouq_sys.objective, probability_rule)
-            
-            @debug "Symbolics reduced objective: $reduced_objective"
 
-            jump_objective = substitute(reduced_objective ~ 0.0, merge(optim_to_jump_dict, support_to_jump_binary_dict))
-            
-            @debug "JuMP objective: $(jump_objective.lhs)"
-            @objective(optim_model, Min, jump_objective.lhs)
+        # First substitute in the support points then replace them with the jump decision variables.
+        probability_rule = @rule ℙ(~condition) => expectation((args)-> (args), discrete_measure)
+        reduced_objective = simplify(ouq_sys.objective, probability_rule)
+        
+        @debug "Symbolics reduced objective: $reduced_objective"
+
+        jump_objective = substitute(reduced_objective ~ 0.0, merge(optim_to_jump_dict, support_to_jump_binary_dict))
+        
+        @debug "JuMP objective: $(jump_objective.lhs)"
+        @objective(optim_model, Min, jump_objective.lhs)
 
     else # Expectation objective, with one or more random variables
         @debug "Objective: $ouq_sys.objective"
@@ -199,7 +199,7 @@ function construct_optimization_problem(ouq_sys::OUQSystem, ::JuMPModel)
         @debug "Adding weight constraints for $group_name"
         add_weight_constraints!(optim_model, discrete_measure_map[group_name], optim_to_jump_dict)
     end
-    Main._deb_1 = (; optim_model, ouq_sys, optim_to_jump_dict)
+    #Main._deb_1 = (; optim_model, ouq_sys, optim_to_jump_dict)
     convert_objective!(optim_model, ouq_sys, optim_to_jump_dict)
        
     return optim_model
