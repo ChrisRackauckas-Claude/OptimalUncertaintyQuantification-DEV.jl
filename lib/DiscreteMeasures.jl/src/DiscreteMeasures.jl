@@ -41,14 +41,14 @@ end
 
 Return the number of support points in the discrete measure `d`
 """
-order(d::DiscreteMeasure) = length(support(d))
+order(d::AbstractDiscreteMeasure) = length(support(d))
 
 """ 
     ndims(d::DiscreteMeasure)
 
 Returns the dimension of the support points in the discrete measure `d`. 
 """
-ndims(d::DiscreteMeasure) = d.n
+ndims(d::AbstractDiscreteMeasure) = d.n
 
 """ 
     ProductDiscreteMeasure(dms)

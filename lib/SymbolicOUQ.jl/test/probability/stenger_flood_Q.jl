@@ -38,6 +38,7 @@ optimize!(ouq_prob.optim_model)
 
 objective_value(ouq_prob.optim_model)
 solution_summary(ouq_prob.optim_model)
+
 value(ouq_prob.optim_model[:w_Q1])
 value(ouq_prob.optim_model[:w_Q2])
 value(ouq_prob.optim_model[:x_Q1])

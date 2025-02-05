@@ -192,7 +192,7 @@ function construct_optimization_problem(ouq_sys::OUQSystem, ::JuMPModel)
         @debug "Adding weight constraints for $group_name"
         add_weight_constraints!(optim_model, discrete_measure_map[group_name], optim_to_jump_dict)
     end
-
+    Main._deb_1 = (; optim_model, ouq_sys, optim_to_jump_dict)
     convert_objective!(optim_model, ouq_sys, optim_to_jump_dict)
        
     return optim_model
