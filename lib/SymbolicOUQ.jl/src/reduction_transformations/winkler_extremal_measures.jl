@@ -1,16 +1,8 @@
 function convert_inequality_to_jump_leq_lhs(ineq::Inequality; complement = false, tol = 1e-10)   
     if ineq.relational_op == Symbolics.leq
-        if complement
-            jump_leq_lhs = ineq.rhs - ineq.lhs + tol
-        else
-            jump_leq_lhs = ineq.lhs - ineq.rhs
-        end
+        jump_leq_lhs = complement ? ineq.rhs - ineq.lhs + tol : ineq.lhs - ineq.rhs
     elseif ineq.relational_op == Symbolics.geq
-        if complement
-            jump_leq_lhs = ineq.lhs - ineq.rhs - tol
-        else
-            jump_leq_lhs = ineq.rhs - ineq.lhs
-        end
+        jump_leq_lhs = complement ? ineq.lhs - ineq.rhs - tol : ineq.rhs - ineq.lhs
     else
         error("Unsupported inequality: $ineq")
     end
@@ -99,7 +91,8 @@ function convert_objective!(optim_model, ouq_sys, optim_to_jump_dict)
         group_names = get_group_names(condition, ouq_sys; ensure_singleton = false)
         random_variable_group = reduce(vcat, ouq_sys.admissible_set.random_variable_map[group_name] for group_name in group_names)
         group_name = Symbol(group_names...)
-        support_to_jump_binary_dict = typeof(optim_to_jump_dict)()
+        support_to_symbolic_on_var_dict = OrderedDict()
+        #support_to_jump_binary_dict = OrderedDict()
 
         if length(group_names) == 1 # condition is composed of a single random variable
             discrete_measure = discrete_measure_map(ouq_sys)[group_name]
@@ -110,7 +103,7 @@ function convert_objective!(optim_model, ouq_sys, optim_to_jump_dict)
         # Function takes: condition, random_variable_group, discrete_measure, optim_to_jump_dict, optim_model, group_name from lexical scope
         # This function adds one indicator constraint for support point i corresponding to indicator variable jump_on_var
         # It needs to be called twice for each support point, once for the on constraint and once for the off constraint
-        function add_indicator_constraint_for_support!(i, jump_on_var; off_constraint = false)
+        function add_indicator_constraint_for_support!(i, jump_on_var, jump_on_var_name; off_constraint = false)
             cons_var_name = off_constraint ? :_off : :_on
         
             # Having a random_variable_group as Vector{Num} works perfectly
@@ -125,7 +118,7 @@ function convert_objective!(optim_model, ouq_sys, optim_to_jump_dict)
         
             @constraint(optim_model, jump_constraint_lhs_var == jump_constraint_lhs)
         
-            @debug "Jump $(cons_var_name) constraint for $var_name : $jump_constraint_lhs <= 0.0"
+            @debug "Jump $(cons_var_name) constraint for $(jump_on_var_name) : $jump_constraint_lhs <= 0.0"
             if off_constraint
                 @constraint(optim_model, !jump_on_var --> {jump_constraint_lhs_var <= 0.0})
             else
@@ -133,27 +126,50 @@ function convert_objective!(optim_model, ouq_sys, optim_to_jump_dict)
             end
         end
 
-
+        @debug "$(ndims(discrete_measure)) dimensional discrete measure with $(order(discrete_measure)) support points"
         for i in 1:order(discrete_measure)
+            # TODO: symbolic_on_var may not be necessary, can directly substitute to JuMP.
+            symbolic_on_var_name = Symbol(:on_var, i)
+            symbolic_on_var = only(Symbolics.@variables $(symbolic_on_var_name))
             jump_on_var = @variable(optim_model, binary = true)
-            var_name = Symbol(:x, group_name, i, :_on)
+            #var_name = Symbol(:x, group_name, i, :_on)
+            var_name = Symbol(:on, i)
             set_name(jump_on_var, String(var_name)) # Binary indicator variable: 1 if support point i satisified probability condition
             optim_model[var_name] = jump_on_var
             
-            support_to_jump_binary_dict[support(discrete_measure)[i]] = jump_on_var
             #support_to_jump_binary_dict[substitute(support(discrete_measure)[i], optim_to_jump_dict)] = jump_on_var
             
-            add_indicator_constraint_for_support!(i, jump_on_var)
-            add_indicator_constraint_for_support!(i, jump_on_var; off_constraint = true)            
+            add_indicator_constraint_for_support!(i, jump_on_var, var_name)
+            add_indicator_constraint_for_support!(i, jump_on_var, var_name; off_constraint = true)            
+
+           #= This is an incorrect buggy way to do it: 
+           Consider 9 support points: 
+            x = Num[x_Q[1], x_Kₛ[1]] # on1 . Pieces like x_Q[1] are repeated so cannot be used. 
+            x = Num[x_Q[2], x_Kₛ[1]] # on2
+            x = Num[x_Q[3], x_Kₛ[1]] # on3
+            x = Num[x_Q[1], x_Kₛ[2]] # on4
+            x = Num[x_Q[2], x_Kₛ[2]] # on5
+            x = Num[x_Q[3], x_Kₛ[2]] # on6
+            x = Num[x_Q[1], x_Kₛ[3]] # on7
+            x = Num[x_Q[2], x_Kₛ[3]] # on8
+            x = Num[x_Q[3], x_Kₛ[3]] # on9
+            =#
+    
+            support_to_symbolic_on_var_dict[support(discrete_measure)[i]] = symbolic_on_var
+            @show symbolic_on_var
+            optim_to_jump_dict[symbolic_on_var] = jump_on_var
         end
 
-        # First substitute in the support points then replace them with the jump decision variables.
-        probability_rule = @rule ℙ(~condition) => expectation((args)-> (args), discrete_measure)
+        # [UPDATE: No use a closure.] First substitute in the support points then replace them with the jump decision variables.
+
+        # expectation((support_point_1) -> on1)
+        # expectation((support_point_2) -> on2)
+        @show support_to_symbolic_on_var_dict
+        probability_rule = @rule ℙ(~condition) => expectation((single_support)-> support_to_symbolic_on_var_dict[single_support], discrete_measure)
         reduced_objective = simplify(ouq_sys.objective, probability_rule)
         
         @debug "Symbolics reduced objective: $reduced_objective"
-
-        jump_objective = substitute(reduced_objective ~ 0.0, merge(optim_to_jump_dict, support_to_jump_binary_dict))
+        jump_objective = substitute(reduced_objective ~ 0.0, merge(optim_to_jump_dict))
         
         @debug "JuMP objective: $(jump_objective.lhs)"
         @objective(optim_model, Min, jump_objective.lhs)
@@ -199,7 +215,6 @@ function construct_optimization_problem(ouq_sys::OUQSystem, ::JuMPModel)
         @debug "Adding weight constraints for $group_name"
         add_weight_constraints!(optim_model, discrete_measure_map[group_name], optim_to_jump_dict)
     end
-    #Main._deb_1 = (; optim_model, ouq_sys, optim_to_jump_dict)
     convert_objective!(optim_model, ouq_sys, optim_to_jump_dict)
        
     return optim_model

@@ -1,5 +1,6 @@
 using Symbolics, ModelingToolkit
 using SymbolicOUQ
+using Test
 
 # Case1: Q is independent
 rand_vars = @random_variables begin
@@ -32,11 +33,12 @@ print(ouq_prob.optim_model)
 
 using Gurobi, JuMP
 
-solver = optimizer_with_attributes(Gurobi.Optimizer, "TimeLimit" => 100, "Presolve" => 0)#, "OutputFlag" => 0)
+solver = optimizer_with_attributes(Gurobi.Optimizer, "TimeLimit" => 1000, "Presolve" => 0)#, "OutputFlag" => 0)
 set_optimizer(ouq_prob.optim_model, solver)
 optimize!(ouq_prob.optim_model)
 
-objective_value(ouq_prob.optim_model)
+@test isapprox(objective_value(ouq_prob.optim_model), 0.17, atol = 0.01)
+
 solution_summary(ouq_prob.optim_model)
 
 value(ouq_prob.optim_model[:w_Q1])

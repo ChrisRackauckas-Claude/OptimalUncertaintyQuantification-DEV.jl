@@ -39,6 +39,7 @@ Computes the expected value of the function f with respect to the discrete measu
 function expectation(f, μ::AbstractDiscreteMeasure)
     mapreduce(+, support(μ), weights(μ)) do x, w
         @show x
+        @show f(x)
         w*f(x)
     end
 end
