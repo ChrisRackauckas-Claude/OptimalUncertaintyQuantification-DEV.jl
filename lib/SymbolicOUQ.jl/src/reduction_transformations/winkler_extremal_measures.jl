@@ -91,52 +91,61 @@ end
 
 function convert_objective!(optim_model, ouq_sys, optim_to_jump_dict)
     if isa(ouq_sys.objective, BasicSymbolic) && ouq_sys.objective.f isa ℙ_ # probabilistic objective
+        # Currently we only allow one inequality constraint on the probability. TODO: Set constraints e.g., Turret would require two inequalities. 
+        # Two inequalities would just mean two more constraints per support point (one satisfying and one not satisfying the condition)
         condition = only(arguments(ouq_sys.objective))
         @debug "Probability condition: $condition"
-        # Currently we do one inequality. 
-        # Two inequalities would just mean two more constraints per support point (one satisfying and one not satisfying the condition)
-        group_names = get_group_names(condition, ouq_sys)
-        if length(group_names) == 1 # Single random variable
-            group_name = only(group_names)
-            random_variable_group = ouq_sys.admissible_set.random_variable_map[group_name]
+
+        group_names = get_group_names(condition, ouq_sys; ensure_singleton = false)
+        random_variable_group = reduce(vcat, ouq_sys.admissible_set.random_variable_map[group_name] for group_name in group_names)
+        group_name = Symbol(group_names...)
+        support_to_jump_binary_dict = typeof(optim_to_jump_dict)()
+
+        if length(group_names) == 1 # condition is composed of a single random variable
             discrete_measure = discrete_measure_map(ouq_sys)[group_name]
-            support_to_jump_binary_dict = typeof(optim_to_jump_dict)()
-            for i in 1:order(discrete_measure)
-                jump_on_var = @variable(optim_model, binary = true)
-                var_name = Symbol(:x, group_name, i, :_on)
-                set_name(jump_on_var, String(var_name)) # Binary indicator variable: 1 if support point i satisified probability condition
-                optim_model[var_name] = jump_on_var
-                
-                symbolic_on_constraint = substitute(condition, Dict(random_variable_group .=> support(discrete_measure)[i]))
-                jump_on_constraint_lhs = only(map(identity, substitute(convert_inequality_to_jump_leq_lhs(symbolic_on_constraint), optim_to_jump_dict)))
-                
-                # Issue is that the indicator constraint has to be linear! 
-                jump_on_constraint_lhs_var = @variable(optim_model)
-                jump_on_constraint_lhs_var_name = Symbol(:in_con, group_name, i, :_on)
-                set_name(jump_on_constraint_lhs_var, String(jump_on_constraint_lhs_var_name))
-                optim_model[jump_on_constraint_lhs_var_name] = jump_on_constraint_lhs_var
+        else # condition is composed of multiple random variables
+            discrete_measure = ProductDiscreteMeasure([discrete_measure_map(ouq_sys)[_group_name] for _group_name in group_names])        
+        end
 
-                @constraint(optim_model, jump_on_constraint_lhs_var == jump_on_constraint_lhs)
-
-                @show typeof(jump_on_constraint_lhs)
-                @debug "Jump on constraint for $var_name : $jump_on_constraint_lhs <= 0.0"
-                @constraint(optim_model, jump_on_var --> {jump_on_constraint_lhs_var <= 0.0})
-                
-                jump_off_constraint_lhs = only(map(identity, substitute(convert_inequality_to_jump_leq_lhs(symbolic_on_constraint, complement = true), optim_to_jump_dict)))
-                
-                # Issue is that the indicator constraint has to be linear! Repeat for off 
-                jump_off_constraint_lhs_var = @variable(optim_model)
-                jump_off_constraint_lhs_var_name = Symbol(:in_con, group_name, i, :_off)
-                set_name(jump_off_constraint_lhs_var, String(jump_off_constraint_lhs_var_name))
-                optim_model[jump_off_constraint_lhs_var_name] = jump_off_constraint_lhs_var
-
-                @constraint(optim_model, jump_off_constraint_lhs_var == jump_off_constraint_lhs)
-                
-                @debug "Jump off constraint for $var_name : $jump_off_constraint_lhs <= 0.0"
-                @constraint(optim_model, !jump_on_var --> {jump_off_constraint_lhs_var <= 0.0})
-                #support_to_jump_binary_dict[substitute(support(discrete_measure)[i], optim_to_jump_dict)] = jump_on_var
-                support_to_jump_binary_dict[support(discrete_measure)[i]] = jump_on_var
+        # Function takes: condition, random_variable_group, discrete_measure, optim_to_jump_dict, optim_model, group_name from lexical scope
+        # This function adds one indicator constraint for support point i corresponding to indicator variable jump_on_var
+        # It needs to be called twice for each support point, once for the on constraint and once for the off constraint
+        function add_indicator_constraint_for_support!(i, jump_on_var; off_constraint = false)
+            cons_var_name = off_constraint ? :_off : :_on
+        
+            # Having a random_variable_group as Vector{Num} works perfectly
+            symbolic_constraint = substitute(condition, Dict(random_variable_group .=> support(discrete_measure)[i]))
+            jump_constraint_lhs = only(map(identity, substitute(convert_inequality_to_jump_leq_lhs(symbolic_constraint, complement = off_constraint), optim_to_jump_dict)))
+            
+            # Issue is that the indicator constraint has to be linear! 
+            jump_constraint_lhs_var = @variable(optim_model)
+            jump_constraint_lhs_var_name = Symbol(:in_con, group_name, i, cons_var_name)
+            set_name(jump_constraint_lhs_var, String(jump_constraint_lhs_var_name))
+            optim_model[jump_constraint_lhs_var_name] = jump_constraint_lhs_var
+        
+            @constraint(optim_model, jump_constraint_lhs_var == jump_constraint_lhs)
+        
+            @debug "Jump $(cons_var_name) constraint for $var_name : $jump_constraint_lhs <= 0.0"
+            if off_constraint
+                @constraint(optim_model, !jump_on_var --> {jump_constraint_lhs_var <= 0.0})
+            else
+                @constraint(optim_model, jump_on_var --> {jump_constraint_lhs_var <= 0.0})
             end
+        end
+
+
+        for i in 1:order(discrete_measure)
+            jump_on_var = @variable(optim_model, binary = true)
+            var_name = Symbol(:x, group_name, i, :_on)
+            set_name(jump_on_var, String(var_name)) # Binary indicator variable: 1 if support point i satisified probability condition
+            optim_model[var_name] = jump_on_var
+            
+            support_to_jump_binary_dict[support(discrete_measure)[i]] = jump_on_var
+            #support_to_jump_binary_dict[substitute(support(discrete_measure)[i], optim_to_jump_dict)] = jump_on_var
+            
+            add_indicator_constraint_for_support!(i, jump_on_var)
+            add_indicator_constraint_for_support!(i, jump_on_var; off_constraint = true)            
+        end
             #Dict()
             # First substitute in the support points then replace them with the jump decision variables.
             probability_rule = @rule ℙ(~condition) => expectation((args)-> (args), discrete_measure)
@@ -148,8 +157,6 @@ function convert_objective!(optim_model, ouq_sys, optim_to_jump_dict)
             
             @debug "JuMP objective: $(jump_objective.lhs)"
             @objective(optim_model, Min, jump_objective.lhs)
-        end
-
 
     else # Expectation objective, with one or more random variables
         @debug "Objective: $ouq_sys.objective"

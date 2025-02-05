@@ -56,6 +56,7 @@ support_to_jump_binary_dict = typeof(optim_to_jump_dict)()
 
 
 #discrete_measure = ProductDiscreteMeasure([discrete_measure_map(ouq_sys)[:_Q]])
+# This needs to be different for length == 1 vs not
 discrete_measure = ProductDiscreteMeasure([discrete_measure_map(ouq_sys)[group_name] for group_name in group_names])
 for i in 1:order(discrete_measure)
 end
@@ -73,12 +74,12 @@ optim_model[var_name] = jump_on_var
 
 support_to_jump_binary_dict[support(discrete_measure)[i]] = jump_on_var
 
-function add_indicator_constraint_for_support!(; off_constraint = false)
+function add_indicator_constraint_for_support!(jump_on_var; off_constraint = false)
     cons_var_name = off_constraint ? :_off : :_on
 
     # Having a random_variable_group as Vector{Num} works perfectly
     symbolic_constraint = substitute(condition, Dict(random_variable_group .=> support(discrete_measure)[i]))
-    jump_constraint_lhs = only(map(identity, substitute(convert_inequality_to_jump_leq_lhs(symbolic_constraint), optim_to_jump_dict)))
+    jump_constraint_lhs = only(map(identity, substitute(convert_inequality_to_jump_leq_lhs(symbolic_constraint, complement = off_constraint), optim_to_jump_dict)))
     
     # Issue is that the indicator constraint has to be linear! 
     jump_constraint_lhs_var = @variable(optim_model)
@@ -89,7 +90,11 @@ function add_indicator_constraint_for_support!(; off_constraint = false)
     @constraint(optim_model, jump_constraint_lhs_var == jump_constraint_lhs)
 
     @debug "Jump $(cons_var_name) constraint for $var_name : $jump_constraint_lhs <= 0.0"
-    @constraint(optim_model, jump_on_var --> {jump_constraint_lhs_var <= 0.0})
+    if off_constraint
+        @constraint(optim_model, !jump_on_var --> {jump_constraint_lhs_var <= 0.0})
+    else
+        @constraint(optim_model, jump_on_var --> {jump_constraint_lhs_var <= 0.0})
+    end
 end
 
 
