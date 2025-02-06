@@ -1,7 +1,7 @@
 name = "SymbolicOUQ"
 uuid = "01930cae-99d2-7439-8f4f-ace2ece9f1b9"
-authors = ["Benjamin Chuhg"]
-version = "0.0.1"
+authors = ["Avinash Subramanian (JuliaHub), Benjamin Chung (JuliaHub), Adam Gerlach (AFRL)"]
+version = "0.1.0"
 
 [deps]
 DiscreteMeasures = "7766d772-2108-41ee-a4bd-11c51440a39b"
