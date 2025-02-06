@@ -5,7 +5,7 @@ using OptimizationMOI, Ipopt
 using JuMP
 
 rand_vars = @random_variables begin 
-    Independent(θ)
+    Independent(θ, bounds = (-10.0, 10.0))
 end
 
 constraints = [

@@ -20,6 +20,12 @@ args: Array{Any}((3,))
 end
 
 
+Independent([x,y],
+        bounds = [
+                (0.0,5.0), # bounds for x
+                (-2.0,2.0) # bounds for y
+            ]
+
 e2 = dump(:(Independent([x,y],
         bounds = [
                 (0.0,5.0), # bounds for x
