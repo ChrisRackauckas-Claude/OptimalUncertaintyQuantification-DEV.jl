@@ -170,27 +170,31 @@ function convert_objective!(optim_model, ouq_sys, optim_to_jump_dict)
         reduced_objective = simplify(ouq_sys.objective, probability_rule)
         
         @debug "Symbolics reduced objective: $reduced_objective"
-        jump_objective = substitute(reduced_objective ~ 0.0, merge(optim_to_jump_dict))
+        jump_objective = substitute(reduced_objective ~ 0.0, optim_to_jump_dict)
         
         @debug "JuMP objective: $(jump_objective.lhs)"
         @objective(optim_model, Min, jump_objective.lhs)
 
     else # Expectation objective, with one or more random variables
         @debug "Objective: $ouq_sys.objective"
-        group_names = get_group_names(ouq_sys.objective, ouq_sys)
+        group_names = get_group_names(ouq_sys.objective, ouq_sys; ensure_singleton = false)
+        random_variable_group = reduce(vcat, ouq_sys.admissible_set.random_variable_map[group_name] for group_name in group_names)
+        group_name = Symbol(group_names...)
+        @debug "Group names: $group_names"
+        @debug "Random variable group: $random_variable_group"
+        
         if length(group_names) == 1 # Single random variable
-            group_name = only(group_names)
-            random_variable_group = ouq_sys.admissible_set.random_variable_map[group_name]
             discrete_measure = discrete_measure_map(ouq_sys)[group_name]
+        else # Multiple random variables
+            discrete_measure = ProductDiscreteMeasure([discrete_measure_map(ouq_sys)[_group_name] for _group_name in group_names])
+            @warn "Multiple random variables not well tested yet"
+        end        
             expectation_rule = @rule 𝔼(~f) => expectation((single_support) -> substitute(~f, Dict(random_variable_group .=> single_support)), discrete_measure)
             reduced_objective = simplify(ouq_sys.objective, expectation_rule)
             @debug "Symbolics reduced objective: $reduced_objective"
             jump_objective = substitute(reduced_objective ~ 0.0, optim_to_jump_dict)
             @debug "JuMP objective: $(jump_objective.lhs)"
             @objective(optim_model, Min, jump_objective.lhs)
-        else # Multiple random variables
-            @error "Expectation objective with multiple random variables not supported yet"
-        end
     end
     return nothing
 end

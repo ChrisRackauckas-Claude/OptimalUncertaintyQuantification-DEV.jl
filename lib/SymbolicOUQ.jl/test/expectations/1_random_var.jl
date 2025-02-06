@@ -17,10 +17,10 @@ constraints = [
 admissible_set = AdmissibleSet(rand_vars, constraints)
 
 #ouq_sys = OUQSystem(; objective = 𝔼(abs(θ)), admissible_set) # JuMP can't handle abs
-ouq_sys = OUQSystem(; objective = 𝔼(θ^2), admissible_set) # JuMP can't handle abs
+ouq_sys = OUQSystem(; objective = 𝔼(θ^2), admissible_set, reduction_alg = WinklerExtremalMeasures()) # JuMP can't handle abs
 
 ENV["JULIA_DEBUG"] = "SymbolicOUQ"
-ouq_prob = OUQProblem(ouq_sys, WinklerExtremalMeasures())
+ouq_prob = OUQProblem(ouq_sys)
 print(ouq_prob.optim_model)
 
 using Gurobi
@@ -54,11 +54,15 @@ constraints = [
 
 admissible_set = AdmissibleSet(rand_vars, constraints)
 
-ouq_sys = OUQSystem(; objective = 𝔼(θ^2), admissible_set) # JuMP can't handle abs
+ouq_sys = OUQSystem(; objective = 𝔼(θ^2), admissible_set, reduction_alg = WinklerExtremalMeasures()) # JuMP can't handle abs
 
 #ENV["JULIA_DEBUG"] = "SymbolicOUQ"
-ouq_prob = OUQProblem(ouq_sys, WinklerExtremalMeasures())
+ouq_prob = OUQProblem(ouq_sys)
 print(ouq_prob.optim_model)
+
+solver = optimizer_with_attributes(Gurobi.Optimizer, "TimeLimit" => 100, "Presolve" => 0)#, "OutputFlag" => 0)
+set_optimizer(ouq_prob.optim_model, solver)
+optimize!(ouq_prob.optim_model)
 #= 
 using Gurobi
 =#
