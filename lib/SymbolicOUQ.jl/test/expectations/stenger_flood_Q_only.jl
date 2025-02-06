@@ -33,10 +33,10 @@ set_optimizer(ouq_prob.optim_model, solver)
 optimize!(ouq_prob.optim_model)
 
 solution_summary(ouq_prob.optim_model)
-value(ouq_prob.optim_model[:w_Q1])
-value(ouq_prob.optim_model[:w_Q2])
-value(ouq_prob.optim_model[:x_Q1])
-value(ouq_prob.optim_model[:x_Q2])
+value(ouq_prob.optim_model[:w_Q_1])
+value(ouq_prob.optim_model[:w_Q_2])
+value(ouq_prob.optim_model[:x_Q_1])
+value(ouq_prob.optim_model[:x_Q_2])
 
 
 @test isapprox(objective_value(ouq_prob.optim_model), 2.08, atol=1e-2)
