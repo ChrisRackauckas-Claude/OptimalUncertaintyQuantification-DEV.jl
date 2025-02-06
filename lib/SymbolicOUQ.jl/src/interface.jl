@@ -87,25 +87,33 @@ constraints_map(ouq_sys::OUQSystem) = ouq_sys.reduction_data.constraints_map
 discrete_measure_map(ouq_sys::OUQSystem) = ouq_sys.reduction_data.discrete_measure_map
 random_variable_map(ouq_sys::OUQSystem) = ouq_sys.admissible_set.random_variable_map
 
-# Given a rand variable, get the name of the group it belongs to:
+
+function get_group_name(var, admissible_set::AdmissibleSet)
+    group_name = [k for (k,v) in admissible_set.random_variable_map if var in Set(v)]
+    length(group_name) == 1 || throw(ArgumentError("A random variable can only belong to one random variable group"))
+    return only(group_name)
+end 
+    # Given a rand variable, get the name of the group it belongs to:
 function get_group_name(var, ouq_sys::OUQSystem)
-    matches = [k for (k,v) in ouq_sys.admissible_set.random_variable_map if isequal(var, v)]
-    length(matches) == 1 || throw(ArgumentError("A random variable can only belong to one random variable group"))
-    return only(matches)
+    return get_group_name(var, ouq_sys.admissible_set)
 end
 
-# Given an expression (function or equation involving random variables), get the names of all the groups of random variables it depends on:
-function get_group_names(expression, ouq_sys::OUQSystem; ensure_singleton=true)
+function get_group_names(expression, admissible_set::AdmissibleSet; ensure_singleton=true)
     if ensure_singleton
         vars = get_variables(expression)
-        @assert length(vars) == 1
-        return [get_group_name(only(vars), ouq_sys)]
+        @assert length(vars) == 1 "Expression $expression has multiple random variables $vars. Disable `ensure_singleton` if this is intended."
+        return unique([get_group_name(only(vars), admissible_set)])
     else
         vars = get_variables(expression)
         @debug "Expression $expression has multiple random variables $vars"
-        return [get_group_name(var, ouq_sys) for var in vars]
-    end 
+        return unique([get_group_name(var, admissible_set) for var in vars])
+    end
 end
+# Given an expression (function or equation involving random variables), get the names of all the groups of random variables it depends on:
+function get_group_names(expression, ouq_sys::OUQSystem; ensure_singleton=true)
+    return get_group_names(expression, ouq_sys.admissible_set; ensure_singleton)
+end
+
 
 # Contains the reduced OUQ Problem
 abstract type AbstractOUQProblem end

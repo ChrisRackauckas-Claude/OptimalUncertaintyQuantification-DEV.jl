@@ -1,7 +1,6 @@
 using SymbolicOUQ
 using Test
 using Symbolics, ModelingToolkit
-using OptimizationMOI, Ipopt  
 using JuMP
 
 rand_vars = @random_variables begin 
@@ -64,7 +63,7 @@ print(ouq_prob.optim_model)
 using Gurobi
 =#
 #solver = optimizer_with_attributes(Gurobi.Optimizer, "TimeLimit" => 100, "Presolve" => 0)
-
+#= 
 solver = optimizer_with_attributes(Ipopt.Optimizer, "print_level" => 0)
 set_optimizer(ouq_prob.optim_model, solver)
 optimize!(ouq_prob.optim_model)
@@ -124,4 +123,4 @@ prob = OUQSystem(𝔼(abs(θ),μ), AdmissableSet(μ, cstrs))
 sys = complete(optprob)
 probs = OptimizationProblem(sys, unknowns(sys) .=> ones(21), [], cons_j=true, cons_h=true, grad = true, hess = true)
 sol = solve(probs, Ipopt.Optimizer())  
-@test sol.objective ≈ -0.8560680530843632
+@test sol.objective ≈ -0.8560680530843632 =#

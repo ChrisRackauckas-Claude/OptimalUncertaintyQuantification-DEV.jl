@@ -1,18 +1,37 @@
 # Creates a 1D DiscreteMeasure (dispatches on Num vs Vector{Num}) with `n_supports` supports. The supports `x` and weights `w` are vectors of symbolic variables.
 function create_discrete_measure(group_name::Symbol, random_variable::Num, n_supports::Int64)
-    support_name = Symbol(:x, group_name)
-    weight_name = Symbol(:w, group_name)
-
-    decision_vars = Symbolics.@variables  begin
-        $support_name[1:n_supports], [bounds = getbounds(random_variable)]
-        $weight_name[1:n_supports], [bounds = (0.0, 1.0)]
+    supports = Num[]
+    weights = Num[]
+    
+    # Don't use symbolic arrays! 
+    # Each of these is a vector of vectors 
+    for i in 1:n_supports
+        weight_name = Symbol(:w, group_name, :_, i)
+        support_name = Symbol(:x, group_name, :_, i)
+        push!(supports, only(Symbolics.@variables $support_name, [bounds = getbounds(random_variable)]))
+        push!(weights, only(Symbolics.@variables $weight_name, [bounds = (0.0, 1.0)]))
     end
-    decision_vars = Symbolics.scalarize(decision_vars)    
-    return DiscreteMeasure(decision_vars[1], decision_vars[2])
+
+    return DiscreteMeasure(supports, weights)
 end
 
 function create_discrete_measure(group_name::Symbol, random_variables::Vector{Num}, n_supports::Int64)
-    @error "Not implemented for dependent random variables"
+    supports = Vector{Num}[]
+    weights = Num[]
+
+    # Each of these is a vector of vectors 
+    for i in 1:n_supports
+        weight_name = Symbol(:w, group_name, :_, i)
+        single_supports_vec = Num[]
+        for (j, var) in enumerate(random_variables)
+            support_name = Symbol(:x, group_name, :_, i, :_, nameof(var))
+            push!(single_supports_vec, only(Symbolics.@variables $support_name, [bounds = getbounds(var)]))
+        end
+        push!(weights, only(Symbolics.@variables $weight_name, [bounds = (0.0, 1.0)]))
+        push!(supports, single_supports_vec)
+    end
+
+    return DiscreteMeasure(supports, weights)
 end
 
 # Each constraint is assigned to the independent random variable it is part of.
@@ -20,9 +39,8 @@ end
 function create_constraints_map(admissible_set::AbstractAdmissibleSet) # TODO: rite in terms of map_vars_to_group
     constraints_map = OrderedDict(var => Union{Equation, Inequality}[] for var in keys(admissible_set.random_variable_map))
     for c in admissible_set.constraints
-        matches = [k for (k,v) in admissible_set.random_variable_map if isequal(only(get_variables(c)), v)] # Only specifies that constraints should be in terms of a single random variable.
-        length(matches) == 1 || throw(ArgumentError("Constraint $c can only be formulated in terms of random variables specifed in the `symbolic_measure`"))
-        push!(constraints_map[only(matches)], c)
+        group_names = get_group_names(c, admissible_set)
+        push!(constraints_map[only(group_names)], c)
     end
     return constraints_map
 end

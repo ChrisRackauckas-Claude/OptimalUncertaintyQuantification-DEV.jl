@@ -1,3 +1,5 @@
+import Base.Iterators: flatten
+
 function convert_inequality_to_jump_leq_lhs(ineq::Inequality; complement = false, tol = 1e-10)   
     if ineq.relational_op == Symbolics.leq
         jump_leq_lhs = complement ? ineq.rhs - ineq.lhs + tol : ineq.lhs - ineq.rhs
@@ -27,7 +29,7 @@ end
 function add_optim_vars!(optim_model, optim_vars)
 
     lower_bounds, upper_bounds = get_finite_bounds(optim_vars)
-    optim_var_names = map(i->Symbol(optim_vars[i].val.metadata[Symbolics.VariableSource][2], i), 1:length(optim_vars))
+    optim_var_names = nameof.(optim_vars)
     
     jump_vars = @variable(optim_model, [1:length(optim_vars)])
 
@@ -93,7 +95,8 @@ function convert_objective!(optim_model, ouq_sys, optim_to_jump_dict)
         group_name = Symbol(group_names...)
         support_to_symbolic_on_var_dict = OrderedDict()
         #support_to_jump_binary_dict = OrderedDict()
-
+        @debug "Group names: $group_names"
+        @debug "Random variable group: $random_variable_group"
         if length(group_names) == 1 # condition is composed of a single random variable
             discrete_measure = discrete_measure_map(ouq_sys)[group_name]
         else # condition is composed of multiple random variables
@@ -156,7 +159,6 @@ function convert_objective!(optim_model, ouq_sys, optim_to_jump_dict)
             =#
     
             support_to_symbolic_on_var_dict[support(discrete_measure)[i]] = symbolic_on_var
-            @show symbolic_on_var
             optim_to_jump_dict[symbolic_on_var] = jump_on_var
         end
 
@@ -164,7 +166,6 @@ function convert_objective!(optim_model, ouq_sys, optim_to_jump_dict)
 
         # expectation((support_point_1) -> on1)
         # expectation((support_point_2) -> on2)
-        @show support_to_symbolic_on_var_dict
         probability_rule = @rule ℙ(~condition) => expectation((single_support)-> support_to_symbolic_on_var_dict[single_support], discrete_measure)
         reduced_objective = simplify(ouq_sys.objective, probability_rule)
         
@@ -198,8 +199,10 @@ end
 function construct_optimization_problem(ouq_sys::OUQSystem, ::JuMPModel)
     optim_model = JuMP.Model()
     (; constraints_map, discrete_measure_map) = ouq_sys.reduction_data
-    weight_vars, support_vars = reduce(vcat, weights.(values(discrete_measure_map))), reduce(vcat, support.(values(discrete_measure_map)))
-    
+    # We want flat vectors even in multidimensional DM cases: 
+    # This may fail if you have a product measure of discrete measures of multiple random varaibles.
+    weight_vars, support_vars = collect(flatten(flatten(weights.(values(discrete_measure_map))))), collect(flatten(flatten(support.(values(discrete_measure_map)))))
+
     weight_vars_to_jump_dict = add_optim_vars!(optim_model, weight_vars)
     support_vars_to_jump_dict = add_optim_vars!(optim_model, support_vars)
 
@@ -215,6 +218,7 @@ function construct_optimization_problem(ouq_sys::OUQSystem, ::JuMPModel)
         @debug "Adding weight constraints for $group_name"
         add_weight_constraints!(optim_model, discrete_measure_map[group_name], optim_to_jump_dict)
     end
+    
     convert_objective!(optim_model, ouq_sys, optim_to_jump_dict)
        
     return optim_model

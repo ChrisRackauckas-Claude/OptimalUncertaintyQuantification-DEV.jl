@@ -33,7 +33,7 @@ print(ouq_prob.optim_model)
 
 using Gurobi, JuMP
 
-solver = optimizer_with_attributes(Gurobi.Optimizer, "TimeLimit" => 1000, "Presolve" => 0)#, "OutputFlag" => 0)
+solver = optimizer_with_attributes(Gurobi.Optimizer, "TimeLimit" => 100, "Presolve" => 0)#, "OutputFlag" => 0)
 set_optimizer(ouq_prob.optim_model, solver)
 optimize!(ouq_prob.optim_model)
 
