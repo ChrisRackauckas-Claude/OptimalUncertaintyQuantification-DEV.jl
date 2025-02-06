@@ -30,21 +30,16 @@ function _build_independent_expr(line::Expr)
     elseif var_names isa Expr && var_names.head == :vect
         var_names_vec = var_names.args
         @assert length(line.args) == 3 && line.args[3].args[1] == :bounds "Bounds must be specified for each variable"
-        # Can get the var_names and var_bounds at parse time: 
-        var_bounds_dict = Dict(var_names_vec[i] => line.args[3].args[2].args[i] for i in 1:length(var_names_vec))
-        @show var_bounds_dict
-        var_group_name = Symbol(:_, var_names_vec...)
-        
+        pushes_exprs = Expr[]
+        # Note that this creates an Expr at parse time to push to a variable var_group defined at runtime:
+        for (i, var_name) in enumerate(var_names_vec)
+            var_bounds = line.args[3].args[2].args[i]
+            push!(pushes_exprs, :(push!(var_group, first($(esc(:(Symbolics.@variables $var_name, [bounds = $var_bounds])))))))
+        end
         return quote
             var_group = Num[]
-            for tup in $var_bounds_dict
-                let var_name = tup[1], var_bound = tup[2]
-                    # Use esc() to evaluate @variables in the caller's scope
-                    var_binding = first($(esc(:(Symbolics.@variables $(var_name), [bounds = $(var_bound)]))));
-                    push!(var_group, var_binding)
-                end
-            end
-            $var_group_name => var_group
+            $(Expr(:block, pushes_exprs...))
+            Symbol(:_, $(var_names_vec)...) => var_group
         end
     end
 end

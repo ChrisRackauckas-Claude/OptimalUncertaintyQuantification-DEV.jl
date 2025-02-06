@@ -1,18 +1,6 @@
 using Symbolics, ModelingToolkit
 using SymbolicOUQ
 
-ENV["JULIA_DEBUG"] = "SymbolicOUQ"
-
-@macroexpand1 rand_vars = @random_variables begin
-    Independent([Q,Kₛ,Zᵥ,Zₘ],
-    bounds = [
-        (160.0, 3580.0),
-        (12.55, 47.45),
-        (49.0, 51.0),
-        (54.0, 55.0)
-    ])
-end
-
 rand_vars = @random_variables begin
     Independent([Q,Kₛ,Zᵥ,Zₘ],
     bounds = [
@@ -22,19 +10,6 @@ rand_vars = @random_variables begin
         (54.0, 55.0)
     ])
 end
-
-_deb_1
-
-
-
-
-dump(:(rand_vars = @random_variables begin
-    Independent(Q, bounds = (160.0, 3580.0))
-    Independent(Kₛ, bounds = (12.55, 47.45))
-    Independent(Zᵥ, bounds = (49.0, 51.0))
-    Independent(Zₘ, bounds = (54.0, 55.0))
-end))
-
 
 constraints = [
     𝔼(Q) ~ 1320.42
