@@ -1,6 +1,6 @@
 module OptimalUncertaintyQuantification
 
-using Reexport
+using Reexport, IntervalEigenSolvers
 @reexport using CanonicalMoments, DiscreteMeasures
 
 include(joinpath(dirname(@__DIR__), "lib/SpatialBranchAndBound.jl/src/SpatialBranchAndBound.jl"))
