@@ -1,269 +1,138 @@
+macro random_variables(block)
+    lines = block isa Expr && block.head === :block ? block.args : [block]
+    Base.remove_linenums!(block)
 
-struct SymbolicMeasure 
-    vars
-    dep
-end
-vars(m::SymbolicMeasure) = m.vars
-dependency_structure(m::SymbolicMeasure) = m.dep
+    expansions = Expr(:block)
 
-struct AdmissableSet
-    measure
-    cstrs
-end
-struct OUQSystem 
-    objective
-    admissible
-end
-
-"""
-The `measure` function builds a SymbolicMeasure based on the given `var`s and the `dependency` structure.
-`vars` is pretty simple - just a list of symbolic variables - but `dependency` is a little bit more complicated.
-Variables are marked as depending on one another if they are in the same tuple in `dependency`. Suppose we have 
-variables `x`, `y`, and `z`, and we know that `x`/`z` and `y` are mutually independent but that `x` and `z` depend 
-on one another. We would build a measure with this information by calling `measure([x,y,z], dependency=((x,y),(z,))`.
-If no `dependency` is given then we assume that all variables are dependent (e.g. `dependency=((x,y,z))` in the example).
-Formally, two variables `a` and `b` depend on one another iff `(…,a,…,b,…) ∈ dependency` or `(…,b,…,a,…) ∈ dependency`.
-
-Variables are considered to be random variables iff they appear in μ.
-"""
-function measure(vars; dependency=nothing) # default dependency = ((vars...,))
-    # todo: sanity checks on the  tuple structure
-    if isnothing(dependency)
-        dependency = ((vars...,), )
+    push!(expansions.args, :(local group_names_dict = SymbolicOUQ.OrderedCollections.OrderedDict{Symbol,Union{Num,Vector{Num}}}()))
+    for line in lines
+        @assert line isa Expr && line.head === :call && line.args[1] === :Independent "Each line must be of the form `Independent(var_name)`"
+        pair = _build_independent_expr(line)
+        push!(expansions.args, :(push!(group_names_dict, $pair)))
     end
-    return SymbolicMeasure(vars, dependency)
+    push!(expansions.args, :(group_names_dict))
+    return expansions
 end
 
-abstract type Measure end
-struct JointMeasure{Ts<:Tuple{Vararg{Measure}}} <: Measure
-    measures::Ts
-end
-struct DiracMeasure{W,C,AW<:AbstractArray{W},AC<:AbstractArray{C}} <: Measure
-    support::AC
-    weight::AW
-end
-#= struct CanonicalDiracMeasure{TF, TP} <: Measure
-    transform::TF
-    p::TP
-end =#
-weights(j::JointMeasure) = reduce(vcat, weights.(j.measures))
-weights(d::DiracMeasure) = d.weight
-#weights(c::CanonicalDiracMeasure) = c.p
-supports(j::JointMeasure) = reduce(vcat, supports.(j.measures))
-supports(d::DiracMeasure) = d.support
-# how to define weights/supports for canonicaldiracmeasure? not sure
-
-function _build_submeasure(cstrs, vars::Vector, tup::Tuple, N::Int; enable_canonical_moments = false)
-    for v in tup 
-        @assert any(isequal(v), vars)
-    end
-#=     if enable_canonical_moments
-        cm_tform, cm_cstrs, cm_vars = canonical_momentize(cstrs, tup)
-        if !isnothing(cm_tform)
-            return cm_cstrs, cm_tform, cm_vars
+function _build_independent_expr(line::Expr)
+    @debug "line: $line"
+    # Single variable case: 
+    var_names = line.args[2]
+    if var_names isa Symbol
+        @assert length(line.args) == 3 && line.args[3].args[1] == :bounds "Bounds must be specified for each variable"
+        var_bound = (line.args[3].args[2].args[1], line.args[3].args[2].args[2])
+        # Use esc() to evaluate @variables in the caller's scope
+        return quote
+            var_binding = first($(esc(:(Symbolics.@variables $var_names, [bounds = $var_bound]))))
+            Symbol(:_, nameof(var_binding)) => var_binding
         end
-    end =#
-
-    dim = length(tup)
-    s = gensym("s")
-    if dim == 1 
-        var = tup[1]
-        bds = getbounds(var)
-        supports = (@variables ($s)[1:N], [bounds=bds])[1]
-    else
-        supports = [[let si=gensym(Symbol(v)); bds=getbounds(v); (@variables ($si), [bounds=bds])[1] end for v ∈ tup] for i=1:N]
+    # Multiple dependent variables:
+    elseif var_names isa Expr && var_names.head == :vect
+        var_names_vec = var_names.args
+        @assert length(line.args) == 3 && line.args[3].args[1] == :bounds "Bounds must be specified for each variable"
+        pushes_exprs = Expr[]
+        # Note that this creates an Expr at parse time to push to a variable var_group defined at runtime:
+        for (i, var_name) in enumerate(var_names_vec)
+            var_bounds = line.args[3].args[2].args[i]
+            push!(pushes_exprs, :(push!(var_group, first($(esc(:(Symbolics.@variables $var_name, [bounds = $var_bounds])))))))
+        end
+        return quote
+            var_group = Num[]
+            $(Expr(:block, pushes_exprs...))
+            Symbol(:_, $(var_names_vec)...) => var_group
+        end
     end
-    w = gensym("w")
-    wis = (@variables ($w)[1:N-1], [bounds=(0.0,1.0)])[1]
-    weights = [wis; 1-sum(wis)]
-
-    return [cstrs; Symbolics.scalarize(sum(wis)) ≲ 1.0], DiracMeasure(supports, weights), Symbolics.scalarize(wis)
 end
 
-function winklerize_measure(cstrs, s::SymbolicMeasure, dep_N::Dict; enable_canonical_moments = false)
-    # todo: check nonoverlapping
-    dep_structure = dependency_structure(s)
-    @show dep_structure
-    if length(dep_structure) == 1
-        return _build_submeasure(cstrs, vars(s), dep_structure[1], dep_N[dep_structure[1]]; enable_canonical_moments)
+abstract type AbstractAdmissibleSet end
+struct AdmissibleSet <: AbstractAdmissibleSet
+    random_variable_map::OrderedDict{Symbol,Union{Num,Vector{Num}}}
+    constraints::Vector{Union{Equation, Inequality}}# A: Yes, all constraints are accepted here. QN: Are constraints containing multiple random variables allowed?
+end
+
+function Base.show(io::IO, a::AdmissibleSet)
+    println("Random Variables: ", values(a.random_variable_map))
+    println("Information Constraints:")
+    display(a.constraints)
+end
+
+abstract type AbstractReductionAlgorithm end
+struct WinklerExtremalMeasures <: AbstractReductionAlgorithm end
+struct StengerCanonicalMoments <: AbstractReductionAlgorithm end
+
+
+struct ReductionData{A <: AbstractReductionAlgorithm}
+    constraints_map::OrderedDict{Symbol, Vector{Union{Equation, Inequality}}}
+    discrete_measure_map::OrderedDict{Symbol, DiscreteMeasure}
+end
+
+function ReductionData(admissible_set::AdmissibleSet, reduction_alg::WinklerExtremalMeasures)
+    constraints_map = create_constraints_map(admissible_set)
+    discrete_measure_map = create_discrete_measure_map(admissible_set)
+    ReductionData{WinklerExtremalMeasures}(constraints_map, discrete_measure_map)
+end
+
+abstract type AbstractOUQSystem end
+struct OUQSystem{A <: AbstractReductionAlgorithm} <: AbstractOUQSystem
+    objective::Union{Num, SymbolicUtils.BasicSymbolic} # Equation or Inequality for probabilistic constraints
+    admissible_set::AdmissibleSet
+    reduction_data::ReductionData{A}
+    function OUQSystem(; objective, admissible_set, reduction_alg::A) where {A}
+        reduction_data = ReductionData(admissible_set, reduction_alg)
+        new{A}(objective, admissible_set, reduction_data)
     end
-
-    sms = []
-    outvars = []
-    for dep in dep_structure
-        cstrs, meas, vs = _build_submeasure(cstrs, vars(s), dep, dep_N[dep]; enable_canonical_moments)
-        push!(sms, meas)
-        append!(outvars, vs)
-    end
-
-    return cstrs, JointMeasure((sms..., )), outvars
 end
 
+constraints_map(ouq_sys::OUQSystem) = ouq_sys.reduction_data.constraints_map
+discrete_measure_map(ouq_sys::OUQSystem) = ouq_sys.reduction_data.discrete_measure_map
+random_variable_map(ouq_sys::OUQSystem) = ouq_sys.admissible_set.random_variable_map
 
-product_measure(μ::DiracMeasure) = μ
-function product_measure(μ::JointMeasure)
-    support = []
-    weight = []
-    for swp in Iterators.product(map(m->[(m.support[i],w) for (i,w) ∈ enumerate(m.weight)], product_measure.(μ.measures))...)
-        push!(support,((first.(swp))...,))
-        push!(weight,reduce(*, last.(swp)))
-    end
-    return DiracMeasure(support, weight)
-end
-function winklerized_exp(f, μ::DiracMeasure)
-    return sum(f(μ.support[i]) * μ.weight[i] for (i,s) ∈ enumerate(eachrow(μ.support)))
-end
-#=
-struct MemoizedTransform{TA}
-    p_real::TA
-    supps::TA
-    wts::TA
-end
- mutable struct MemoizingCanonicalMeasure{TA, CDM <: CanonicalDiracMeasure}
-    μ::CDM
-    xform::Union{Nothing, MemoizedTransform{TA}}
-    MemoizingCanonicalMeasure(μ::CDM) where CDM = new{Vector{Float64}, CDM}(μ, nothing)
-end
-Base.nameof(::MemoizingCanonicalMeasure) = :MemoizingCanonicalMeasure
-@register_array_symbolic (f::MemoizingCanonicalMeasure)(p::AbstractArray, v::Val, i::Int) begin 
-    size=(1,)
-    eltype=Float64
-end =#
 
-#= function (m::MemoizingCanonicalMeasure{TA})(p::TA, ::Val{:Support}, i) where TA
-    if !isnothing(m.xform) && all(p .== m.xform.p_real)
-        return (m.xform.supps[i],)
-    end
-    supps, wts = m.μ.transform(p)
-    m.xform = MemoizedTransform(p, supps, wts)
-    return (m.xform.supps[i],)
+function get_group_name(var, admissible_set::AdmissibleSet)
+    group_name = [k for (k,v) in admissible_set.random_variable_map if var in Set(v)]
+    length(group_name) == 1 || throw(ArgumentError("A random variable can only belong to one random variable group"))
+    return only(group_name)
 end 
-function (m::MemoizingCanonicalMeasure{TA})(p::TA, ::Val{:Weight}, i) where TA
-    if !isnothing(m.xform) && all(p .== m.xform.p_real)
-        return (m.xform.wts[i],)
-    end
-    supps, wts = m.μ.transform(p)
-    m.xform = MemoizedTransform(p, supps, wts)
-    return (m.xform.wts[i],)
-end =#
-
-winklerize(expr, s::SymbolicMeasure, μ::Measure) = 
-    simplify(expr, (@rule (~f::(f->f isa 𝔼))(~a,s) => winklerized_exp((args) -> substitute(~a, Symbolics.scalarize(s.vars .=> args)), μ)))
-
-function expand_exp(expr, s::SymbolicMeasure, μ::Measure)
-    return [winklerize(expr, s, μ)]
-end
-function expand_exp(vdp::Symbolics.VarDomainPairing, s::SymbolicMeasure, μ::Measure)
-    @assert length(vdp.variables) == 1
-    domain = vdp.domain
-    return [domain.left ≲ winklerize(vdp.variables, s, μ), winklerize(vdp.variables, s, μ) ≲ domain.right]
+    # Given a rand variable, get the name of the group it belongs to:
+function get_group_name(var, ouq_sys::OUQSystem)
+    return get_group_name(var, ouq_sys.admissible_set)
 end
 
-function extract_deps(cstr::Equation)
-    return unique(get_variables(cstr))
-end
-function extract_deps(cstr::Symbolics.VarDomainPairing)
-    return unique(get_variables(cstr.variables))
-end
-
-function countdeps(constraints, m)
-    appearances = extract_deps.(constraints)
-    @show appearances
-    dep_N = Dict{Any,Int}()
-    for deptuple in m.dep
-        pred(sym) = any(isequal(sym), deptuple)
-        dep_N[deptuple] = sum(any.((pred,), appearances))+1
+function get_group_names(expression, admissible_set::AdmissibleSet; ensure_singleton=true)
+    if ensure_singleton
+        vars = get_variables(expression)
+        @assert length(vars) == 1 "Expression $expression has multiple random variables $vars. Disable `ensure_singleton` if this is intended."
+        return unique([get_group_name(only(vars), admissible_set)])
+    else
+        vars = get_variables(expression)
+        @debug "Expression $expression has multiple random variables $vars"
+        return unique([get_group_name(var, admissible_set) for var in vars])
     end
-    return dep_N
+end
+# Given an expression (function or equation involving random variables), get the names of all the groups of random variables it depends on:
+function get_group_names(expression, ouq_sys::OUQSystem; ensure_singleton=true)
+    return get_group_names(expression, ouq_sys.admissible_set; ensure_singleton)
 end
 
-#= function canonical_momentize(cstrs, deptuple)
-    @show cstrs
-    if length(deptuple) > 1 
-        return nothing, cstrs # would require solving the roots of a multidimensional polynomial
-    end
-    var = deptuple[1]
-    if !hasbounds(var)
-        return nothing, cstrs
-    end
-    flag = Ref(false)
-    function indicator(ex)
-        flag[] = true 
-        ex 
-    end
-    has𝔼 = []
-    has_floating_x = []
-    issympow(exp) = let ex = Symbolics.unwrap(exp); 
-        iscall(ex) && operation(ex) == ^ end
-    if !all(c->c isa Equation, cstrs)
-        return nothing, cstrs, []
-    end
-    for cstr in cstrs
-        @variables placeholder
-        flag[] = false
-        mex = simplify(cstr, @rule (~f::(f->f isa 𝔼))($var, ~u) => indicator(placeholder))
-        mex2 = simplify(cstr.lhs, @rule (~f::(f->f isa 𝔼))(~v::issympow, ~u) => indicator(~v))
-        push!(has𝔼, flag[])
-        flag[] = false
-        simplify(mex2, @rule var => indicator(var))
-        push!(has_floating_x, flag[])
-        flag[] = false
-    end
-    if !all((!).(has𝔼) .| ((!).(has_floating_x)))
-        return nothing, cstrs, []
-    end
-    if !all(rhs -> rhs isa Float64, map(c->c.rhs, cstrs))
-        return nothing, cstrs, []
-    end
-    # the constraints passed canonical momentization's requirements
-    moments = Int[]
-    function add_moment(ex, power) # I hate this
-        if power isa Int
-            push!(moments, power)
-        else
-            ex = Symbolics.unwrap(power)
-            if iscall(ex) && operation(ex) == ^
-                push!(moments, arguments(ex)[2])
-            end
-        end
-        ex
-    end
-    for cstr in cstrs 
-        @variables placeholder
-        simplify(cstr, @rule (~f::(f->f isa 𝔼))($var, ~u) => add_moment(placeholder, 1))
-        simplify(cstr, @rule (~f::(f->f isa 𝔼))(~v::issympow, ~u) => add_moment(placeholder, ~v))
-    end
-    md = Dict{Int, Any}(moments .=> map(c->c.rhs, cstrs))
-    nm = maximum(keys(md))
-    moment_seq = getindex.((md,), 1:nm)
-    rms = RawMomentSequence(moment_seq)
-    (lb, ub) = getbounds(var)
-    transform = DiscreteMeasureTransform(rms, lb, ub)
-    
-    p = gensym("p")
-    pis = [(@variables ($(Symbol(string(p) * string(i)))), [bounds=(0.0,1.0)])[1] for i=1:nm+1]
-    μ = CanonicalDiracMeasure(transform, pis)
-    mem = MemoizingCanonicalMeasure(μ)
-    
-    return DiracMeasure(
-        [mem(Symbolics.Arr(pis), Val{:Support}(), i)[1] for (i, s) ∈ enumerate(pis)], 
-        [mem(Symbolics.Arr(pis), Val{:Weight}(), i)[1] for (i, s) ∈ enumerate(pis)]), [], Symbolics.scalarize(pis)
-end =#
 
-# if every mention is in expectation of x^k and x is independent of everything else then enable CANONICAL MOMEEEEENNNNTSSSSSSSSS!!!!!
-function expand_ouq(s::OUQSystem; name, enable_canonical_moments=true)
-    cstrs = s.admissible.cstrs
-    dep_N = countdeps(cstrs, s.admissible.measure)
-    @show dep_N
-
-    cstrs, wm, vars = winklerize_measure(cstrs, s.admissible.measure, dep_N; enable_canonical_moments)
-    symbolic_measure = product_measure(wm)
-    winklerized_cstrs = Symbolics.scalarize.(reduce(vcat, map(c->expand_exp(c, s.admissible.measure, symbolic_measure), cstrs); init=[]))
-    objective = expand_exp(s.objective, s.admissible.measure, symbolic_measure)
-    vars = sort(unique(vcat(reduce(vcat, get_variables.(winklerized_cstrs); init=[]), vars)); by=Symbol)
-    return OptimizationSystem(-first(objective), vars, [];
-        constraints=Union{Equation, Inequality}[
-            #Symbolics.scalarize(sum(weights(symbolic_measure))) ~ 1;
-            winklerized_cstrs;
-        ], name=name)
+# Contains the reduced OUQ Problem
+abstract type AbstractOUQProblem end
+struct OUQProblem <: AbstractOUQProblem
+    optim_model::Union{OptimizationProblem, JuMP.GenericModel{Float64}}
 end
+
+abstract type AbstractOptimizationLanguage end
+struct JuMPModel <: AbstractOptimizationLanguage end
+struct OptimizationModel <: AbstractOptimizationLanguage end
+
+function OUQProblem(ouq_sys::OUQSystem, optimization_language::AbstractOptimizationLanguage = JuMPModel())
+    OUQProblem(ouq_sys, optimization_language)
+end
+
+# TODO: Create_constraints_map and create_discrete_measure_map may need to dispatch on the reduction_alg
+function OUQProblem(ouq_sys::OUQSystem, optimization_language::JuMPModel)
+    optim_model = construct_optimization_problem(ouq_sys, optimization_language)
+    OUQProblem(optim_model)
+end
+
+

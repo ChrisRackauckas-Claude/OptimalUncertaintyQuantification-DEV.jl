@@ -15,6 +15,8 @@ Construct a discrete measure with support points `x` and weights `w`.
 - `x::AbstractVector`: A vector of supports. For a 1D measure, this is a vector of scalars.  For an N-dimensional measure, this is a vector of N-dimensional vectors.
 - `w::AbstractVector`: A vector of weights corresponding to the support points.
 
+For instance, if a probability measure is an N-dimensional measure, it is induced by `N` random variables.
+
 # Example
 ```julia
 x = [1.0, 2.0, 3.0]
@@ -39,7 +41,7 @@ end
 
 Return the number of support points in the discrete measure `d`
 """
-order(d::DiscreteMeasure) = length(support(d))
+order(d::AbstractDiscreteMeasure) = length(support(d))
 
 """ 
     ndims(d::DiscreteMeasure)
