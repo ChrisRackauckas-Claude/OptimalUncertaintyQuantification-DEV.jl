@@ -18,6 +18,9 @@ const GROUP = get(ENV, "GROUP", "All")
         @info "Testing DiscreteMeasures.jl"
         Pkg.test("DiscreteMeasures")
 
+        @info "Testing IntervalEigenSolvers.jl"
+        Pkg.test("IntervalEigenSolvers")
+
         @info "Testing CanonicalMoments.jl"
         Pkg.test("CanonicalMoments")
         # include(joinpath(dirname(@__DIR__), "lib/CanonicalMoments.jl/test/runtests.jl"))
