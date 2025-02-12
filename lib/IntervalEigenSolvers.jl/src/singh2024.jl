@@ -21,26 +21,26 @@ function isregular(A::SymMatrixUnion{𝕋}, a) where {𝕋 <: Interval}
     KcTKc = transpose(Kc)*Kc
     
     # condition a
-    # if isposdef(KcTKc - opnorm(ΔK, 2)*I) 
-    #     println("cond a")
-    #     return true
-    # end
+    if isposdef(KcTKc - opnorm(ΔK, 2)^2*I) 
+        println("cond a")
+        return true
+    end
 
     # condition d
-    # if isregular(K)
-    #     ##println("cond b")
-    #     return true
-    # end
+    if isregular(K)
+        ##println("cond b")
+        return true
+    end
 
     if rank(Kc) == N 
         ΔKTΔK = transpose(ΔK)*ΔK
 
         #condition b & condition c2
-        # B = abs.(inv(KcTKc)) * ΔKTΔK
-        # if spectral_radius(B) < 1
-        # #    println("cond c2")
-        #     return true
-        # end
+        B = abs.(inv(KcTKc)) * ΔKTΔK
+        if spectral_radius(B) < 1
+        #    println("cond c2")
+            return true
+        end
 
         #condition c1
         B = abs.(inv(Kc)) * ΔK
@@ -50,12 +50,12 @@ function isregular(A::SymMatrixUnion{𝕋}, a) where {𝕋 <: Interval}
         end
 
         #condition c3
-        # _, SΔ, _ = svd(ΔK)
-        # _, SKc, _= svd(Kc)
-        # if maximum(SΔ) / minimum(SKc) < 1
-            ## println("cond c3")
-        #     return true
-        # end
+        _, SΔ, _ = svd(ΔK)
+        _, SKc, _= svd(Kc)
+        if maximum(SΔ) / minimum(SKc) < 1
+            # println("cond c3")
+            return true
+        end
     end
 
     return false
@@ -113,7 +113,7 @@ function _sym_eigvals(A, λc, ρ, α0, ζ; maxiters = 500)
         
         step = (1-α)*(λ_sup - λc)
         # @show λ_inf, λ_sup, step
-        if isregular(A, λ_sup - Interval(step, 0))
+        if isregular(A, λ_sup - Interval(0, step))
             λ_sup = λ_sup - step
             step0 = step
         else
