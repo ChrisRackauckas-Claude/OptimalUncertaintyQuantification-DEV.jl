@@ -22,7 +22,7 @@ function isregular(A::SymMatrixUnion{𝕋}, a) where {𝕋 <: Interval}
     
     # condition a
     if isposdef(KcTKc - opnorm(ΔK, 2)^2*I) 
-        println("cond a")
+        # println("cond a")
         return true
     end
 
