@@ -30,9 +30,6 @@ raw_moment_truth = RawMomentSequence([1320.42], 160.0, 3580.0)
 
 canonical_moment_sequence = CanonicalMomentSequence(raw_moment_truth)
 
-
-
-
 dmt = DiscreteMeasureTransform1(raw_moment_truth)
 
 support_alg = PolyRootsSupportAlg()
