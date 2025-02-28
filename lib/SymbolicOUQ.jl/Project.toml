@@ -4,6 +4,7 @@ authors = ["Avinash Subramanian (JuliaHub), Benjamin Chung (JuliaHub), Adam Gerl
 version = "0.1.0"
 
 [deps]
+CanonicalMoments = "58d2c334-1a3c-4862-bb37-9012b9e58a38"
 DiscreteMeasures = "7766d772-2108-41ee-a4bd-11c51440a39b"
 DomainSets = "5b8099bc-c8ec-5219-889f-1d9e522a28bf"
 JuMP = "4076af6c-e467-56ae-b986-b466b2749572"
@@ -22,6 +23,7 @@ DiscreteMeasures = {path = "../DiscreteMeasures.jl"}
 [compat]
 JuMP = "1.23.6"
 OrderedCollections = "1.7.0"
+Polynomials = "4.0.13"
 Reexport = "1.2.2"
 
 [extras]
