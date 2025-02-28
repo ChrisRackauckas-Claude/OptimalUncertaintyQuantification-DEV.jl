@@ -58,6 +58,7 @@ end
 
 abstract type AbstractReductionAlgorithm end
 struct WinklerExtremalMeasures <: AbstractReductionAlgorithm end
+
 struct StengerCanonicalMoments <: AbstractReductionAlgorithm end
 
 

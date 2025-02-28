@@ -19,6 +19,7 @@ Symbolics = "0c5d862f-8b57-4792-8d23-62f2024744c7"
 
 [sources]
 DiscreteMeasures = {path = "../DiscreteMeasures.jl"}
+CanonicalMoments = {path = "../CanonicalMoments.jl"}
 
 [compat]
 JuMP = "1.23.6"
