@@ -60,26 +60,31 @@ abstract type AbstractReductionAlgorithm end
 struct WinklerExtremalMeasures <: AbstractReductionAlgorithm 
     constraints_map::OrderedDict{Symbol, Vector{Union{Equation, Inequality}}}
     discrete_measure_map::OrderedDict{Symbol, DiscreteMeasure}
+    function WinklerExtremalMeasures(; constraints_map = OrderedDict{Symbol, Vector{Union{Equation, Inequality}}}(), discrete_measure_map = OrderedDict{Symbol, DiscreteMeasure}())
+        new(constraints_map, discrete_measure_map)
+    end
 end
 
 struct StengerCanonicalMoments <: AbstractReductionAlgorithm
     constraints_map::OrderedDict{Symbol, Vector{Union{Equation, Inequality}}}
     constraints_raw_moments_map::OrderedDict{Symbol, RawMomentSequence}
     discrete_measure_map::OrderedDict{Symbol, DiscreteMeasure}
+    function StengerCanonicalMoments(; constraints_map = OrderedDict{Symbol, Vector{Union{Equation, Inequality}}}(), constraints_raw_moments_map = OrderedDict{Symbol, RawMomentSequence}(), discrete_measure_map = OrderedDict{Symbol, DiscreteMeasure}())
+        new(constraints_map, constraints_raw_moments_map, discrete_measure_map)
+    end
 end
 
 function ReductionData(admissible_set::AdmissibleSet, reduction_alg::StengerCanonicalMoments)
     constraints_map = create_constraints_map(admissible_set)
     discrete_measure_map = create_discrete_measure_map(admissible_set)
-    constraints_raw_moments_map = nothing
-    StengerCanonicalMoments(constraints_map, constraints_raw_moments_map, discrete_measure_map)
+    constraints_raw_moments_map = OrderedDict{Symbol, RawMomentSequence}()
+    StengerCanonicalMoments(; constraints_map, constraints_raw_moments_map, discrete_measure_map)
 end
-
 
 function ReductionData(admissible_set::AdmissibleSet, reduction_alg::WinklerExtremalMeasures)
     constraints_map = create_constraints_map(admissible_set)
     discrete_measure_map = create_discrete_measure_map(admissible_set)
-    WinklerExtremalMeasures(constraints_map, discrete_measure_map)
+    WinklerExtremalMeasures(;constraints_map, discrete_measure_map)
 end
 
 abstract type AbstractOUQSystem end

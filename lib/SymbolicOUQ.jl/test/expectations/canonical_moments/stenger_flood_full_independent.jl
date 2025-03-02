@@ -36,4 +36,4 @@ H = (Q/(300*Kₛ*((Zₘ - Zᵥ)/5000)^(0.5)))^(3/5)
 
 objective = ℙ(H ≳ h)
 
-ouq_sys = OUQSystem(; objective, admissible_set, reduction_alg = WinklerExtremalMeasures())
+ouq_sys = OUQSystem(; objective, admissible_set, reduction_alg = StengerCanonicalMoments())

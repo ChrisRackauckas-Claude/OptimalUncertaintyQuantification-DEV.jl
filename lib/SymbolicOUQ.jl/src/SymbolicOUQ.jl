@@ -6,13 +6,15 @@ using Optimization, JuMP
 using SymbolicUtils
 
 import Symbolics: BasicSymbolic
+using CanonicalMoments
+import CanonicalMoments: RawMomentSequence
 
 export 𝔼, ℙ
 export 𝔼_, ℙ_ # for nicer printing 
 include("operators.jl")
 
 
-export @random_variables, AdmissibleSet, OUQSystem, OUQProblem, WinklerExtremalMeasures
+export @random_variables, AdmissibleSet, OUQSystem, OUQProblem, WinklerExtremalMeasures, StengerCanonicalMoments
 include("interface.jl")
 
 include("reduction_transformations/discrete_measures.jl")
