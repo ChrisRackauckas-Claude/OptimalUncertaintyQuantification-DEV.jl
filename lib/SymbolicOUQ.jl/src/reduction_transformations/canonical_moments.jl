@@ -33,14 +33,13 @@ function CanonicalMoments.RawMomentSequence(random_var::Num, constraints::Vector
     return RawMomentSequence(raw_moment_sequence, lb, ub)
 end
 
-
-function create_constraints_raw_moments_map(admissible_set::AbstractAdmissibleSet)
+function create_raw_moments_map(admissible_set::AbstractAdmissibleSet)
     constraints_map = create_constraints_map(admissible_set)# Reuse existing? 
-    constraints_raw_moments_map = OrderedDict{Symbol, RawMomentSequence}()
+    raw_moments_map = OrderedDict{Symbol, RawMomentSequence}()
     for (k, v) in constraints_map
         length(admissible_set.random_variable_map[k]) == 1 || error("Group is not independent, cannot use canonical moments")
         random_var = only(admissible_set.random_variable_map[k])
-        constraints_raw_moments_map[k] = RawMomentSequence(random_var, v)
+        raw_moments_map[k] = RawMomentSequence(random_var, v)
     end
-    return constraints_raw_moments_map
+    return raw_moments_map
 end

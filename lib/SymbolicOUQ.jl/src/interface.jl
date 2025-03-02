@@ -57,6 +57,8 @@ function Base.show(io::IO, a::AdmissibleSet)
 end 
 
 abstract type AbstractReductionAlgorithm end
+# Subtypes of AbstractReductionAlgorithm are duck typed
+
 struct WinklerExtremalMeasures <: AbstractReductionAlgorithm 
     constraints_map::OrderedDict{Symbol, Vector{Union{Equation, Inequality}}}
     discrete_measure_map::OrderedDict{Symbol, DiscreteMeasure}
@@ -67,18 +69,20 @@ end
 
 struct StengerCanonicalMoments <: AbstractReductionAlgorithm
     constraints_map::OrderedDict{Symbol, Vector{Union{Equation, Inequality}}}
-    constraints_raw_moments_map::OrderedDict{Symbol, RawMomentSequence}
+    raw_moments_map::OrderedDict{Symbol, RawMomentSequence}
     discrete_measure_map::OrderedDict{Symbol, DiscreteMeasure}
-    function StengerCanonicalMoments(; constraints_map = OrderedDict{Symbol, Vector{Union{Equation, Inequality}}}(), constraints_raw_moments_map = OrderedDict{Symbol, RawMomentSequence}(), discrete_measure_map = OrderedDict{Symbol, DiscreteMeasure}())
-        new(constraints_map, constraints_raw_moments_map, discrete_measure_map)
+    support_alg::CanonicalMoments.AbstractSupportAlg
+    weight_alg::CanonicalMoments.AbstractWeightAlg
+    function StengerCanonicalMoments(; constraints_map = OrderedDict{Symbol, Vector{Union{Equation, Inequality}}}(), raw_moments_map = OrderedDict{Symbol, RawMomentSequence}(), discrete_measure_map = OrderedDict{Symbol, DiscreteMeasure}(), support_alg = PolyRootsSupportAlg(), weight_alg = PolyWeightAlg())
+        new(constraints_map, raw_moments_map, discrete_measure_map, support_alg, weight_alg)
     end
 end
 
 function ReductionData(admissible_set::AdmissibleSet, reduction_alg::StengerCanonicalMoments)
     constraints_map = create_constraints_map(admissible_set)
     discrete_measure_map = create_discrete_measure_map(admissible_set)
-    constraints_raw_moments_map = create_constraints_raw_moments_map(admissible_set)
-    StengerCanonicalMoments(; constraints_map, constraints_raw_moments_map, discrete_measure_map)
+    raw_moments_map = create_raw_moments_map(admissible_set)
+    StengerCanonicalMoments(; constraints_map, raw_moments_map, discrete_measure_map, support_alg = reduction_alg.support_alg, weight_alg = reduction_alg.weight_alg)
 end
 
 function ReductionData(admissible_set::AdmissibleSet, reduction_alg::WinklerExtremalMeasures)
@@ -101,7 +105,7 @@ end
 random_variable_map(ouq_sys::OUQSystem) = ouq_sys.admissible_set.random_variable_map
 constraints_map(ouq_sys::OUQSystem) = ouq_sys.reduction_data.constraints_map
 discrete_measure_map(ouq_sys::OUQSystem) = ouq_sys.reduction_data.discrete_measure_map
-constraints_raw_moments_map(ouq_sys::OUQSystem) = ouq_sys.reduction_data isa StengerCanonicalMoments ? ouq_sys.reduction_data.constraints_raw_moments_map : nothing
+raw_moments_map(ouq_sys::OUQSystem) = ouq_sys.reduction_data isa StengerCanonicalMoments ? ouq_sys.reduction_data.raw_moments_map : nothing
 
 
 function get_group_name(var, admissible_set::AdmissibleSet)

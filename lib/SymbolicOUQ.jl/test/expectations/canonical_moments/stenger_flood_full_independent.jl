@@ -1,6 +1,7 @@
 using Symbolics, ModelingToolkit
 using SymbolicOUQ
 
+
 # Case1: Q is independent
 rand_vars = @random_variables begin
     Independent(Q, bounds = (160.0, 3580.0))
@@ -37,3 +38,7 @@ H = (Q/(300*Kₛ*((Zₘ - Zᵥ)/5000)^(0.5)))^(3/5)
 objective = ℙ(H ≳ h)
 
 ouq_sys = OUQSystem(; objective, admissible_set, reduction_alg = StengerCanonicalMoments())
+
+#using CanonicalMoments # Needs to be imported to set support and weight algs other than defaults: 
+#ouq_sys = OUQSystem(; objective, admissible_set, reduction_alg = StengerCanonicalMoments(support_alg = PolyRootsSupportAlg(), weight_alg = PolyWeightAlg()))
+
