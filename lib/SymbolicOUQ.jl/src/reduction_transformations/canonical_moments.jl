@@ -1,22 +1,44 @@
 using CanonicalMoments
 using OrderedCollections
+using ModelingToolkit
 
 import SymbolicUtils.Rewriters: Chain
 import Symbolics: wrap
 import CanonicalMoments: RawMomentSequence
 
 
+using SymbolicOUQ
 exportall(SymbolicOUQ)
+
+function get_raw_moment_order(equation::Union{Equation, Inequality}, random_variable::Num)
+    remove_expectation_rule = @rule 𝔼(~f) => ~f
+    extract_moment_rule = @rule ^(~base, ~exponent) => ~exponent
+    combined_rule = Chain([remove_expectation_rule, extract_moment_rule])
+    _eq = simplify(equation, combined_rule)
+    if Symbolics.wrap(_eq.lhs) === random_var
+        return 1
+    end
+    order = _eq.lhs
+    if !isa(order, Int64)
+        error("Equation $(equation) is not a raw moment equation of the form: 𝔼(Q^n) ~ <Float64> where n is an Integer")
+    end
+    return order
+end
 
 function CanonicalMoments.RawMomentSequence(random_var_group::Symbol, constraints::Vector{Union{Equation, Inequality}})
     length(admissible_set.random_variable_map[random_var_group]) == 1 || error("Group is not independent, cannot use canonical moments")
+    random_var = only(admissible_set.random_variable_map[random_var_group])
     num_group_cons = length(constraints)
     raw_moment_sequence = fill(NaN, num_group_cons)
     for (i, constraint) in enumerate(constraints)
-        raw_moment_sequence[i] = get_raw_moment_order(constraint, random_var_group)
+        raw_moment_sequence[get_raw_moment_order(constraint, random_var)] = constraint.rhs
     end
+    !any(isnan, raw_moment_sequence) || error("Raw moments have holes")
     return raw_moment_sequence
 end
+
+
+
 
 for constraint in admissible_set.constraints
 end
@@ -55,20 +77,7 @@ moment_f2 = simplify(constraint2, extract_moment_f_rule)
 constraints_raw_moments_map = OrderedDict{Symbol, RawMomentSequence}()
 
 
-function get_raw_moment_order(equation::Union{Equation, Inequality}, random_variable::Num)
-    remove_expectation_rule = @rule 𝔼(~f) => ~f
-    extract_moment_rule = @rule ^(~base, ~exponent) => ~exponent
-    combined_rule = Chain([remove_expectation_rule, extract_moment_rule])
-    _eq = simplify(equation, combined_rule)
-    if Symbolics.wrap(_eq.lhs) === random_var
-        return 1
-    end
-    order = _eq.lhs
-    if !isa(order, Int64)
-        error("Equation $(equation) is not a raw moment equation of the form: 𝔼(Q^n) ~ <Float64> where n is an Integer")
-    end
-    return order
-end
+
 
 
 # First group without checks: 

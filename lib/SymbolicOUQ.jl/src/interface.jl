@@ -54,39 +54,49 @@ function Base.show(io::IO, a::AdmissibleSet)
     println("Random Variables: ", values(a.random_variable_map))
     println("Information Constraints:")
     display(a.constraints)
-end
+end 
 
 abstract type AbstractReductionAlgorithm end
-struct WinklerExtremalMeasures <: AbstractReductionAlgorithm end
-
-struct StengerCanonicalMoments <: AbstractReductionAlgorithm end
-
-
-struct ReductionData{A <: AbstractReductionAlgorithm}
+struct WinklerExtremalMeasures <: AbstractReductionAlgorithm 
     constraints_map::OrderedDict{Symbol, Vector{Union{Equation, Inequality}}}
     discrete_measure_map::OrderedDict{Symbol, DiscreteMeasure}
 end
 
+struct StengerCanonicalMoments <: AbstractReductionAlgorithm
+    constraints_map::OrderedDict{Symbol, Vector{Union{Equation, Inequality}}}
+    constraints_raw_moments_map::OrderedDict{Symbol, RawMomentSequence}
+    discrete_measure_map::OrderedDict{Symbol, DiscreteMeasure}
+end
+
+function ReductionData(admissible_set::AdmissibleSet, reduction_alg::StengerCanonicalMoments)
+    constraints_map = create_constraints_map(admissible_set)
+    discrete_measure_map = create_discrete_measure_map(admissible_set)
+    constraints_raw_moments_map = nothing
+    StengerCanonicalMoments(constraints_map, constraints_raw_moments_map, discrete_measure_map)
+end
+
+
 function ReductionData(admissible_set::AdmissibleSet, reduction_alg::WinklerExtremalMeasures)
     constraints_map = create_constraints_map(admissible_set)
     discrete_measure_map = create_discrete_measure_map(admissible_set)
-    ReductionData{WinklerExtremalMeasures}(constraints_map, discrete_measure_map)
+    WinklerExtremalMeasures(constraints_map, discrete_measure_map)
 end
 
 abstract type AbstractOUQSystem end
 struct OUQSystem{A <: AbstractReductionAlgorithm} <: AbstractOUQSystem
     objective::Union{Num, SymbolicUtils.BasicSymbolic} # Equation or Inequality for probabilistic constraints
     admissible_set::AdmissibleSet
-    reduction_data::ReductionData{A}
+    reduction_data::A
     function OUQSystem(; objective, admissible_set, reduction_alg::A) where {A}
         reduction_data = ReductionData(admissible_set, reduction_alg)
         new{A}(objective, admissible_set, reduction_data)
     end
 end
 
+random_variable_map(ouq_sys::OUQSystem) = ouq_sys.admissible_set.random_variable_map
 constraints_map(ouq_sys::OUQSystem) = ouq_sys.reduction_data.constraints_map
 discrete_measure_map(ouq_sys::OUQSystem) = ouq_sys.reduction_data.discrete_measure_map
-random_variable_map(ouq_sys::OUQSystem) = ouq_sys.admissible_set.random_variable_map
+constraints_raw_moments_map(ouq_sys::OUQSystem) = ouq_sys.reduction_data isa StengerCanonicalMoments ? ouq_sys.reduction_data.constraints_raw_moments_map : nothing
 
 
 function get_group_name(var, admissible_set::AdmissibleSet)
@@ -114,7 +124,6 @@ end
 function get_group_names(expression, ouq_sys::OUQSystem; ensure_singleton=true)
     return get_group_names(expression, ouq_sys.admissible_set; ensure_singleton)
 end
-
 
 # Contains the reduced OUQ Problem
 abstract type AbstractOUQProblem end
