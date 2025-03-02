@@ -20,4 +20,7 @@ include("interface.jl")
 include("reduction_transformations/discrete_measures.jl")
 include("reduction_transformations/winkler_extremal_measures.jl")
 
+# Canonical Moments methods: 
+include("reduction_transformations/canonical_moments.jl")
+
 end

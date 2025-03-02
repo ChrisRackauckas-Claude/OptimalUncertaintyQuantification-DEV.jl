@@ -77,14 +77,14 @@ end
 function ReductionData(admissible_set::AdmissibleSet, reduction_alg::StengerCanonicalMoments)
     constraints_map = create_constraints_map(admissible_set)
     discrete_measure_map = create_discrete_measure_map(admissible_set)
-    constraints_raw_moments_map = OrderedDict{Symbol, RawMomentSequence}()
+    constraints_raw_moments_map = create_constraints_raw_moments_map(admissible_set)
     StengerCanonicalMoments(; constraints_map, constraints_raw_moments_map, discrete_measure_map)
 end
 
 function ReductionData(admissible_set::AdmissibleSet, reduction_alg::WinklerExtremalMeasures)
     constraints_map = create_constraints_map(admissible_set)
     discrete_measure_map = create_discrete_measure_map(admissible_set)
-    WinklerExtremalMeasures(;constraints_map, discrete_measure_map)
+    WinklerExtremalMeasures(; constraints_map, discrete_measure_map)
 end
 
 abstract type AbstractOUQSystem end
