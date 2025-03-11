@@ -16,7 +16,7 @@ constraints = [
 exportall(CanonicalMoments)
 
 n = 1
-p_free = fill(1/2, n+1) # Should be symbolics.@variable.
+#p_free = fill(1/2, n+1) # Should be symbolics.@variable.
 
 p_free = collect(@variables p_free[1:n+1])
 p_free = reduce(vcat, Symbolics.scalarize.(p_free))
