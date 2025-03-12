@@ -5,7 +5,7 @@ using Test
 
 # @run_package_tests verbose = true
 
-@safetestset "Quadratic Equation Forms" include("quadratic.jl")
+@safetestset "Orthogonal Polynomial Roots" include("orthopoly_roots.jl")
 @safetestset "Moment Sequence" include("moment_sequence.jl")
 
 # @safetestset "Root Domain Restriction" begin

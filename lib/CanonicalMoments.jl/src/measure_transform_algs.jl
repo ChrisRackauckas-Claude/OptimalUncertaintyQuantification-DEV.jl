@@ -165,7 +165,7 @@ function support(SR::StieltjesTransform, alg::EigvalSupportAlg)
     alg(A)
 end
 
-_support(P::Polynomial, alg::PolyRootsSupportAlg) = _real_square_free_roots(P, alg.solver, alg.args...; alg.kwargs...)
+_support(P::Polynomial, alg::PolyRootsSupportAlg) = simple_real_roots(P, alg.solver, alg.args...; alg.kwargs...)
 
 
 """

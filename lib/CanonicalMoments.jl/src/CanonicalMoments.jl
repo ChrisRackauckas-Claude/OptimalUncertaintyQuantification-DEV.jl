@@ -17,8 +17,8 @@ const DEFAULT_LINEARSOLVE_SOLVER = \
 
 include("utils.jl")
 
-include("quadratic.jl")
-export quadratic_eq_sridhare, quadratic_eq_fagnano, quadratic_eq_fagnano_mod
+include("orthopoly_roots.jl")
+export quadratic_eq_sridhare, quadratic_eq_fagnano, quadratic_eq_fagnano_mod, simple_real_cubic_eq
 
 include("moment_sequences.jl")
 export RawMomentSequence, CentralMomentSequence, UnitIntervalRawMomentSequence, CanonicalMomentSequence

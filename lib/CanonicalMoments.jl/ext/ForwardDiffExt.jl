@@ -1,9 +1,9 @@
 module ForwardDiffExt
 
 using ForwardDiff, Polynomials
-import CanonicalMoments: _real_square_free_roots, DEFAULT_ROOT_SOLVER
+import CanonicalMoments: simple_real_roots, DEFAULT_ROOT_SOLVER
 
-function _real_square_free_roots(P::AbstractPolynomial{𝕋}, root_solver, args...; kwargs...) where {𝕋 <: ForwardDiff.Dual}
+function simple_real_roots(P::AbstractPolynomial{𝕋}, root_solver, args...; kwargs...) where {𝕋 <: ForwardDiff.Dual}
     C = ForwardDiff.value.(coeffs(P))
     ∂C = ForwardDiff.partials.(coeffs(P))
 
