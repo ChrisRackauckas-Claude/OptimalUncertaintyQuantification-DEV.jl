@@ -71,17 +71,18 @@ end
 # end
 
 ########### Cubic Equations ##############
-function _depressed_cubic(coeff::AbstractVector{T}) where T
-    d, c, b, a = coeff
+function _depressed_cubic(coeffs::AbstractVector{T}) where T
+    d, c, b, a = coeffs
     p = (3*a*c - b^2) / (3*a^2)
     q = (2*b^3-9*a*b*c+27*a^2*d) / (27*a^3)
     q, p
 end
 
 # Real unique roots only! https://en.wikipedia.org/wiki/Cubic_equation#Trigonometric_solution_for_three_real_roots
-function simple_real_cubic_eq(coeff)
-    _, _, b, a = coeff
-    q, p = _depressed_cubic(coeff)
+function simple_real_cubic_eq(coeffs)
+    @assert length(coeffs) == 4
+    _, _, b, a = coeffs
+    q, p = _depressed_cubic(coeffs)
 
     map(0:2) do k
         t = 2*sqrt(-p/3)cos(1//3*acos(3*q/(2*p)*sqrt(-3/p)) - 2π*k/3)
@@ -90,18 +91,13 @@ function simple_real_cubic_eq(coeff)
 end
 
 ########### Quartic Equations ##############
-# function depressed_quartic(coeff::AbstractVector{T}) where T
-#     e, d, c, b, a = coeff
-
-#     q, p
-# end
 
 # Real unique roots only! 
 # https://en.wikipedia.org/wiki/Quartic_function#General_formula_for_roots
 # and
 # https://en.wikipedia.org/wiki/Quartic_function#Special_cases_of_the_formula
-function simple_real_quartic_eq(coeff)
-    e, d, c, b, a = coeff
+function simple_real_quartic_eq(coeffs)
+    e, d, c, b, a = coeffs
     
     p = (8*a*c - 3b^2) / (8*a^2)
     q = (b^3 - 4a*b*c + 8*a^2*d) / (8*a^3)
@@ -116,7 +112,7 @@ function simple_real_quartic_eq(coeff)
     β = sqrt(-4*S^2 - 2p + q/S) / 2
     γ = sqrt(-4*S^2 - 2p - q/S) / 2
 
-    X = similar(coeff, 4)
+    X = similar(coeffs, 4)
     X[1] = α + S + γ
     X[2] = α + S - γ
     X[3] = α - S + β

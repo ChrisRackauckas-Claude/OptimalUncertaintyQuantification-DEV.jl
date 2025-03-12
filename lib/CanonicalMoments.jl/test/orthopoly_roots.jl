@@ -20,7 +20,7 @@ end
 
     for r in test_roots
         C = coeffs(fromroots(r))
-        @test CM.simple_real_cubic_eq(C) ≈ r
+        @test simple_real_cubic_eq(C) ≈ r
     end
 end
 
@@ -34,6 +34,6 @@ end
 
     for r in test_roots
         C = coeffs(fromroots(r))
-        @test CM.simple_real_quartic_eq(C) ≈ r
+        @test simple_real_quartic_eq(C) ≈ r
     end
 end
