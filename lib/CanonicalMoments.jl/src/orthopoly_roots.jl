@@ -71,22 +71,65 @@ end
 # end
 
 ########### Cubic Equations ##############
+"""
+    _depressed_cubic(coeffs::AbstractVector{T}) where T
+
+Transforms the coefficients of a cubic polynomial `ax³ + bx² + cx + d` into the 
+depressed cubic form `t³ + pt + q`, where `t = x + b/3`.
+
+This function calculates the coefficients `p` and `q` of the depressed cubic, 
+which simplifies the process of finding the roots. It assumes that `a` is implicitly one.
+
+# Arguments
+- `coeffs::AbstractVector{T}`: A vector of four coefficients [d, c, b, a] representing the cubic polynomial ax³ + bx² + cx + d.
+
+# Returns
+- `Tuple{T, T}`: A tuple containing `(q, p)`, the coefficients of the depressed cubic equation.
+"""
 function _depressed_cubic(coeffs::AbstractVector{T}) where T
-    d, c, b, a = coeffs
-    p = (3*a*c - b^2) / (3*a^2)
-    q = (2*b^3-9*a*b*c+27*a^2*d) / (27*a^3)
+    # d, c, b, a = coeffs
+    # p = (3*a*c - b^2) / (3*a^2)
+    # q = (2*b^3-9*a*b*c+27*a^2*d) / (27*a^3)
+    # q, p
+
+    d, c, b, _ = coeffs
+    p = c/3 - b^2/9
+    q = b^3/27 - b*c / 6 +d/2
     q, p
 end
 
-# Real unique roots only! https://en.wikipedia.org/wiki/Cubic_equation#Trigonometric_solution_for_three_real_roots
+"""
+    simple_real_cubic_eq(coeffs)
+
+Finds the three simple real roots of a cubic equation using the trigonometric method.
+
+This function computes the roots of a cubic equation of the form `x³ + bx² + cx + d = 0`. It assumes that all roots are real and unique (simple). 
+
+# Arguments
+- `coeffs`: A vector of length 4 containing the coefficients [d, c, b, a] of the cubic equation `ax³ + bx² + cx + d = 0`.  The algorithm assumes `a` is implicitly one.
+
+# References
+- [1]  Zucker, I. J., “The Cubic Equation - a New Look at the Irreducible Case,” The Mathematical Gazette, Vol. 92, No. 524, 2008, pp. 264–268. https://doi.org/10.1017/S0025557200183135
+"""
 function simple_real_cubic_eq(coeffs)
+    # @assert length(coeffs) == 4
+    # _, _, b, a = coeffs
+    # q, p = _depressed_cubic(coeffs)
+
+    # map(0:2) do k
+    #     t = 2*sqrt(-p/3)cos(1//3*acos(3*q/(2*p)*sqrt(-3/p)) - 2π*k/3)
+    #     t - b / (3*a)
+    # end
+
     @assert length(coeffs) == 4
-    _, _, b, a = coeffs
+    d, c, b, _ = coeffs
+
     q, p = _depressed_cubic(coeffs)
 
     map(0:2) do k
-        t = 2*sqrt(-p/3)cos(1//3*acos(3*q/(2*p)*sqrt(-3/p)) - 2π*k/3)
-        t - b / (3*a)
+        θ = acos(-q / sqrt(-p^3))
+        t = 2*sqrt(-p)*cos((θ - 2*k*π)/3)
+        t - b/3
     end
 end
 
