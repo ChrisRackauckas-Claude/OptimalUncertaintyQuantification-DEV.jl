@@ -25,6 +25,9 @@ transformed_discrete_measure_map = map(transform_functors, p_frees) do t, p
     t(p; support_alg = ouq_sys.reduction_data.support_alg, weight_alg = ouq_sys.reduction_data.weight_alg)
 end;
 
+discrete_measure = ProductDiscreteMeasure(transformed_discrete_measure_map)
+
+
 # Test a single random variable group.
 p_frees_1 = p_frees[1]
 t1 = transform_functors[1]
