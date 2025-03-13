@@ -117,7 +117,7 @@ function measure(SR::StieltjesTransform, c, support_alg::AbstractSupportAlg, wei
     w = weights(SR, x, c, weight_alg)
     x, w
 end
-@register_symbolic measure(SR::StieltjesTransform, c, support_alg::AbstractSupportAlg, weight_alg::AbstractWeightAlg)
+#@register_symbolic measure(SR::StieltjesTransform, c, support_alg::AbstractSupportAlg, weight_alg::AbstractWeightAlg)
 
 function measure(SR::StieltjesTransform, c, support_alg::PolyRootsSupportAlg, weight_alg::PolyWeightAlg)
     Pstar = denominator(SR)

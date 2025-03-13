@@ -34,7 +34,7 @@ function StieltjesTransform(cms::CanonicalMomentSequence, p_free)
     _stieltjes_transform(moments(cms), p_free, lb, ub)
 end
 
-@register_symbolic _stieltjes_transform(cms, p_free, lb, ub)
+#@register_symbolic _stieltjes_transform(cms, p_free, lb, ub)
 function _stieltjes_transform(cms, p_free, lb, ub)
     p = vcat(cms, p_free)
     _stieltjes_transform(p, lb, ub)

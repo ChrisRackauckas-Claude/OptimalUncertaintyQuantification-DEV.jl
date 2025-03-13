@@ -24,9 +24,98 @@ transformed_discrete_measure_map = map(transform_functors, p_frees) do t, p
     t(p; support_alg = ouq_sys.reduction_data.support_alg, weight_alg = ouq_sys.reduction_data.weight_alg)
 end
 
+# Test a single random variable group.
+p_frees_1 = p_frees[1]
+t1 = transform_functors[1]
+rms, cms = t1.rm_seq, t1.cm_seq
+SR1 = StieltjesTransform(cms, p_frees_1)
+Pstar = denominator(SR1)
+
+# Registrations: 
+using Symbolics
+function v_1(x::AbstractVector)
+    return eltype(x)
+end
+
+@register_symbolic v_1(x::AbstractVector)
+
+@register_array_symbolic v_2(x::AbstractVector) begin
+    y = eltype(x)
+end
+
+
+support_alg = ouq_sys.reduction_data.support_alg
+@register_array_symbolic support_alg.solver(x)
+
+@register_array_symbolic vandermonde(x::AbstractVector) begin
+    size=(length(x), length(x))
+    eltype=eltype(x) # optional, will default to the promoted eltypes of x
+end
+
+function v_2(x::AbstractVector)
+    return eltype(x)
+end
+
+methods(v_2)
+
+@register_array_symbolic v_3(x::AbstractVector) begin
+    y = eltype(x)
+    return y
+end
+
+function v_11(x::AbstractVector)
+    y = eltype(x)
+    return y 
+end
+
+@register_symbolic v_3(x::AbstractVector)
+@register_array_symbolic v_6(x::AbstractVector) begin
+    y = eltype(x)
+end
+
+
+@register_array_symbolic v_10(x::AbstractVector) begin
+    size=(length(x), length(x))
+    eltype=eltype(x) # optional, will default to the promoted eltypes of x
+end
+
+expr = Meta.parse("function v_3(x::AbstractVector)
+    y = eltype(x)
+    return y 
+end")
+
+expr = Meta.parse("v_3(x::AbstractVector) begin y = eltype(x) return y end")
+
+exportall(Symbolics)
+
+f, ftype, argnames, Ts, ret_type = destructure_registration_expr(expr, :([]))
+
+Symbolics.destructure_registration_expr(expr, :([]))
+partial_defs = :()
+def_assignments = MacroTools.rmlines(partial_defs).args
+defs = map(def_assignments) do ex
+    @assert ex.head == :(=)
+    ex.args[1] => ex.args[2]
+end |> Dict
+
+@register_symbolic support_alg.solver(x, args...; kwargs...)
+methods(support_alg.solver)
+
+# Can we register a function with splatted arguments? 
+expr = :(support_alg.solver(x, args...; kwargs...))
+f = expr.args[1]
+args = expr.args[2:end]
+
+argnames = map(a -> a isa Symbol ? a : a.args[1], args)
+
+function f_test(x::AbstractMatrix) 
+    return x
+end
+
+Symbolics.@register_array_symbolic f_test(x::AbstractMatrix)
 
 # Single random variable case: 
-lb, ub = 160, 3580
+ lb, ub = 160, 3580
 #raw_moment_sequence = RawMomentSequence([1320.42, 2.1632e6, 4.18e9], lb, ub)
 raw_moment_sequence = RawMomentSequence([1320.42], lb, ub)
 
