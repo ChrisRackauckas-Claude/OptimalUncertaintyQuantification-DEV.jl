@@ -80,14 +80,14 @@ end
 
 function ReductionData(admissible_set::AdmissibleSet, reduction_alg::StengerCanonicalMoments)
     constraints_map = create_constraints_map(admissible_set)
-    discrete_measure_map = create_discrete_measure_map(admissible_set)
     raw_moments_map = create_raw_moments_map(admissible_set)
+    discrete_measure_map = create_discrete_measure_map(admissible_set, reduction_alg)
     StengerCanonicalMoments(; constraints_map, raw_moments_map, discrete_measure_map, support_alg = reduction_alg.support_alg, weight_alg = reduction_alg.weight_alg)
 end
 
 function ReductionData(admissible_set::AdmissibleSet, reduction_alg::WinklerExtremalMeasures)
     constraints_map = create_constraints_map(admissible_set)
-    discrete_measure_map = create_discrete_measure_map(admissible_set)
+    discrete_measure_map = create_discrete_measure_map(admissible_set, reduction_alg)
     WinklerExtremalMeasures(; constraints_map, discrete_measure_map)
 end
 

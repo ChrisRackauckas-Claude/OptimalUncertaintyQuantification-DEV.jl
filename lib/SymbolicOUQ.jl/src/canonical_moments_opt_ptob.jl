@@ -10,6 +10,34 @@ using SymbolicOUQ
 exportall(SymbolicOUQ)
 
 using Optimization
+
+# This creates the optimization decision variables for the canonical moment problem.
+# Some code repetition with create_discrete_measure but keeping both makes sense because of the need to provide correct bounds for supports in discrete_measure case.  
+function create_free_variable_vec(group_name::Symbol, n_supports::Int64)
+    p_frees = Num[]
+    for i in 1:n_supports
+        p_free_name = Symbol(:p_free, group_name, :_, i)
+        push!(p_frees, only(Symbolics.@variables $p_free_name, [bounds = (0.0, 1.0)]))
+    end
+    return p_frees
+end
+
+function create_discrete_measure_map(admissible_set::AbstractAdmissibleSet, ::StengerCanonicalMoments)
+end
+constraints_map = create_constraints_map(admissible_set)
+p_frees
+p_free_map = OrderedDict{Symbol, Vector{Num}}()
+
+
+    for (k, v) in constraints_map
+        n_supports = length(v) + 1
+        @debug "Creating discrete measure for $k with $n_supports supports"
+        p_free_map[k] = create_free_variable_vec(k, n_supports)
+    end
+p_frees_2 = [v for (k,v) in p_free_map]
+    
+return dm_map
+
 include("../test/expectations/canonical_moments/stenger_flood_full_independent.jl")
 
 function construct_optimization_problem(ouq_sys::OUQSystem, ::OptimizationModel)
@@ -19,13 +47,21 @@ transform_functors = DiscreteMeasureTransform1.(values(ouq_sys.reduction_data.ra
 
 # Question: 
 # Can we always reuse the discrete_measures.jl code to construct the p_free:
-p_frees = [v.w for (k,v) in ouq_sys.reduction_data.discrete_measure_map]
+# Note this is a hack: p_frees is not w or x but free canonical moments. 
+# Best to keep them separate. 
+p_frees = 
+p_frees = [v.x for (k,v) in ouq_sys.reduction_data.discrete_measure_map]
 
 transformed_discrete_measure_map = map(transform_functors, p_frees) do t, p
     t(p; support_alg = ouq_sys.reduction_data.support_alg, weight_alg = ouq_sys.reduction_data.weight_alg)
 end;
 
-discrete_measure = ProductDiscreteMeasure(transformed_discrete_measure_map)
+discrete_measure = ProductDiscreteMeasure(transformed_discrete_measure_map);
+
+# Fully scalarize the p_frees: 
+p_frees = reduce(vcat, Symbolics.scalarize.(p_frees))
+start_vals = (ModelingToolkit.getbounds(p_frees).lb .+ ModelingToolkit.getbounds(p_frees).ub)./2
+
 
 
 # Test a single random variable group.
@@ -201,10 +237,11 @@ end
 
 #p_frees_num = reduce(vcat, Symbolics.scalarize.(p_frees_num))
 
-support_alg = PolyRootsSupportAlg()
-weight_alg = PolyWeightAlg()
+#support_alg = PolyRootsSupportAlg()
+#weight_alg = PolyWeightAlg()
 
 independent_μs = map(transforms, p_frees_num) do t, p
-    t(p; support_alg, weight_alg)
+    t(p; support_alg = ouq_sys.reduction_data.support_alg, weight_alg = ouq_sys.reduction_data.weight_alg)
+    #t(p; support_alg, weight_alg)
 end
 

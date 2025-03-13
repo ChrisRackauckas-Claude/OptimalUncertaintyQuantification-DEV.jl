@@ -46,7 +46,7 @@ function create_constraints_map(admissible_set::AbstractAdmissibleSet) # TODO: r
 end
 
 
-function create_discrete_measure_map(admissible_set::AbstractAdmissibleSet)
+function create_discrete_measure_map(admissible_set::AbstractAdmissibleSet, ::WinklerExtremalMeasures)
     constraints_map = create_constraints_map(admissible_set)
     dm_map = OrderedDict{Symbol, DiscreteMeasure}()
     for (k, v) in constraints_map

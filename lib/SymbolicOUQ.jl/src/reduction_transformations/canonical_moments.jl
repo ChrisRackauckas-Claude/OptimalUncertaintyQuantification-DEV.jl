@@ -43,3 +43,14 @@ function create_raw_moments_map(admissible_set::AbstractAdmissibleSet)
     end
     return raw_moments_map
 end
+
+function create_discrete_measure_map(admissible_set::AbstractAdmissibleSet, ::StengerCanonicalMoments)
+    constraints_map = create_constraints_map(admissible_set)
+    dm_map = OrderedDict{Symbol, DiscreteMeasure}()
+    for (k, v) in constraints_map
+        n_supports = length(v) + 1
+        @debug "Creating discrete measure for $k with $n_supports supports"
+        dm_map[k] = create_discrete_measure(k, admissible_set.random_variable_map[k], n_supports)
+    end
+    return dm_map
+end
