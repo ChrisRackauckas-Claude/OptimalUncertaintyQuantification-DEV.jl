@@ -45,6 +45,12 @@ struct EigvalSupportAlg{𝕊, 𝔸, 𝕂}  <: AbstractSupportAlg
     EigvalSupportAlg(alg = DEFAULT_EIGENVAL_SOLVER, args...; kwargs...) = new{typeof(alg), typeof(args), typeof(kwargs)}(alg, args, kwargs)
 end
 
+(alg::EigvalSupportAlg)(M::AbstractMatrix) = alg.solver(M, alg.args...; alg.kwargs...)
+@register_array_symbolic (alg::EigvalSupportAlg)(M::AbstractMatrix) begin
+    size = (size(M)[1], )
+    eltype = eltype(M)
+end
+
 """
     AbstractWeightAlg
 
@@ -99,6 +105,18 @@ struct EigvecWeightAlg{𝕊, 𝔸, 𝕂} <: AbstractWeightAlg
     EigvecWeightAlg(alg = DEFAULT_EIGENVEC_SOLVER, args...; kwargs...) = new{typeof(alg), typeof(args), typeof(kwargs)}(alg, args, kwargs)
 end
 
+(alg::EigvecWeightAlg)(M::AbstractMatrix) = alg.solver(M, alg.args...; alg.kwargs...)
+@register_array_symbolic (alg::EigvecWeightAlg)(M::AbstractMatrix) begin
+    size = size(M)
+    eltype = eltype(M)
+end
+
+(alg::EigvecWeightAlg)(M::AbstractMatrix, λ::AbstractVecOrMat) = alg.solver(M, λ, alg.args...; alg.kwargs...)
+@register_array_symbolic (alg::EigvecWeightAlg)(M::AbstractMatrix, λ::AbstractVecOrMat) begin
+    size = size(M)
+    eltype = eltype(M)
+end
+
 """
     measure(SR::StieltjesTransform, c, support_alg, weight_alg)
 
@@ -130,8 +148,8 @@ end
 
 function measure(SR::StieltjesTransform, c, support_alg::EigvalSupportAlg, weight_alg::EigvecWeightAlg)
     A = _companion_matrix(SR)
-    vals = support_alg.solver(A, support_alg.args...; support_alg.kwargs...)
-    vecs = weight_alg.solver(A, vals, weight_alg.args...; weight_alg.kwargs...)
+    vals = support_alg(A)
+    vecs = weight_alg(A, vals)
 
     vals, view(vecs, 1, :).^2
 end
@@ -151,10 +169,11 @@ end
 
 function support(SR::StieltjesTransform, alg::EigvalSupportAlg)
     A = _companion_matrix(SR)
-    alg.solver(A, alg.args...; alg.kwargs...)
+    alg(A)
 end
 
 _support(P::Polynomial, alg::PolyRootsSupportAlg) = _real_square_free_roots(P, alg.solver, alg.args...; alg.kwargs...)
+
 
 """
     weights(SR::StieltjesTransform, x, c, alg)
@@ -193,7 +212,7 @@ end
 
 function weights(SR::StieltjesTransform, x, c, alg::EigvecWeightAlg)
     A = _companion_matrix(SR)
-    v = alg.solver(A, alg.args...; alg.kwargs...)
+    v = alg.solver(A)
     v[1,:].^2
 end
 

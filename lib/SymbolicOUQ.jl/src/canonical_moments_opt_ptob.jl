@@ -10,6 +10,7 @@ using SymbolicOUQ
 exportall(SymbolicOUQ)
 
 using Optimization
+include("../test/expectations/canonical_moments/stenger_flood_full_independent.jl")
 
 function construct_optimization_problem(ouq_sys::OUQSystem, ::OptimizationModel)
 end
@@ -22,7 +23,7 @@ p_frees = [v.w for (k,v) in ouq_sys.reduction_data.discrete_measure_map]
 
 transformed_discrete_measure_map = map(transform_functors, p_frees) do t, p
     t(p; support_alg = ouq_sys.reduction_data.support_alg, weight_alg = ouq_sys.reduction_data.weight_alg)
-end
+end;
 
 # Test a single random variable group.
 p_frees_1 = p_frees[1]
@@ -32,6 +33,42 @@ SR1 = StieltjesTransform(cms, p_frees_1)
 Pstar = denominator(SR1)
 
 # Registrations: 
+# Ideally: 
+support_alg = ouq_sys.reduction_data.support_alg
+
+(alg::PolyRootsSupportAlg)(p_free::AbstractMatrix) = alg.solver(p_free, alg.args...; alg.kwargs...)
+(alg::EigvalSupportAlg)(p_free::AbstractMatrix) = alg.solver(p_free, alg.args...; alg.kwargs...)
+
+@register_array_symbolic (alg::EigvalSupportAlg)(p_free::AbstractMatrix) begin
+    size = (size(p_free)[1], )
+    eltype = eltype(p_free)
+end
+
+@register_array_symbolic (alg::PolyRootsSupportAlg)(p_free::AbstractMatrix)
+
+methods(alg)
+
+alg = ouq_sys.reduction_data.support_alg
+
+@register_symbolic support_alg.solver(x)
+
+
+struct MyStruct1{C, D}
+    a::Float64
+    b::Float64
+    c::C
+    d::D
+    MyStruct1(a, b, args...; kwargs...) = new{typeof(args), typeof(kwargs)}(a,b,args,kwargs)
+end
+
+s = MyStruct1(1.0, 2.0, 3.0; p = 4.0)
+
+(s::MyStruct1)(x) = x*s.a + x*s.b + x*s.c[1] + x*s.d[1]
+s(2.0)
+
+Symbolics.@register_symbolic (s::MyStruct1)(x)
+
+
 using Symbolics
 function v_1(x::AbstractVector)
     return eltype(x)
@@ -44,7 +81,6 @@ end
 end
 
 
-support_alg = ouq_sys.reduction_data.support_alg
 @register_array_symbolic support_alg.solver(x)
 
 @register_array_symbolic vandermonde(x::AbstractVector) begin

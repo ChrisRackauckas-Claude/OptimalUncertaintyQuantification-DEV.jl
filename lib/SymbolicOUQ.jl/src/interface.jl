@@ -73,7 +73,7 @@ struct StengerCanonicalMoments <: AbstractReductionAlgorithm
     discrete_measure_map::OrderedDict{Symbol, DiscreteMeasure}
     support_alg::CanonicalMoments.AbstractSupportAlg
     weight_alg::CanonicalMoments.AbstractWeightAlg
-    function StengerCanonicalMoments(; constraints_map = OrderedDict{Symbol, Vector{Union{Equation, Inequality}}}(), raw_moments_map = OrderedDict{Symbol, RawMomentSequence}(), discrete_measure_map = OrderedDict{Symbol, DiscreteMeasure}(), support_alg = PolyRootsSupportAlg(), weight_alg = PolyWeightAlg())
+    function StengerCanonicalMoments(; constraints_map = OrderedDict{Symbol, Vector{Union{Equation, Inequality}}}(), raw_moments_map = OrderedDict{Symbol, RawMomentSequence}(), discrete_measure_map = OrderedDict{Symbol, DiscreteMeasure}(), support_alg = EigvalSupportAlg(), weight_alg = EigvecWeightAlg())
         new(constraints_map, raw_moments_map, discrete_measure_map, support_alg, weight_alg)
     end
 end
