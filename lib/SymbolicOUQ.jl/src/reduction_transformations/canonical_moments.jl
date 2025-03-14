@@ -55,7 +55,13 @@ function create_free_variable_vec(group_name::Symbol, n_supports::Int64)
     return p_frees
 end
 
-# This is a discrete measure map where the weights and supports are a function of the p_frees.
+""" 
+Single function to return all 4 maps: 
+- constraints_map::OrderedDict{Symbol, Vector{Union{Equation, Inequality}}}. Maps group to vector of constraints. 
+- raw_moments_map::OrderedDict{Symbol, CanonicalMomentsRawMomentSequence}. Maps group to raw moment sequence. 
+- p_free_map::OrderedDict{Symbol, Vector{Num}}. Maps group to vector of free decision variables of the optimization problem. 
+- transformed_discrete_measure_map::OrderedDict{Symbol, DiscreteMeasures.DiscreteMeasure}. Maps group to (transformed) discrete measure, where the weights and supports are a function of the free decision variables. 
+"""
 function create_canonical_moment_maps(admissible_set::AbstractAdmissibleSet, reduction_alg::StengerCanonicalMoments)
     constraints_map = create_constraints_map(admissible_set)
     raw_moments_map = create_raw_moments_map(admissible_set)

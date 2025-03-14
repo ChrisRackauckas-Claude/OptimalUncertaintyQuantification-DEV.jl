@@ -27,15 +27,7 @@ constraints = [
 
 admissible_set = AdmissibleSet(rand_vars, constraints)
 
-# Design parameter: 
-h = 2.0
-
-#Zᵥ = 50.0
-#Zₘ = 54.5
-
-H = (Q/(300*Kₛ*((Zₘ - Zᵥ)/5000)^(0.5)))^(3/5)
-
-objective = ℙ(H ≳ h)
+objective = 𝔼((Q/(300*Kₛ*((Zₘ - Zᵥ)/5000)^(0.5)))^(3/5))
 
 ouq_sys = OUQSystem(; objective, admissible_set, reduction_alg = StengerCanonicalMoments())
 

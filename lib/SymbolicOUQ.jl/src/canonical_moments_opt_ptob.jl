@@ -2,37 +2,42 @@ using CanonicalMoments
 using OrderedCollections
 using ModelingToolkit
 
-import SymbolicUtils.Rewriters: Chain
-import Symbolics: wrap
-import CanonicalMoments: RawMomentSequence
-
 using SymbolicOUQ
 exportall(SymbolicOUQ)
 
 using Optimization
 
-
-
-
-
-p_frees_2 = [v for (k,v) in p_free_map]
-    
-return dm_map
-
 include("../test/expectations/canonical_moments/stenger_flood_full_independent.jl")
+
 
 function construct_optimization_problem(ouq_sys::OUQSystem, ::OptimizationModel)
 end
 
-raw_moments_map = create_raw_moments_map(admissible_set)
-transform_functors = DiscreteMeasureTransform1.(values(raw_moments_map))
+p_frees_vec = reduce(vcat, values(p_free_map(ouq_sys)))
+start_vals = (ModelingToolkit.getbounds(p_frees_vec).lb .+ ModelingToolkit.getbounds(p_frees_vec).ub)./2
+
+@debug "Objective: $ouq_sys.objective"
+group_names = get_group_names(ouq_sys.objective, ouq_sys; ensure_singleton = false)
+random_variable_group = reduce(vcat, ouq_sys.admissible_set.random_variable_map[group_name] for group_name in group_names)
+group_name = Symbol(group_names...)
+@debug "Group names: $group_names"
+@debug "Random variable group: $random_variable_group"
+
+if length(group_names) == 1 # Single random variable
+    discrete_measure = discrete_measure_map(ouq_sys)[group_name]
+else # Multiple random variables
+    discrete_measure = ProductDiscreteMeasure([discrete_measure_map(ouq_sys)[_group_name] for _group_name in group_names])
+    @warn "Multiple random variables not well tested yet"
+end  
+expectation_rule = @rule 𝔼(~f) => expectation((single_support) -> substitute(~f, Dict(random_variable_group .=> single_support)), discrete_measure)
+reduced_objective = simplify(ouq_sys.objective, expectation_rule);
+@debug "Symbolics reduced objective: $reduced_objective"
+
+# Doesn't work: 
+@named opt_sys = OptimizationSystem(reduced_objective, p_frees_vec, []);
 
 
-transformed_discrete_measure_map = map(transform_functors, p_frees) do t, p
-    t(p; support_alg = ouq_sys.reduction_data.support_alg, weight_alg = ouq_sys.reduction_data.weight_alg)
-end;
-
-discrete_measure = ProductDiscreteMeasure(transformed_discrete_measure_map);
+opt_f = OptimizationFunction(reduced_objective, Optimization.AutoForwardDiff(), )
 
 # Fully scalarize the p_frees: 
 p_frees = reduce(vcat, Symbolics.scalarize.(p_frees))

@@ -15,6 +15,7 @@ include("operators.jl")
 
 
 export @random_variables, AdmissibleSet, OUQSystem, OUQProblem, WinklerExtremalMeasures, StengerCanonicalMoments
+export random_variable_map, constraints_map, discrete_measure_map, raw_moments_map, p_free_map
 include("interface.jl")
 
 include("reduction_transformations/discrete_measures.jl")
