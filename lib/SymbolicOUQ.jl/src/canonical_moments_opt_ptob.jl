@@ -7,8 +7,8 @@ exportall(SymbolicOUQ)
 
 using Optimization
 
-include("../test/expectations/canonical_moments/stenger_flood_full_independent.jl")
-
+#include("../test/expectations/canonical_moments/stenger_flood_full_independent.jl")
+include("../test/expectations/canonical_moments/stenger_flood_univariate_Q.jl")
 
 function construct_optimization_problem(ouq_sys::OUQSystem, ::OptimizationModel)
 end
@@ -36,8 +36,8 @@ reduced_objective = simplify(ouq_sys.objective, expectation_rule);
 # Doesn't work: 
 @named opt_sys = OptimizationSystem(reduced_objective, p_frees_vec, []);
 
-
-opt_f = OptimizationFunction(reduced_objective, Optimization.AutoForwardDiff(), )
+# Oracle: 
+opt_f = OptimizationFunction(reduced_objective, SciMLBase.NoAD())
 
 # Fully scalarize the p_frees: 
 p_frees = reduce(vcat, Symbolics.scalarize.(p_frees))
