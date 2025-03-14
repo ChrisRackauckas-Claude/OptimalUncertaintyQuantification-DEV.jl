@@ -85,11 +85,14 @@ which simplifies the process of finding the roots. It assumes that `a` is implic
 
 # Returns
 - `Tuple{T, T}`: A tuple containing `(q, p)`, the coefficients of the depressed cubic equation.
+
+# References
+- Cox, D., “Galois Theory,” John Wiley & Sons, Ltd, 2012. https://doi.org/10.1002/9781118218457
 """
 function _depressed_cubic(coeffs::AbstractVector{T}) where T
     d, c, b, _ = coeffs
-    p = c/3 - b^2/9
-    q = b^3/27 - b*c / 6 +d/2
+    p = -b^2/3 + c 
+    q = 2*b^3/27 - b*c/3 + d
     q, p
 end
 
@@ -104,16 +107,16 @@ This function computes the roots of a cubic equation of the form `x³ + bx² + c
 - `coeffs`: A vector of length 4 containing the coefficients [d, c, b, a] of the cubic equation `ax³ + bx² + cx + d = 0`.  The algorithm assumes `a` is implicitly one.
 
 # References
-- [1]  Zucker, I. J., “The Cubic Equation - a New Look at the Irreducible Case,” The Mathematical Gazette, Vol. 92, No. 524, 2008, pp. 264–268. https://doi.org/10.1017/S0025557200183135
+- Cox, D., “Galois Theory,” John Wiley & Sons, Ltd, 2012. https://doi.org/10.1002/9781118218457
 """
 function simple_real_cubic_eq(coeffs)
     @assert length(coeffs) == 4
     _, _, b, _ = coeffs
     q, p = _depressed_cubic(coeffs)
 
-    map(0:2) do k
-        θ = acos(-q / sqrt(-p^3))
-        2*sqrt(-p)*cos((θ - 2*k*π)/3) - b/3
+    s= map(0:2) do k
+        θ = acos(-3*sqrt(3)*q / (2*sqrt(-p^3)))/3
+        2*sqrt(-p/3)*cos(θ - 2*k*π/3) - b/3
     end
 end
 
