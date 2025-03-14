@@ -72,7 +72,7 @@ end
 
 ########### Cubic Equations ##############
 """
-    _depressed_cubic(coeffs::AbstractVector{T}) where T
+    _depressed_cubic(coeffs)
 
 Transforms the coefficients of a cubic polynomial `ax³ + bx² + cx + d` into the 
 depressed cubic form `t³ + pt + q`, where `t = x + b/3`.
@@ -81,19 +81,19 @@ This function calculates the coefficients `p` and `q` of the depressed cubic,
 which simplifies the process of finding the roots. It assumes that `a` is implicitly one.
 
 # Arguments
-- `coeffs::AbstractVector{T}`: A vector of four coefficients [d, c, b, a] representing the cubic polynomial ax³ + bx² + cx + d.
+- `coeffs`: A vector of four coefficients [d, c, b, a] representing the cubic polynomial ax³ + bx² + cx + d.
 
 # Returns
-- `Tuple{T, T}`: A tuple containing `(q, p)`, the coefficients of the depressed cubic equation.
+- A tuple containing `(p, q)`, the coefficients of the depressed cubic equation.
 
 # References
 - Cox, D., “Galois Theory,” John Wiley & Sons, Ltd, 2012. https://doi.org/10.1002/9781118218457
 """
-function _depressed_cubic(coeffs::AbstractVector{T}) where T
+function _depressed_cubic(coeffs)
     d, c, b, _ = coeffs
     p = -b^2/3 + c 
     q = 2*b^3/27 - b*c/3 + d
-    q, p
+    p, q
 end
 
 """
@@ -112,7 +112,7 @@ This function computes the roots of a cubic equation of the form `x³ + bx² + c
 function simple_real_cubic_eq(coeffs)
     @assert length(coeffs) == 4
     _, _, b, _ = coeffs
-    q, p = _depressed_cubic(coeffs)
+    p, q = _depressed_cubic(coeffs)
 
     s= map(0:2) do k
         θ = acos(-3*sqrt(3)*q / (2*sqrt(-p^3)))/3
@@ -122,31 +122,38 @@ end
 
 ########### Quartic Equations ##############
 
-# Real unique roots only! 
-# https://en.wikipedia.org/wiki/Quartic_function#General_formula_for_roots
-# and
-# https://en.wikipedia.org/wiki/Quartic_function#Special_cases_of_the_formula
+"""
+    simple_real_quartic_eq(coeffs)
+
+Finds the four simple real roots of a quartic equation using an analytical trigonometric method.
+
+This function computes the roots of a quartic equation of the form `x⁴ + bx³ + cx² + dx + e = 0`. It assumes that all roots are real and unique (simple).
+
+# Arguments
+- `coeffs`: A vector of length 5 containing the coefficients [e, d, c, b, a] of the quartic equation `ax⁴ + bx³ + cx² + dx + e = 0`. The last element of the `coeffs` vector is assumed to be 1 as the leading coefficient, although it is not directly used.
+
+# References
+- Krvavica, N., Tuhtan, M., and Jelenić, G., “Analytical Implementation of Roe Solver for Two-Layer Shallow Water Equations with Accurate Treatment for Loss of Hyperbolicity,” Advances in Water Resources, Vol. 122, 2018, pp. 187–205. https://doi.org/10.1016/j.advwatres.2018.10.017
+
+# Notes
+- The computations are valid only if the equation has four distinct real roots.
+- The algorithm assumes that the equation is monic (`a_4 = 1`).
+"""
 function simple_real_quartic_eq(coeffs)
-    e, d, c, b, a = coeffs
-    
-    p = (8*a*c - 3b^2) / (8*a^2)
-    q = (b^3 - 4a*b*c + 8*a^2*d) / (8*a^3)
+    e, d, c, b, _ = coeffs
 
-    Δ0 = c^2 - 3*b*d + 12*a*e
-    Δ1 = 2*c^3 - 9*b*c*d + 27*b^2*e + 27*a*d^2 - 72*a*c*e
+    A = 2c - 3*b^2/4
+    B = 2*d - b*c + b^3/4
+    Δ0 = c^2 + 12e - 3b*d
+    Δ1 = 27*b^2*e - 9*b*c*d + 2*c^3 - 72*c*e + 27*d^2
 
-    φ = acos(Δ1 / (2*sqrt(Δ0^3)))
-    S = 1/2 * sqrt(-2/3*p + 2/(3*a) * sqrt(Δ0) * cos(φ / 3))
-
-    α = -b/(4*a)
-    β = sqrt(-4*S^2 - 2p + q/S) / 2
-    γ = sqrt(-4*S^2 - 2p - q/S) / 2
+    θ = acos(Δ1 / (2*sqrt(Δ0^3)))
+    Z = (2*sqrt(Δ0)*cos(θ/3) - A)/3
 
     X = similar(coeffs, 4)
-    X[1] = α + S + γ
-    X[2] = α + S - γ
-    X[3] = α - S + β
-    X[4] = α - S - β
-    
+    X[1] = -b/4 + 1/2*(sqrt(Z) + sqrt(-(A + Z + B/sqrt(Z))))
+    X[2] = -b/4 + 1/2*(sqrt(Z) - sqrt(-(A + Z + B/sqrt(Z))))
+    X[3] = -b/4 - 1/2*(sqrt(Z) - sqrt(-(A + Z - B/sqrt(Z))))
+    X[4] = -b/4 - 1/2*(sqrt(Z) + sqrt(-(A + Z - B/sqrt(Z))))
     X
 end
