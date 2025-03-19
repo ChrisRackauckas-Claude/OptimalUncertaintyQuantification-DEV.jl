@@ -141,7 +141,17 @@ end
 
 abstract type AbstractOptimizationLanguage end
 struct JuMPModel <: AbstractOptimizationLanguage end
-struct OptimizationModel <: AbstractOptimizationLanguage end
+
+abstract type OracleOrSymbolic end
+struct Oracle <: OracleOrSymbolic end
+struct Symbolic <: OracleOrSymbolic end
+
+struct OptimizationModel{A <: OracleOrSymbolic} <: AbstractOptimizationLanguage
+    formulation::A
+    function OptimizationModel(; formulation::A) where {A}
+        new{A}(formulation)
+    end
+end
 
 function OUQProblem(ouq_sys::OUQSystem, optimization_language::AbstractOptimizationLanguage = JuMPModel())
     OUQProblem(ouq_sys, optimization_language)
