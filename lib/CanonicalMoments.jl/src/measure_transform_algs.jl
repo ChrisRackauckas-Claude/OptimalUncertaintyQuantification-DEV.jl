@@ -1,9 +1,14 @@
+import Base: nameof
+
 """
     AbstractSupportAlg
 
 An abstract type representing an algorithm for computing the support of a measure.
 """
 abstract type AbstractSupportAlg end
+
+nameof(::AbstractSupportAlg) = Symbol(:support_alg_result)
+Base.show(io::IO, alg::AbstractSupportAlg) = print(io, "support_alg")
 
 """
     PolyRootsSupportAlg <: AbstractSupportAlg
@@ -45,7 +50,7 @@ struct EigvalSupportAlg{𝕊, 𝔸, 𝕂}  <: AbstractSupportAlg
     EigvalSupportAlg(alg = DEFAULT_EIGENVAL_SOLVER, args...; kwargs...) = new{typeof(alg), typeof(args), typeof(kwargs)}(alg, args, kwargs)
 end
 
-(alg::EigvalSupportAlg)(M::AbstractMatrix) = alg.solver(M, alg.args...; alg.kwargs...)
+(alg::EigvalSupportAlg)(M::AbstractMatrix) = collect(alg.solver(M, alg.args...; alg.kwargs...))
 @register_array_symbolic (alg::EigvalSupportAlg)(M::AbstractMatrix) begin
     size = (size(M)[1], )
     eltype = eltype(M)
@@ -57,6 +62,9 @@ end
 An abstract type representing an algorithm for computing the weights of a discrete measure.
 """
 abstract type AbstractWeightAlg end
+
+nameof(::AbstractWeightAlg) = Symbol(:weight_alg_result)
+Base.show(io::IO, alg::AbstractWeightAlg) = print(io, "weight_alg")
 
 """
     LinearSolveWeightAlg <: AbstractWeightAlg
@@ -105,13 +113,13 @@ struct EigvecWeightAlg{𝕊, 𝔸, 𝕂} <: AbstractWeightAlg
     EigvecWeightAlg(alg = DEFAULT_EIGENVEC_SOLVER, args...; kwargs...) = new{typeof(alg), typeof(args), typeof(kwargs)}(alg, args, kwargs)
 end
 
-(alg::EigvecWeightAlg)(M::AbstractMatrix) = alg.solver(M, alg.args...; alg.kwargs...)
+(alg::EigvecWeightAlg)(M::AbstractMatrix) = collect(alg.solver(M, alg.args...; alg.kwargs...))
 @register_array_symbolic (alg::EigvecWeightAlg)(M::AbstractMatrix) begin
     size = size(M)
     eltype = eltype(M)
 end
 
-(alg::EigvecWeightAlg)(M::AbstractMatrix, λ::AbstractVecOrMat) = alg.solver(M, λ, alg.args...; alg.kwargs...)
+(alg::EigvecWeightAlg)(M::AbstractMatrix, λ::AbstractVecOrMat) = collect(alg.solver(M, λ, alg.args...; alg.kwargs...))
 @register_array_symbolic (alg::EigvecWeightAlg)(M::AbstractMatrix, λ::AbstractVecOrMat) begin
     size = size(M)
     eltype = eltype(M)
@@ -169,6 +177,7 @@ end
 
 function support(SR::StieltjesTransform, alg::EigvalSupportAlg)
     A = _companion_matrix(SR)
+    println("typeof A: ", typeof(A))
     alg(A)
 end
 

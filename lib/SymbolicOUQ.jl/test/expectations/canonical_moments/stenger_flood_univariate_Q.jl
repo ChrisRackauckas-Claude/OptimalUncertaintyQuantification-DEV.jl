@@ -21,6 +21,18 @@ H = (Q/(300*Kₛ*((Zₘ - Zᵥ)/5000)^(0.5)))^(3/5)
 
 objective = 𝔼(H)
 
-ouq_sys = OUQSystem(; objective, admissible_set, reduction_alg = StengerCanonicalMoments());
+ouq_sys = OUQSystem(; objective, admissible_set, reduction_alg = StengerCanonicalMoments())
 
 
+#= (; A, support_alg, weight_alg) = Main._deb_1
+@which support_alg(A)
+e_val = collect(support_alg(A))
+methods(support_alg)
+weight_alg(A, e_val)
+
+import Base: nameof
+nameof(::typeof(support_alg)) = Symbol("Eigvals result")
+
+p_free_map(ouq_sys)
+
+discrete_measure = discrete_measure_map(ouq_sys)[group_name] =#

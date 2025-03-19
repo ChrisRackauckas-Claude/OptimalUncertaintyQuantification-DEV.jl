@@ -29,6 +29,9 @@ else # Multiple random variables
     discrete_measure = ProductDiscreteMeasure([discrete_measure_map(ouq_sys)[_group_name] for _group_name in group_names])
     @warn "Multiple random variables not well tested yet"
 end  
+
+# Manually scalarizing: 
+
 expectation_rule = @rule 𝔼(~f) => expectation((single_support) -> substitute(~f, Dict(random_variable_group .=> single_support)), discrete_measure)
 reduced_objective = simplify(ouq_sys.objective, expectation_rule);
 @debug "Symbolics reduced objective: $reduced_objective"
