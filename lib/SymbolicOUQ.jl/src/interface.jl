@@ -148,17 +148,20 @@ struct Symbolic <: OracleOrSymbolic end
 
 struct OptimizationModel{A <: OracleOrSymbolic} <: AbstractOptimizationLanguage
     formulation::A
-    function OptimizationModel(; formulation::A) where {A}
+    function OptimizationModel(formulation::A) where {A}
         new{A}(formulation)
     end
 end
 
-function OUQProblem(ouq_sys::OUQSystem, optimization_language::AbstractOptimizationLanguage = JuMPModel())
-    OUQProblem(ouq_sys, optimization_language)
+function OptimizationModel(; oracle_form = false)
+    if oracle_form
+        return OptimizationModel(Oracle())
+    else
+        return OptimizationModel(Symbolic())
+    end
 end
 
-# TODO: Create_constraints_map and create_discrete_measure_map may need to dispatch on the reduction_alg
-function OUQProblem(ouq_sys::OUQSystem, optimization_language::JuMPModel)
+function OUQProblem(ouq_sys::OUQSystem, optimization_language::AbstractOptimizationLanguage)
     optim_model = construct_optimization_problem(ouq_sys, optimization_language)
     OUQProblem(optim_model)
 end

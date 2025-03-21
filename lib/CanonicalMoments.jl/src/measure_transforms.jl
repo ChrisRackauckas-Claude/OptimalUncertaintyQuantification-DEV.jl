@@ -51,7 +51,5 @@ function (dmt::DiscreteMeasureTransform1)(p_free; support_alg = EigvalSupportAlg
 
     SR = StieltjesTransform(cms, p_free)
     x, w = measure(SR, moments(rms), support_alg, weight_alg)
-    #x_scalarized = collect.(reduce(vcat, Symbolics.scalarize.(x)))
-    #@show typeof(x), typeof(w), typeof(x_scalarized)
-    DiscreteMeasure(x, w)
+    DiscreteMeasure(collect(x), collect(w)) # Want to avoid all ways symbolic arrays can creep in.
 end

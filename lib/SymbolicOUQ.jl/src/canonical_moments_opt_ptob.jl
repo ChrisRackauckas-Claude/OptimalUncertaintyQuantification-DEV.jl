@@ -10,8 +10,12 @@ using Optimization
 #include("../test/expectations/canonical_moments/stenger_flood_full_independent.jl")
 include("../test/expectations/canonical_moments/stenger_flood_univariate_Q.jl")
 
-function construct_optimization_problem(ouq_sys::OUQSystem, ::OptimizationModel)
+function construct_optimization_problem(ouq_sys::OUQSystem, ::OptimizationModel{Symbolic})
 end
+
+function construct_optimization_problem(ouq_sys::OUQSystem, ::OptimizationModel{Oracle})
+end
+
 
 p_frees_vec = reduce(vcat, values(p_free_map(ouq_sys)))
 start_vals = (ModelingToolkit.getbounds(p_frees_vec).lb .+ ModelingToolkit.getbounds(p_frees_vec).ub)./2
