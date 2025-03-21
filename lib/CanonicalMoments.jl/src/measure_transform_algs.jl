@@ -52,7 +52,7 @@ struct EigvalSupportAlg{𝕊, 𝔸, 𝕂}  <: AbstractSupportAlg
     EigvalSupportAlg(alg = DEFAULT_EIGENVAL_SOLVER, args...; kwargs...) = new{typeof(alg), typeof(args), typeof(kwargs)}(alg, args, kwargs)
 end
 
-(alg::EigvalSupportAlg)(M::AbstractMatrix) = collect(alg.solver(M, alg.args...; alg.kwargs...))
+(alg::EigvalSupportAlg)(M::AbstractMatrix{<:Real}) = collect(alg.solver(M, alg.args...; alg.kwargs...))
 @register_array_symbolic (alg::EigvalSupportAlg)(M::AbstractMatrix{<:Real}) begin
     size = (size(M)[1], )
     eltype = eltype(M)
@@ -115,13 +115,13 @@ struct EigvecWeightAlg{𝕊, 𝔸, 𝕂} <: AbstractWeightAlg
     EigvecWeightAlg(alg = DEFAULT_EIGENVEC_SOLVER, args...; kwargs...) = new{typeof(alg), typeof(args), typeof(kwargs)}(alg, args, kwargs)
 end
 
-(alg::EigvecWeightAlg)(M::AbstractMatrix) = collect(alg.solver(M, alg.args...; alg.kwargs...))
+(alg::EigvecWeightAlg)(M::AbstractMatrix{<:Real}) = collect(alg.solver(M, alg.args...; alg.kwargs...))
 @register_array_symbolic (alg::EigvecWeightAlg)(M::AbstractMatrix{<:Real}) begin
     size = size(M)
     eltype = eltype(M)
 end
 
-(alg::EigvecWeightAlg)(M::AbstractMatrix, λ::AbstractVecOrMat) = collect(alg.solver(M, λ, alg.args...; alg.kwargs...))
+(alg::EigvecWeightAlg)(M::AbstractMatrix{<:Real}, λ::AbstractVecOrMat{<:Real}) = collect(alg.solver(M, λ, alg.args...; alg.kwargs...))
 @register_array_symbolic (alg::EigvecWeightAlg)(M::AbstractMatrix{<:Real}, λ::AbstractVecOrMat{<:Real}) begin
     size = size(M)
     eltype = eltype(M)
