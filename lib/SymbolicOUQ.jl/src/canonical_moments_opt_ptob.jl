@@ -5,21 +5,40 @@ using ModelingToolkit
 using SymbolicOUQ
 exportall(SymbolicOUQ)
 
+constraints_map = create_constraints_map(admissible_set)
+raw_moments_map = create_raw_moments_map(admissible_set)
+_p_free_map = OrderedDict{Symbol, Vector{Num}}()
+
+transformed_discrete_measure_map = OrderedDict{Symbol, DiscreteMeasure}()
+k = :_Q
+v = constraints_map[k]
+
+n_supports = length(v) + 1
+@debug "Creating a free decision variable vector for $k of length $n_supports"
+p_free = create_free_variable_vec(k, n_supports)
+_p_free_map[k] = p_free
+transform_functor = DiscreteMeasureTransform1(raw_moments_map[k])
+support_alg, weight_alg = StengerCanonicalMoments().support_alg, StengerCanonicalMoments().weight_alg
+transformed_discrete_measure_map[k] = transform_functor(p_free; support_alg = reduction_alg.support_alg, weight_alg = reduction_alg.weight_alg)
+
 using Optimization
 
 #include("../test/expectations/canonical_moments/stenger_flood_full_independent.jl")
 include("../test/expectations/canonical_moments/stenger_flood_univariate_Q.jl")
 
+objective = ouq_sys.objective
+kwargs = (; )
 function construct_optimization_problem(ouq_sys::OUQSystem, objective::ExpectationObjective, ::OptimizationModel{Symbolic}; kwargs...)
 end
 
 function construct_optimization_problem(ouq_sys::OUQSystem, objective::ExpectationObjective, ::OptimizationModel{Oracle}; kwargs...)
+    @error "Oracle form not implemented yet"
 end
 
 
 
 p_frees_vec = reduce(vcat, values(p_free_map(ouq_sys)))
-start_vals = (ModelingToolkit.getbounds(p_frees_vec).lb .+ ModelingToolkit.getbounds(p_frees_vec).ub)./2
+#start_vals = (ModelingToolkit.getbounds(p_frees_vec).lb .+ ModelingToolkit.getbounds(p_frees_vec).ub)./2
 
 @debug "Objective: $objective._obj"
 group_names = get_group_names(objective._obj, ouq_sys; ensure_singleton = false)
@@ -47,13 +66,17 @@ expectation_rule = @rule 𝔼(~f) => expectation((single_support) -> substitute(
 reduced_objective = simplify(objective._obj, expectation_rule)
 @debug "Symbolics reduced objective: $reduced_objective"
 
-kwargs = (; )
  
 @named opt_sys = OptimizationSystem(reduced_objective, p_frees_vec, []; kwargs...)
 sys = structural_simplify(opt_sys)
 u0_map = map(v -> 0.5*(ModelingToolkit.getbounds(v)[1] .+ ModelingToolkit.getbounds(v)[2]), unknowns(sys))
 
-opt_prob = OptimizationProblem(sys, u0_map, [])
+opt_prob = OptimizationProblem(sys, u0_map, []; kwargs...)
+
+using OptimizationBBO
+sol = solve(opt_prob, BBO_adaptive_de_rand_1_bin_radiuslimited())
+
+(; A, vals) = Main._deb_1
 
 # Oracle: 
 opt_f = OptimizationFunction(reduced_objective, SciMLBase.NoAD())

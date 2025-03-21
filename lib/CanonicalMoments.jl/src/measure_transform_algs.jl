@@ -1,3 +1,6 @@
+using Symbolics
+import Symbolics: unwrap, wrap, array_term
+
 import Base: nameof
 """
     AbstractSupportAlg
@@ -50,7 +53,7 @@ struct EigvalSupportAlg{𝕊, 𝔸, 𝕂}  <: AbstractSupportAlg
 end
 
 (alg::EigvalSupportAlg)(M::AbstractMatrix) = collect(alg.solver(M, alg.args...; alg.kwargs...))
-@register_array_symbolic (alg::EigvalSupportAlg)(M::AbstractMatrix) begin
+@register_array_symbolic (alg::EigvalSupportAlg)(M::AbstractMatrix{<:Real}) begin
     size = (size(M)[1], )
     eltype = eltype(M)
 end
@@ -113,13 +116,13 @@ struct EigvecWeightAlg{𝕊, 𝔸, 𝕂} <: AbstractWeightAlg
 end
 
 (alg::EigvecWeightAlg)(M::AbstractMatrix) = collect(alg.solver(M, alg.args...; alg.kwargs...))
-@register_array_symbolic (alg::EigvecWeightAlg)(M::AbstractMatrix) begin
+@register_array_symbolic (alg::EigvecWeightAlg)(M::AbstractMatrix{<:Real}) begin
     size = size(M)
     eltype = eltype(M)
 end
 
 (alg::EigvecWeightAlg)(M::AbstractMatrix, λ::AbstractVecOrMat) = collect(alg.solver(M, λ, alg.args...; alg.kwargs...))
-@register_array_symbolic (alg::EigvecWeightAlg)(M::AbstractMatrix, λ::AbstractVecOrMat) begin
+@register_array_symbolic (alg::EigvecWeightAlg)(M::AbstractMatrix{<:Real}, λ::AbstractVecOrMat{<:Real}) begin
     size = size(M)
     eltype = eltype(M)
 end
@@ -176,7 +179,6 @@ end
 
 function support(SR::StieltjesTransform, alg::EigvalSupportAlg)
     A = _companion_matrix(SR)
-    println("typeof A: ", typeof(A))
     alg(A)
 end
 
@@ -233,4 +235,16 @@ end
 
 
 _companion_matrix(SR::StieltjesTransform) = _companion_matrix(SR.B, SR.C)
-_companion_matrix(B, C) = @views SymTridiagonal(-B, sqrt.(C[2:end]))
+# Just dispatch here to create wrapped companion matrix. 
+function _companion_matrix(B, C)
+    @show typeof(B), typeof(C)
+    @views SymTridiagonal(-B, sqrt.(C[2:end]))
+end
+
+function _companion_matrix(B::Vector{Num}, C::Vector{Num})
+    dv = -B 
+    ndims = length(B)
+    ev = sqrt.(C[2:end]) # Probably use views here 
+    _comp_mat_unwrapped = array_term(SymTridiagonal, unwrap.(dv), unwrap.(ev); eltype = Real, size = (ndims, ndims))
+    wrap(_comp_mat_unwrapped)
+end

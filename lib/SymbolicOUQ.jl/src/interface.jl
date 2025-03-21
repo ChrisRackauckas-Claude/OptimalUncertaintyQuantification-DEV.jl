@@ -99,7 +99,7 @@ struct ProbabilityObjective <: ObjectiveType
 end
 
 function process_objective(objective::Union{Num, SymbolicUtils.BasicSymbolic})
-    if objective.f isa ℙ_
+    if objective isa BasicSymbolic && objective.f isa ℙ_
         return ProbabilityObjective(objective)
     else
         return ExpectationObjective(objective)
