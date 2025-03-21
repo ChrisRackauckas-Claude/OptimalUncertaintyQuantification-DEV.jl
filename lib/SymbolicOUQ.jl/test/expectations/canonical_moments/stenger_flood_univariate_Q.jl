@@ -21,18 +21,14 @@ H = (Q/(300*Kₛ*((Zₘ - Zᵥ)/5000)^(0.5)))^(3/5)
 
 objective = 𝔼(H)
 
+ENV["JULIA_DEBUG"] = "SymbolicOUQ"
+
 ouq_sys = OUQSystem(; objective, admissible_set, reduction_alg = StengerCanonicalMoments())
 
-discrete_measure_map(ouq_sys)[:_Q]
-#= (; A, support_alg, weight_alg) = Main._deb_1
-@which support_alg(A)
-e_val = collect(support_alg(A))
-methods(support_alg)
-weight_alg(A, e_val)
+# Also just OptimizationModel() works 
+ouq_prob = OUQProblem(ouq_sys, OptimizationModel(oracle_form = false))
 
-import Base: nameof
-nameof(::typeof(support_alg)) = Symbol("Eigvals result")
+using OptimizationBBO
+sol = solve(ouq_prob.optim_model, BBO_adaptive_de_rand_1_bin_radiuslimited())
 
-p_free_map(ouq_sys)
-
-discrete_measure = discrete_measure_map(ouq_sys)[group_name] =#
+@test isapprox(sol.objective, 2.08, atol=1e-2)
