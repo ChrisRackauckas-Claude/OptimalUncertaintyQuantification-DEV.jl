@@ -90,17 +90,35 @@ function ReductionData(admissible_set::AdmissibleSet, reduction_alg::WinklerExtr
     WinklerExtremalMeasures(; constraints_map, discrete_measure_map)
 end
 
-abstract type AbstractOUQSystem end
-struct OUQSystem{A <: AbstractReductionAlgorithm} <: AbstractOUQSystem
-    objective::Union{Num, SymbolicUtils.BasicSymbolic} # Equation or Inequality for probabilistic constraints
-    admissible_set::AdmissibleSet
-    reduction_data::A
-    function OUQSystem(; objective, admissible_set, reduction_alg::A) where {A}
-        reduction_data = ReductionData(admissible_set, reduction_alg)
-        new{A}(objective, admissible_set, reduction_data)
+abstract type ObjectiveType end 
+struct ExpectationObjective <: ObjectiveType
+    _obj::Num
+end
+struct ProbabilityObjective <: ObjectiveType
+    _obj::BasicSymbolic
+end
+
+function process_objective(objective::Union{Num, SymbolicUtils.BasicSymbolic})
+    if objective.f isa ℙ_
+        return ProbabilityObjective(objective)
+    else
+        return ExpectationObjective(objective)
     end
 end
 
+abstract type AbstractOUQSystem end
+struct OUQSystem{A <: ObjectiveType, B <: AbstractReductionAlgorithm} <: AbstractOUQSystem
+    objective::A
+    admissible_set::AdmissibleSet
+    reduction_data::B
+    function OUQSystem(; objective, admissible_set, reduction_alg::B) where {B}
+        reduction_data = ReductionData(admissible_set, reduction_alg)
+        objective = process_objective(objective)
+        new{typeof(objective), B}(objective, admissible_set, reduction_data)
+    end
+end
+
+objective(ouq_sys::OUQSystem) = ouq_sys.objective
 random_variable_map(ouq_sys::OUQSystem) = ouq_sys.admissible_set.random_variable_map
 constraints_map(ouq_sys::OUQSystem) = ouq_sys.reduction_data.constraints_map
 discrete_measure_map(ouq_sys::OUQSystem) = ouq_sys.reduction_data isa StengerCanonicalMoments ? ouq_sys.reduction_data.transformed_discrete_measure_map : ouq_sys.reduction_data.discrete_measure_map

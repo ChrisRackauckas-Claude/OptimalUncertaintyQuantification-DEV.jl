@@ -10,18 +10,19 @@ using Optimization
 #include("../test/expectations/canonical_moments/stenger_flood_full_independent.jl")
 include("../test/expectations/canonical_moments/stenger_flood_univariate_Q.jl")
 
-function construct_optimization_problem(ouq_sys::OUQSystem, ::OptimizationModel{Symbolic})
+function construct_optimization_problem(ouq_sys::OUQSystem, objective::ExpectationObjective, ::OptimizationModel{Symbolic}; kwargs...)
 end
 
-function construct_optimization_problem(ouq_sys::OUQSystem, ::OptimizationModel{Oracle})
+function construct_optimization_problem(ouq_sys::OUQSystem, objective::ExpectationObjective, ::OptimizationModel{Oracle}; kwargs...)
 end
+
 
 
 p_frees_vec = reduce(vcat, values(p_free_map(ouq_sys)))
 start_vals = (ModelingToolkit.getbounds(p_frees_vec).lb .+ ModelingToolkit.getbounds(p_frees_vec).ub)./2
 
-@debug "Objective: $ouq_sys.objective"
-group_names = get_group_names(ouq_sys.objective, ouq_sys; ensure_singleton = false)
+@debug "Objective: $objective._obj"
+group_names = get_group_names(objective._obj, ouq_sys; ensure_singleton = false)
 random_variable_group = reduce(vcat, ouq_sys.admissible_set.random_variable_map[group_name] for group_name in group_names)
 group_name = Symbol(group_names...)
 @debug "Group names: $group_names"
@@ -35,19 +36,24 @@ else # Multiple random variables
 end  
 
 # Manually scalarizing: 
-x_scal = collect(discrete_measure.x)
+#= x_scal = collect(discrete_measure.x)
 w_scal = collect(discrete_measure.w)
 dm_scal = DiscreteMeasure(x_scal, w_scal)
-
-expectation_rule = @rule 𝔼(~f) => expectation((single_support) -> substitute(~f, Dict(random_variable_group .=> single_support)), dm_scal)
+ =#
+#expectation_rule = @rule 𝔼(~f) => expectation((single_support) -> substitute(~f, Dict(random_variable_group .=> single_support)), dm_scal)
 
 
 expectation_rule = @rule 𝔼(~f) => expectation((single_support) -> substitute(~f, Dict(random_variable_group .=> single_support)), discrete_measure)
-reduced_objective = simplify(ouq_sys.objective, expectation_rule)
+reduced_objective = simplify(objective._obj, expectation_rule)
 @debug "Symbolics reduced objective: $reduced_objective"
 
-# Doesn't work: 
-@named opt_sys = OptimizationSystem(reduced_objective, p_frees_vec, [])
+kwargs = (; )
+ 
+@named opt_sys = OptimizationSystem(reduced_objective, p_frees_vec, []; kwargs...)
+sys = structural_simplify(opt_sys)
+u0_map = map(v -> 0.5*(ModelingToolkit.getbounds(v)[1] .+ ModelingToolkit.getbounds(v)[2]), unknowns(sys))
+
+opt_prob = OptimizationProblem(sys, u0_map, [])
 
 # Oracle: 
 opt_f = OptimizationFunction(reduced_objective, SciMLBase.NoAD())
