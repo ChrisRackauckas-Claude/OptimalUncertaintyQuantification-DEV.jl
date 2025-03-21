@@ -1,5 +1,4 @@
 import Base: nameof
-
 """
     AbstractSupportAlg
 

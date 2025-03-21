@@ -31,13 +31,19 @@ else # Multiple random variables
 end  
 
 # Manually scalarizing: 
+x_scal = collect(discrete_measure.x)
+w_scal = collect(discrete_measure.w)
+dm_scal = DiscreteMeasure(x_scal, w_scal)
+
+expectation_rule = @rule 𝔼(~f) => expectation((single_support) -> substitute(~f, Dict(random_variable_group .=> single_support)), dm_scal)
+
 
 expectation_rule = @rule 𝔼(~f) => expectation((single_support) -> substitute(~f, Dict(random_variable_group .=> single_support)), discrete_measure)
-reduced_objective = simplify(ouq_sys.objective, expectation_rule);
+reduced_objective = simplify(ouq_sys.objective, expectation_rule)
 @debug "Symbolics reduced objective: $reduced_objective"
 
 # Doesn't work: 
-@named opt_sys = OptimizationSystem(reduced_objective, p_frees_vec, []);
+@named opt_sys = OptimizationSystem(reduced_objective, p_frees_vec, [])
 
 # Oracle: 
 opt_f = OptimizationFunction(reduced_objective, SciMLBase.NoAD())

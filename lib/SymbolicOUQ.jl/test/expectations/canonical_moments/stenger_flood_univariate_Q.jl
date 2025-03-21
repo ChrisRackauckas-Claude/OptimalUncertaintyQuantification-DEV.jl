@@ -23,7 +23,7 @@ objective = 𝔼(H)
 
 ouq_sys = OUQSystem(; objective, admissible_set, reduction_alg = StengerCanonicalMoments())
 
-
+discrete_measure_map(ouq_sys)[:_Q]
 #= (; A, support_alg, weight_alg) = Main._deb_1
 @which support_alg(A)
 e_val = collect(support_alg(A))
