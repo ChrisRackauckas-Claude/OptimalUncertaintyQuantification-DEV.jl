@@ -179,8 +179,8 @@ function OptimizationModel(; oracle_form = false)
     end
 end
 
-function OUQProblem(ouq_sys::OUQSystem, optimization_language::AbstractOptimizationLanguage)
-    optim_model = construct_optimization_problem(ouq_sys, optimization_language)
+function OUQProblem(ouq_sys::OUQSystem, optimization_language::AbstractOptimizationLanguage; kwargs...)
+    optim_model = construct_optimization_problem(ouq_sys, ouq_sys.objective, optimization_language; kwargs...)
     OUQProblem(optim_model)
 end
 
