@@ -66,17 +66,29 @@ function create_canonical_moment_maps(admissible_set::AbstractAdmissibleSet, red
     constraints_map = create_constraints_map(admissible_set)
     raw_moments_map = create_raw_moments_map(admissible_set)
     p_free_map = OrderedDict{Symbol, Vector{Num}}()
-    transformed_discrete_measure_map = OrderedDict{Symbol, DiscreteMeasure}()
     for (k, v) in constraints_map
         n_supports = length(v) + 1
         @debug "Creating a free decision variable vector for $k of length $n_supports"
         p_free = create_free_variable_vec(k, n_supports)
         p_free_map[k] = p_free
-        transform_functor = DiscreteMeasureTransform1(raw_moments_map[k])
-        transformed_discrete_measure_map[k] = transform_functor(p_free; support_alg = reduction_alg.support_alg, weight_alg = reduction_alg.weight_alg)
     end
-    return constraints_map, raw_moments_map, p_free_map, transformed_discrete_measure_map
+    return constraints_map, raw_moments_map, p_free_map
 end
+
+function discrete_measure_map(ouq_sys::OUQSystem, reduction_alg::StengerCanonicalMoments, oracle_or_symbolic::Symbolic)
+    transformed_discrete_measure_map = OrderedDict{Symbol, DiscreteMeasure}()
+    raw_moments_map = raw_moments_map(ouq_sys)
+    p_free_map = p_free_map(ouq_sys)
+    for (k, v) in constraints_map(ouq_sys)
+        transform_functor = DiscreteMeasureTransform1(raw_moments_map[k])
+        transformed_discrete_measure_map[k] = transform_functor(p_free_map[k]; support_alg = reduction_alg.support_alg, weight_alg = reduction_alg.weight_alg)
+    end
+    return transformed_discrete_measure_map
+end
+
+# transformed_discrete_measure_map = OrderedDict{Symbol, DiscreteMeasure}()
+# transform_functor = DiscreteMeasureTransform1(raw_moments_map[k])
+# transformed_discrete_measure_map[k] = transform_functor(p_free; support_alg = reduction_alg.support_alg, weight_alg = reduction_alg.weight_alg)
 
 function construct_optimization_problem(ouq_sys::OUQSystem, objective::ExpectationObjective, ::OptimizationModel{Symbolic}; kwargs...)
     p_frees_vec = reduce(vcat, values(p_free_map(ouq_sys)))

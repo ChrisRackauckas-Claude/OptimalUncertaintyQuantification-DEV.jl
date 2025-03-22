@@ -61,9 +61,8 @@ abstract type AbstractReductionAlgorithm end
 
 struct WinklerExtremalMeasures <: AbstractReductionAlgorithm 
     constraints_map::OrderedDict{Symbol, Vector{Union{Equation, Inequality}}}
-    discrete_measure_map::OrderedDict{Symbol, DiscreteMeasure}
-    function WinklerExtremalMeasures(; constraints_map = OrderedDict{Symbol, Vector{Union{Equation, Inequality}}}(), discrete_measure_map = OrderedDict{Symbol, DiscreteMeasure}())
-        new(constraints_map, discrete_measure_map)
+    function WinklerExtremalMeasures(; constraints_map = OrderedDict{Symbol, Vector{Union{Equation, Inequality}}}())
+        new(constraints_map)
     end
 end
 
@@ -71,23 +70,21 @@ struct StengerCanonicalMoments <: AbstractReductionAlgorithm
     constraints_map::OrderedDict{Symbol, Vector{Union{Equation, Inequality}}}
     raw_moments_map::OrderedDict{Symbol, RawMomentSequence}
     p_free_map::OrderedDict{Symbol, Vector{Num}}
-    transformed_discrete_measure_map::OrderedDict{Symbol, DiscreteMeasure}
     support_alg::CanonicalMoments.AbstractSupportAlg
     weight_alg::CanonicalMoments.AbstractWeightAlg
-    function StengerCanonicalMoments(; constraints_map = OrderedDict{Symbol, Vector{Union{Equation, Inequality}}}(), raw_moments_map = OrderedDict{Symbol, RawMomentSequence}(), p_free_map = OrderedDict{Symbol, Vector{Num}}(), transformed_discrete_measure_map = OrderedDict{Symbol, DiscreteMeasure}(), support_alg = EigvalSupportAlg(), weight_alg = EigvecWeightAlg())
-        new(constraints_map, raw_moments_map, p_free_map, transformed_discrete_measure_map, support_alg, weight_alg)
+    function StengerCanonicalMoments(; constraints_map = OrderedDict{Symbol, Vector{Union{Equation, Inequality}}}(), raw_moments_map = OrderedDict{Symbol, RawMomentSequence}(), p_free_map = OrderedDict{Symbol, Vector{Num}}(), support_alg = EigvalSupportAlg(), weight_alg = EigvecWeightAlg())
+        new(constraints_map, raw_moments_map, p_free_map, support_alg, weight_alg)
     end
 end
 
 function ReductionData(admissible_set::AdmissibleSet, reduction_alg::StengerCanonicalMoments)
-    constraints_map, raw_moments_map, p_free_map, transformed_discrete_measure_map = create_canonical_moment_maps(admissible_set, reduction_alg)
-    StengerCanonicalMoments(; constraints_map, raw_moments_map, p_free_map, transformed_discrete_measure_map, support_alg = reduction_alg.support_alg, weight_alg = reduction_alg.weight_alg)
+    constraints_map, raw_moments_map, p_free_map = create_canonical_moment_maps(admissible_set, reduction_alg)
+    StengerCanonicalMoments(; constraints_map, raw_moments_map, p_free_map, support_alg = reduction_alg.support_alg, weight_alg = reduction_alg.weight_alg)
 end
 
 function ReductionData(admissible_set::AdmissibleSet, reduction_alg::WinklerExtremalMeasures)
     constraints_map = create_constraints_map(admissible_set)
-    discrete_measure_map = create_discrete_measure_map(admissible_set, reduction_alg)
-    WinklerExtremalMeasures(; constraints_map, discrete_measure_map)
+    WinklerExtremalMeasures(; constraints_map)
 end
 
 abstract type ObjectiveType end 
@@ -121,9 +118,9 @@ end
 objective(ouq_sys::OUQSystem) = ouq_sys.objective
 random_variable_map(ouq_sys::OUQSystem) = ouq_sys.admissible_set.random_variable_map
 constraints_map(ouq_sys::OUQSystem) = ouq_sys.reduction_data.constraints_map
-discrete_measure_map(ouq_sys::OUQSystem) = ouq_sys.reduction_data isa StengerCanonicalMoments ? ouq_sys.reduction_data.transformed_discrete_measure_map : ouq_sys.reduction_data.discrete_measure_map
 raw_moments_map(ouq_sys::OUQSystem) = ouq_sys.reduction_data isa StengerCanonicalMoments ? ouq_sys.reduction_data.raw_moments_map : nothing
 p_free_map(ouq_sys::OUQSystem) = ouq_sys.reduction_data isa StengerCanonicalMoments ? ouq_sys.reduction_data.p_free_map : nothing
+
 
 function get_group_name(var, admissible_set::AdmissibleSet)
     group_name = [k for (k,v) in admissible_set.random_variable_map if var in Set(v)]
@@ -151,6 +148,30 @@ function get_group_names(expression, ouq_sys::OUQSystem; ensure_singleton=true)
     return get_group_names(expression, ouq_sys.admissible_set; ensure_singleton)
 end
 
+"""
+    process_expression(expression, ouq_sys::OUQSystem, oracle_or_symbolic::OracleOrSymbolic; ensure_singleton=true)
+
+Given an expression involving one or more random variables, return the following: 
+- `group_names`: The names of all the random variable groups the expression is composed of.
+- `constituent_random_variables`: A vector of all the random variables the expression is composed of.
+- `induced_discrete_measure`: This is the discrete measure induced by the `constituent_random_variables`. 
+If the expression is composed of a single random variable, a `DiscreteMeasure` is returned. 
+If the expression is composed of multiple random variables, a `ProductDiscreteMeasure` is returned.
+The Lebesgue integral of the expression is taken with respect to this `induced_discrete_measure`.
+"""
+function process_expression(expression, ouq_sys::OUQSystem, oracle_or_symbolic::OracleOrSymbolic; ensure_singleton = false)
+    @debug "Processing expression: $expression"
+    group_names = get_group_names(expression, ouq_sys; ensure_singleton)
+    constituent_random_variables = reduce(vcat, ouq_sys.admissible_set.random_variable_map[group_name] for group_name in group_names)
+    @debug "Constituent random variables: $constituent_random_variables"
+    if length(group_names) == 1 # Single random variable
+        discrete_measure = discrete_measure_map(ouq_sys)[group_name]
+    else # Multiple random variables
+        discrete_measure = ProductDiscreteMeasure([discrete_measure_map(ouq_sys)[_group_name] for _group_name in group_names])
+        @warn "Multiple random variables not well tested yet"
+    end  
+end
+
 # Contains the reduced OUQ Problem
 abstract type AbstractOUQProblem end
 struct OUQProblem <: AbstractOUQProblem
@@ -159,29 +180,22 @@ end
 
 abstract type AbstractOptimizationLanguage end
 struct JuMPModel <: AbstractOptimizationLanguage end
+struct OptimizationModel <: AbstractOptimizationLanguage end
 
 abstract type OracleOrSymbolic end
 struct Oracle <: OracleOrSymbolic end
 struct Symbolic <: OracleOrSymbolic end
 
-struct OptimizationModel{A <: OracleOrSymbolic} <: AbstractOptimizationLanguage
-    formulation::A
-    function OptimizationModel(formulation::A) where {A}
-        new{A}(formulation)
-    end
-end
-
-function OptimizationModel(; oracle_form = false)
-    if oracle_form
-        return OptimizationModel(Oracle())
-    else
-        return OptimizationModel(Symbolic())
-    end
-end
-
-function OUQProblem(ouq_sys::OUQSystem, optimization_language::AbstractOptimizationLanguage; kwargs...)
-    optim_model = construct_optimization_problem(ouq_sys, ouq_sys.objective, optimization_language; kwargs...)
+function OUQProblem(ouq_sys::OUQSystem, optimization_language::AbstractOptimizationLanguage, oracle_or_symbolic::OracleOrSymbolic; kwargs...)
+    optim_model = construct_optimization_problem(ouq_sys, ouq_sys.objective, optimization_language, oracle_or_symbolic; kwargs...)
     OUQProblem(optim_model)
 end
 
+
+"""
+    discrete_measure_map(ouq_sys::OUQSystem, reduction_alg::AbstractReductionAlgorithm, oracle_or_symbolic::OracleOrSymbolic)
+
+Returns a mapping from each of the random variable groups involved in the admissible set of the `ouq_sys` to the corresponding induced discrete measure. 
+"""
+function discrete_measure_map end 
 

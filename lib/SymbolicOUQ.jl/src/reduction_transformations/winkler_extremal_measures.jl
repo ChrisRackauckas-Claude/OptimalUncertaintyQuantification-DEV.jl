@@ -199,29 +199,30 @@ function convert_objective!(optim_model, ouq_sys, objective::ExpectationObjectiv
 end
 
 # objective is dispatched on for canonical moment calses. 
-function construct_optimization_problem(ouq_sys::OUQSystem, objective::Union{ProbabilityObjective, ExpectationObjective}, ::JuMPModel; kwargs...)
+function construct_optimization_problem(ouq_sys::OUQSystem, objective::Union{ProbabilityObjective, ExpectationObjective}, ::JuMPModel, ::Symbolic; kwargs...)
     # JuMP backend is only for WinklerExtremalMeasures
     @assert ouq_sys.reduction_algorithm isa WinklerExtremalMeasures
     optim_model = JuMP.Model()
-    (; constraints_map, discrete_measure_map) = ouq_sys.reduction_data
+    _discrete_measure_map = discrete_measure_map(ouq_sys, ouq_sys.reduction_algorithm, Symbolic())
+    _constraints_map = constraints_map(ouq_sys)
     # We want flat vectors even in multidimensional DM cases: 
     # This may fail if you have a product measure of discrete measures of multiple random varaibles.
-    weight_vars, support_vars = collect(flatten(flatten(weights.(values(discrete_measure_map))))), collect(flatten(flatten(support.(values(discrete_measure_map)))))
+    weight_vars, support_vars = collect(flatten(flatten(weights.(values(_discrete_measure_map))))), collect(flatten(flatten(support.(values(_discrete_measure_map)))))
 
     weight_vars_to_jump_dict = add_optim_vars!(optim_model, weight_vars)
     support_vars_to_jump_dict = add_optim_vars!(optim_model, support_vars)
 
     optim_to_jump_dict = merge(weight_vars_to_jump_dict, support_vars_to_jump_dict)
 
-    for group_name in keys(constraints_map)
+    for group_name in keys(_constraints_map)
         @debug "Adding constraints for $group_name"
-        for constraint in constraints_map[group_name]
-            convert_to_JuMP_constraint!(optim_model, constraint, discrete_measure_map[group_name], ouq_sys.admissible_set.random_variable_map[group_name], optim_to_jump_dict)
+        for constraint in _constraints_map[group_name]
+            convert_to_JuMP_constraint!(optim_model, constraint, _discrete_measure_map[group_name], ouq_sys.admissible_set.random_variable_map[group_name], optim_to_jump_dict)
         end
     end
-    for group_name in keys(discrete_measure_map)
+    for group_name in keys(_discrete_measure_map)
         @debug "Adding weight constraints for $group_name"
-        add_weight_constraints!(optim_model, discrete_measure_map[group_name], optim_to_jump_dict)
+        add_weight_constraints!(optim_model, _discrete_measure_map[group_name], optim_to_jump_dict)
     end
     
     convert_objective!(optim_model, ouq_sys, objective, optim_to_jump_dict)
