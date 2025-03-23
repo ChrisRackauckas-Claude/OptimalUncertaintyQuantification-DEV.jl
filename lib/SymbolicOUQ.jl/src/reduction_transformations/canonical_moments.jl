@@ -116,3 +116,49 @@ end
 function construct_optimization_problem(ouq_sys::OUQSystem{<:ProbabilityObjective, StengerCanonicalMoments}, ::OptimizationModel, ::Symbolic; kwargs...)
     @error "Probability case not implemented yet"
 end
+
+function construct_optimization_problem(ouq_sys::OUQSystem{ExpectationObjective, StengerCanonicalMoments}, ::OptimizationModel, ::Oracle; kwargs...)
+    _raw_moments_map = raw_moments_map(ouq_sys)
+    _p_free_map = p_free_map(ouq_sys)
+    _p_frees_vec = reduce(vcat, values(_p_free_map))
+    _p_frees_cand = fill(0.5, length(_p_frees_vec))
+
+    group_names = get_group_names(ouq_sys.objective._obj, ouq_sys; ensure_singleton = false)
+    random_variable_group = reduce(vcat, ouq_sys.admissible_set.random_variable_map[group_name] for group_name in group_names)
+    num_groups = length(get_group_names(ouq_sys.objective._obj, ouq_sys; ensure_singleton = false))
+    num_groups == length(keys(_raw_moments_map)) || error("Objective is not composed of every independent random variable group.")
+
+    if num_groups == 1
+        induced_discrete_measure_func = (discrete_measure_vec) -> discrete_measure_vec[1]
+    else
+        induced_discrete_measure_func = (discrete_measure_vec) -> ProductDiscreteMeasure([discrete_measure_vec[i] for i in 1:num_groups])
+    end
+
+    group_num_decision_vars = map(length, values(_p_free_map))
+    total_num_decision_vars = sum(group_num_decision_vars)
+    if all(x -> x == group_num_decision_vars[1], group_num_decision_vars) # All groups have the same number of constraints and decision variables, formulate a matrix
+        partition = (p_frees_cand) -> reshape(p_frees_cand, length(group_num_decision_vars),group_num_decision_vars[1])
+    else
+        partition = (p_frees_cand) -> [view(p_frees_cand, 1:cumsum(group_num_decision_vars)[i]) for i in 1:length(group_num_decision_vars)] # else, formulate a vector of vectors
+        @warn "Not well tested"
+    end
+
+    transform_functors_vec = map(DiscreteMeasureTransform1, values(_raw_moments_map))
+
+    #expectation_rule = @rule 𝔼(~f) => expectation((single_support) -> substitute(~f, Dict(random_variable_group .=> single_support)), discrete_measure)
+    extract_f_rule = @rule 𝔼(~f) => (rand_var_vec) -> substitute(~f, Dict(random_variable_group .=> rand_var_vec))
+
+    # QN: Will variables always be passed in right order? Should be correct since this order is preserved in getting the induced_discrete_measure.
+    ouq_obj_f = simplify(ouq_sys.objective._obj, extract_f_rule)
+
+    # Closure for objective function: 
+    function objective_f(p_frees_cand, ps) # Functions may be faster than higher order functions    
+        _partitioned_p_frees = partition(p_frees_cand)
+        _discrete_measure_vec = [f(row) for (f, row) in zip(transform_functors_vec, eachrow(_partitioned_p_frees))]
+        expectation(ouq_obj_f, induced_discrete_measure_func(_discrete_measure_vec))
+    end
+
+    opt_f = OptimizationFunction(objective_f, Optimization.AutoForwardDiff())
+    opt_prob = OptimizationProblem(opt_f, _p_frees_cand, (); lb = zeros(total_num_decision_vars), ub = ones(total_num_decision_vars))
+    return opt_prob
+end

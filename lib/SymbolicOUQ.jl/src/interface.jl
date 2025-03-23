@@ -158,8 +158,8 @@ Given an expression involving one or more random variables, return the following
 If the expression is composed of a single random variable, a `DiscreteMeasure` is returned. 
 If the expression is composed of multiple random variables, a `ProductDiscreteMeasure` is returned.
 The Lebesgue integral of the expression is taken with respect to this `induced_discrete_measure`.
-"""
-function process_expression(expression, ouq_sys::OUQSystem, discrete_measure_map::OrderedDict{Symbol, DiscreteMeasure}; ensure_singleton = false)
+""" # Only symbolic because oracle form needs more performant version. 
+function process_expression(expression, ouq_sys::OUQSystem, discrete_measure_map::OrderedDict{Symbol, DiscreteMeasure}, ::Symbolic; ensure_singleton = false)
     @debug "Processing expression: $expression"
     group_names = get_group_names(expression, ouq_sys; ensure_singleton)
     constituent_random_variables = reduce(vcat, ouq_sys.admissible_set.random_variable_map[group_name] for group_name in group_names)
