@@ -35,6 +35,15 @@ get_variables(expression)
 
 @debug "Processing expression: $expression"
 group_names = get_group_names(expression._obj, ouq_sys; ensure_singleton)
+@btime if length(group_names) == 1
+    induced_discrete_measure = (discrete_measure_vec) -> _discrete_measure_vec[1]
+else
+    induced_discrete_measure = ProductDiscreteMeasure([_discrete_measure_vec[i] for i in 1:length(group_names)])
+end
+
+@btime [_discrete_measure_vec[i] for i in 1:length(group_names)]
+@btime map(i -> _discrete_measure_vec[i], 1:length(group_names)) # Slower than for loop
+
 #constituent_random_variables = reduce(vcat, ouq_sys.admissible_set.random_variable_map[group_name] for group_name in group_names)
 #@debug "Constituent random variables: $constituent_random_variables"
 
@@ -82,11 +91,6 @@ _group_name1 = group_names[i]
 
 group_names = [:_Q]
 
-@btime if length(group_names) == 1
-    induced_discrete_measure = _discrete_measure_vec[i]
-else
-    induced_discrete_measure = ProductDiscreteMeasure([_discrete_measure_vec[i] for i in 1:length(group_names)])
-end
 
 # Also for kicks compare against a substitute: 
 
