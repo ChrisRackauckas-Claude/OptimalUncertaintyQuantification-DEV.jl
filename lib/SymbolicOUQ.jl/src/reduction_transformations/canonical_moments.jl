@@ -86,11 +86,8 @@ function discrete_measure_map(ouq_sys::OUQSystem, reduction_alg::StengerCanonica
     return transformed_discrete_measure_map
 end
 
-# transformed_discrete_measure_map = OrderedDict{Symbol, DiscreteMeasure}()
-# transform_functor = DiscreteMeasureTransform1(raw_moments_map[k])
-# transformed_discrete_measure_map[k] = transform_functor(p_free; support_alg = reduction_alg.support_alg, weight_alg = reduction_alg.weight_alg)
-
-function construct_optimization_problem(ouq_sys::OUQSystem, objective::ExpectationObjective, ::OptimizationModel{Symbolic}; kwargs...)
+function construct_optimization_problem(ouq_sys::OUQSystem{ExpectationObjective, StengerCanonicalMoments}, ::OptimizationModel, ::Symbolic; kwargs...)
+    objective = ouq_sys.objective
     p_frees_vec = reduce(vcat, values(p_free_map(ouq_sys)))
     # Somewhat repetitive code: 
     @debug "Objective: $objective._obj"
@@ -116,10 +113,6 @@ function construct_optimization_problem(ouq_sys::OUQSystem, objective::Expectati
     opt_prob = OptimizationProblem(sys, u0_map, []; kwargs...)
 end
 
-function construct_optimization_problem(ouq_sys::OUQSystem, objective::ProbabilityObjective, ::OptimizationModel{Symbolic}; kwargs...)
+function construct_optimization_problem(ouq_sys::OUQSystem{<:ProbabilityObjective, StengerCanonicalMoments}, ::OptimizationModel, ::Symbolic; kwargs...)
     @error "Probability case not implemented yet"
-end
-
-function construct_optimization_problem(ouq_sys::OUQSystem, objective::ExpectationObjective, ::OptimizationModel{Oracle}; kwargs...)
-    @error "Oracle form not implemented yet"
 end

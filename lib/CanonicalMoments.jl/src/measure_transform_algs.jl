@@ -237,7 +237,6 @@ end
 _companion_matrix(SR::StieltjesTransform) = _companion_matrix(SR.B, SR.C)
 # Just dispatch here to create wrapped companion matrix. 
 function _companion_matrix(B, C)
-    @show typeof(B), typeof(C)
     @views SymTridiagonal(-B, sqrt.(C[2:end]))
 end
 

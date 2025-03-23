@@ -149,7 +149,7 @@ function get_group_names(expression, ouq_sys::OUQSystem; ensure_singleton=true)
 end
 
 """
-    process_expression(expression, ouq_sys::OUQSystem, oracle_or_symbolic::OracleOrSymbolic; ensure_singleton=true)
+    process_expression(expression, ouq_sys::OUQSystem, discrete_measure_map::OrderedDict{Symbol, DiscreteMeasure}; ensure_singleton=true)
 
 Given an expression involving one or more random variables, return the following: 
 - `group_names`: The names of all the random variable groups the expression is composed of.
@@ -188,7 +188,7 @@ struct Oracle <: OracleOrSymbolic end
 struct Symbolic <: OracleOrSymbolic end
 
 function OUQProblem(ouq_sys::OUQSystem, optimization_language::AbstractOptimizationLanguage, oracle_or_symbolic::OracleOrSymbolic; kwargs...)
-    optim_model = construct_optimization_problem(ouq_sys, ouq_sys.objective, optimization_language, oracle_or_symbolic; kwargs...)
+    optim_model = construct_optimization_problem(ouq_sys, optimization_language, oracle_or_symbolic; kwargs...)
     OUQProblem(optim_model)
 end
 

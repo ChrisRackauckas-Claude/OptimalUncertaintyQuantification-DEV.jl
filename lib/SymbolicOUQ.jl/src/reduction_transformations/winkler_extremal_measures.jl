@@ -199,9 +199,8 @@ function convert_objective!(optim_model, ouq_sys, objective::ExpectationObjectiv
 end
 
 # objective is dispatched on for canonical moment calses. 
-function construct_optimization_problem(ouq_sys::OUQSystem, objective::Union{ProbabilityObjective, ExpectationObjective}, ::JuMPModel, ::Symbolic; kwargs...)
+function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityObjective, ExpectationObjective}, WinklerExtremalMeasures}, ::JuMPModel, ::Symbolic; kwargs...)
     # JuMP backend is only for WinklerExtremalMeasures
-    @assert ouq_sys.reduction_algorithm isa WinklerExtremalMeasures
     optim_model = JuMP.Model()
     _discrete_measure_map = discrete_measure_map(ouq_sys, ouq_sys.reduction_algorithm, Symbolic())
     _constraints_map = constraints_map(ouq_sys)
