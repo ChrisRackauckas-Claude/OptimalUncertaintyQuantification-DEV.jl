@@ -77,11 +77,11 @@ end
 
 function discrete_measure_map(ouq_sys::OUQSystem, reduction_alg::StengerCanonicalMoments, ::Symbolic)
     transformed_discrete_measure_map = OrderedDict{Symbol, DiscreteMeasure}()
-    raw_moments_map = raw_moments_map(ouq_sys)
-    p_free_map = p_free_map(ouq_sys)
+    _raw_moments_map = raw_moments_map(ouq_sys)
+    _p_free_map = p_free_map(ouq_sys)
     for (k, v) in constraints_map(ouq_sys)
-        transform_functor = DiscreteMeasureTransform1(raw_moments_map[k])
-        transformed_discrete_measure_map[k] = transform_functor(p_free_map[k]; support_alg = reduction_alg.support_alg, weight_alg = reduction_alg.weight_alg)
+        transform_functor = DiscreteMeasureTransform1(_raw_moments_map[k])
+        transformed_discrete_measure_map[k] = transform_functor(_p_free_map[k]; support_alg = reduction_alg.support_alg, weight_alg = reduction_alg.weight_alg)
     end
     return transformed_discrete_measure_map
 end

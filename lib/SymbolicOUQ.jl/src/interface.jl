@@ -184,7 +184,7 @@ function process_expression(expression, ouq_sys::OUQSystem, discrete_measure_map
     constituent_random_variables = reduce(vcat, ouq_sys.admissible_set.random_variable_map[group_name] for group_name in group_names)
     @debug "Constituent random variables: $constituent_random_variables"
     if length(group_names) == 1 # Single random variable
-        induced_discrete_measure = discrete_measure_map[group_name]
+        induced_discrete_measure = discrete_measure_map[only(group_names)]
     else # Multiple random variables
         induced_discrete_measure = ProductDiscreteMeasure([discrete_measure_map[_group_name] for _group_name in group_names])
         @warn "Multiple random variables not well tested yet"
