@@ -109,7 +109,7 @@ struct OUQSystem{A <: ObjectiveType, B <: AbstractReductionAlgorithm} <: Abstrac
     admissible_set::AdmissibleSet
     reduction_data::B
     function OUQSystem(; objective, admissible_set, reduction_alg::B) where {B}
-        reduction_data = ReductionData(admissible_set, reduction_alg)
+        reduction_data = ReductionData(admissible_set, reduction_alg) # Note: reduction_data is the populated reduction_alg. 
         objective = process_objective(objective)
         new{typeof(objective), B}(objective, admissible_set, reduction_data)
     end
@@ -148,6 +148,25 @@ function get_group_names(expression, ouq_sys::OUQSystem; ensure_singleton=true)
     return get_group_names(expression, ouq_sys.admissible_set; ensure_singleton)
 end
 
+# Contains the reduced OUQ Problem
+abstract type AbstractOUQProblem end
+struct OUQProblem <: AbstractOUQProblem
+    optim_model::Union{OptimizationProblem, JuMP.GenericModel{Float64}}
+end
+
+abstract type AbstractOptimizationLanguage end
+struct JuMPModel <: AbstractOptimizationLanguage end
+struct OptimizationModel <: AbstractOptimizationLanguage end
+
+abstract type OracleOrSymbolic end
+struct Oracle <: OracleOrSymbolic end
+struct Symbolic <: OracleOrSymbolic end
+
+function OUQProblem(ouq_sys::OUQSystem, optimization_language::AbstractOptimizationLanguage, oracle_or_symbolic::OracleOrSymbolic; kwargs...)
+    optim_model = construct_optimization_problem(ouq_sys, optimization_language, oracle_or_symbolic; kwargs...)
+    OUQProblem(optim_model)
+end
+
 """
     process_expression(expression, ouq_sys::OUQSystem, discrete_measure_map::OrderedDict{Symbol, DiscreteMeasure}; ensure_singleton=true)
 
@@ -172,26 +191,6 @@ function process_expression(expression, ouq_sys::OUQSystem, discrete_measure_map
     end  
     return group_names, constituent_random_variables, induced_discrete_measure
 end
-
-# Contains the reduced OUQ Problem
-abstract type AbstractOUQProblem end
-struct OUQProblem <: AbstractOUQProblem
-    optim_model::Union{OptimizationProblem, JuMP.GenericModel{Float64}}
-end
-
-abstract type AbstractOptimizationLanguage end
-struct JuMPModel <: AbstractOptimizationLanguage end
-struct OptimizationModel <: AbstractOptimizationLanguage end
-
-abstract type OracleOrSymbolic end
-struct Oracle <: OracleOrSymbolic end
-struct Symbolic <: OracleOrSymbolic end
-
-function OUQProblem(ouq_sys::OUQSystem, optimization_language::AbstractOptimizationLanguage, oracle_or_symbolic::OracleOrSymbolic; kwargs...)
-    optim_model = construct_optimization_problem(ouq_sys, optimization_language, oracle_or_symbolic; kwargs...)
-    OUQProblem(optim_model)
-end
-
 
 """
     discrete_measure_map(ouq_sys::OUQSystem, reduction_alg::AbstractReductionAlgorithm, oracle_or_symbolic::OracleOrSymbolic)

@@ -33,7 +33,7 @@ objective = 𝔼((Q/(300*Kₛ*((Zₘ - Zᵥ)/5000)^(0.5)))^(3/5))
 ouq_sys = OUQSystem(; objective, admissible_set, reduction_alg = StengerCanonicalMoments())
 
 # Also just OptimizationModel() works 
-ouq_prob = OUQProblem(ouq_sys, OptimizationModel(oracle_form = false));
+ouq_prob = OUQProblem(ouq_sys, OptimizationModel(), Symbolic());
 
 using OptimizationBBO
 sol = solve(ouq_prob.optim_model, BBO_adaptive_de_rand_1_bin_radiuslimited())

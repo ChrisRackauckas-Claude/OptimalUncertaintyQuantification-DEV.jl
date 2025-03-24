@@ -26,7 +26,7 @@ ENV["JULIA_DEBUG"] = "SymbolicOUQ"
 ouq_sys = OUQSystem(; objective, admissible_set, reduction_alg = StengerCanonicalMoments())
 
 # Also just OptimizationModel() works 
-ouq_prob = OUQProblem(ouq_sys, OptimizationModel(oracle_form = false))
+ouq_prob = OUQProblem(ouq_sys, OptimizationModel(), Symbolic())
 
 using OptimizationBBO
 sol = solve(ouq_prob.optim_model, BBO_adaptive_de_rand_1_bin_radiuslimited())
