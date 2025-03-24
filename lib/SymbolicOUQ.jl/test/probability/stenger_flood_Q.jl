@@ -27,8 +27,8 @@ objective = ℙ(H ≳ h)
 ouq_sys = OUQSystem(; objective, admissible_set, reduction_alg = WinklerExtremalMeasures())
 
 ENV["JULIA_DEBUG"] = "SymbolicOUQ"
-ouq_prob = OUQProblem(ouq_sys, JuMPModel())
-print(ouq_prob.optim_model)
+ouq_prob = OUQProblem(ouq_sys, JuMPModel(), Symbolic())
+#print(ouq_prob.optim_model)
 
 
 using Gurobi, JuMP

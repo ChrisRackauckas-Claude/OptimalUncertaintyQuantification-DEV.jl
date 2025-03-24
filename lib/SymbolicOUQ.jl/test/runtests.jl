@@ -4,9 +4,12 @@ using Symbolics, ModelingToolkit
 using Test
 
 @safetestset "Expectation" begin 
-    include("expectations/1_random_var.jl")
-    include("expectations/stenger_flood_Q_only.jl")
-    include("expectations/canonical_moments/stenger_flood_univariate_Q.jl")
+    include("expectations/winkler/1_random_var.jl")
+    include("expectations/winkler/stenger_flood_Q_only.jl")
+    include("expectations/canonical_moments/symbolic/stenger_flood_univariate_Q.jl")
+    include("expectations/canonical_moments/symbolic/stenger_flood_full_independent.jl")
+    include("expectations/canonical_moments/oracle/stenger_flood_univariate_Q.jl")
+    include("expectations/canonical_moments/oracle/stenger_flood_full_independent.jl")
 end
 
 @safetestset "Probability" begin 
