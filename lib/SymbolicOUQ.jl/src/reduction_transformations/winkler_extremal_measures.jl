@@ -91,7 +91,7 @@ function convert_objective!(optim_model, ouq_sys, objective::ProbabilityObjectiv
 
     _discrete_measure_map = discrete_measure_map(ouq_sys, ouq_sys.reduction_data, oracle_or_symbolic)
 
-    group_names, constituent_random_variables, induced_discrete_measure = process_expression(objective._obj, ouq_sys, _discrete_measure_map, oracle_or_symbolic; ensure_singleton = false)
+    group_names, constituent_random_variables, induced_discrete_measure = process_expression(condition, ouq_sys, _discrete_measure_map, oracle_or_symbolic; ensure_singleton = false)
     @debug "Group names: $group_names"
     @debug "Constituent variable group: $constituent_random_variables"
     
@@ -125,8 +125,8 @@ function convert_objective!(optim_model, ouq_sys, objective::ProbabilityObjectiv
         end
     end
 
-    @debug "$(ndims(induced_discrete_measure)) dimensional discrete measure with $(order(induced_discrete_measure)) support points"
-    for i in 1:order(induced_discrete_measure)
+    @debug "$(ndims(induced_discrete_measure)) dimensional discrete measure with $(DiscreteMeasures.order(induced_discrete_measure)) support points"
+    for i in 1:DiscreteMeasures.order(induced_discrete_measure)
         # TODO: symbolic_on_var may not be necessary, can directly substitute to JuMP.
         symbolic_on_var_name = Symbol(:on_var, i)
         symbolic_on_var = only(Symbolics.@variables $(symbolic_on_var_name))
