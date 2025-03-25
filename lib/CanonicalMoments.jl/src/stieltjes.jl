@@ -1,4 +1,3 @@
-using Symbolics
 # 1st form recurrence coeff defined in NIST digital library of mathematical functions (https://dlmf.nist.gov/18.9) as required by RecurrenceRelationships.jl
 # A = ones(n)
 

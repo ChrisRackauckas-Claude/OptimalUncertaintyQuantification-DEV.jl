@@ -15,7 +15,8 @@ constraints = [
     𝔼(Kₛ) ~ 30.0
     𝔼(Zᵥ) ~ 50.0
     𝔼(Zₘ) ~ 54.5
-  #=   𝔼(Q^2) ~ 2.1632e6
+    #= # Symbolic 2nd oreder moments take very long
+    𝔼(Q^2) ~ 2.1632e6
     𝔼(Kₛ^2) ~ 949.137
     𝔼(Zᵥ^2) ~ 7501.0/3.0
     𝔼(Zₘ^2) ~ 8911.0/3.0
@@ -36,4 +37,6 @@ ouq_sys = OUQSystem(; objective, admissible_set, reduction_alg = StengerCanonica
 ouq_prob = OUQProblem(ouq_sys, OptimizationModel(), Symbolic());
 
 using OptimizationBBO
-sol = solve(ouq_prob.optim_model, BBO_adaptive_de_rand_1_bin_radiuslimited())
+@time sol = solve(ouq_prob.optim_model, BBO_adaptive_de_rand_1_bin_radiuslimited())
+
+sol.objective

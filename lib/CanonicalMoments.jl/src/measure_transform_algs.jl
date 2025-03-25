@@ -1,6 +1,3 @@
-using Symbolics
-import Symbolics: unwrap, wrap, array_term
-
 import Base: nameof
 """
     AbstractSupportAlg
@@ -51,12 +48,7 @@ struct EigvalSupportAlg{𝕊, 𝔸, 𝕂}  <: AbstractSupportAlg
     kwargs::𝕂
     EigvalSupportAlg(alg = DEFAULT_EIGENVAL_SOLVER, args...; kwargs...) = new{typeof(alg), typeof(args), typeof(kwargs)}(alg, args, kwargs)
 end
-
 (alg::EigvalSupportAlg)(M::AbstractMatrix{<:Real}) = collect(alg.solver(M, alg.args...; alg.kwargs...))
-@register_array_symbolic (alg::EigvalSupportAlg)(M::AbstractMatrix{<:Real}) begin
-    size = (size(M)[1], )
-    eltype = eltype(M)
-end
 
 """
     AbstractWeightAlg
@@ -116,16 +108,8 @@ struct EigvecWeightAlg{𝕊, 𝔸, 𝕂} <: AbstractWeightAlg
 end
 
 (alg::EigvecWeightAlg)(M::AbstractMatrix{<:Real}) = collect(alg.solver(M, alg.args...; alg.kwargs...))
-@register_array_symbolic (alg::EigvecWeightAlg)(M::AbstractMatrix{<:Real}) begin
-    size = size(M)
-    eltype = eltype(M)
-end
-
 (alg::EigvecWeightAlg)(M::AbstractMatrix{<:Real}, λ::AbstractVecOrMat{<:Real}) = collect(alg.solver(M, λ, alg.args...; alg.kwargs...))
-@register_array_symbolic (alg::EigvecWeightAlg)(M::AbstractMatrix{<:Real}, λ::AbstractVecOrMat{<:Real}) begin
-    size = size(M)
-    eltype = eltype(M)
-end
+
 
 """
     measure(SR::StieltjesTransform, c, support_alg, weight_alg)
@@ -145,7 +129,6 @@ function measure(SR::StieltjesTransform, c, support_alg::AbstractSupportAlg, wei
     w = weights(SR, x, c, weight_alg)
     x, w
 end
-#@register_symbolic measure(SR::StieltjesTransform, c, support_alg::AbstractSupportAlg, weight_alg::AbstractWeightAlg)
 
 function measure(SR::StieltjesTransform, c, support_alg::PolyRootsSupportAlg, weight_alg::PolyWeightAlg)
     Pstar = denominator(SR)
@@ -222,7 +205,7 @@ end
 
 function weights(SR::StieltjesTransform, x, c, alg::EigvecWeightAlg)
     A = _companion_matrix(SR)
-    v = alg.solver(A)
+    v = alg(A)
     v[1,:].^2
 end
 
@@ -240,10 +223,4 @@ function _companion_matrix(B, C)
     @views SymTridiagonal(-B, sqrt.(C[2:end]))
 end
 
-function _companion_matrix(B::Vector{Num}, C::Vector{Num})
-    dv = -B 
-    ndims = length(B)
-    ev = sqrt.(C[2:end]) # Probably use views here 
-    _comp_mat_unwrapped = array_term(SymTridiagonal, unwrap.(dv), unwrap.(ev); eltype = Real, size = (ndims, ndims))
-    wrap(_comp_mat_unwrapped)
-end
+

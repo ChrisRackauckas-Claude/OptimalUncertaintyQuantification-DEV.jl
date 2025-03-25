@@ -154,7 +154,7 @@ function construct_optimization_problem(ouq_sys::OUQSystem{ExpectationObjective,
         expectation(ouq_obj_f, induced_discrete_measure_func(_discrete_measure_vec))
     end
 
-    opt_f = OptimizationFunction(objective_f, Optimization.AutoForwardDiff())
-    opt_prob = OptimizationProblem(opt_f, _p_frees_cand, (); lb = zeros(total_num_decision_vars), ub = ones(total_num_decision_vars))
+    opt_f = OptimizationFunction(objective_f, Optimization.AutoForwardDiff(); kwargs...)
+    opt_prob = OptimizationProblem(opt_f, _p_frees_cand, (); lb = zeros(total_num_decision_vars), ub = ones(total_num_decision_vars), kwargs...)
     return opt_prob
 end

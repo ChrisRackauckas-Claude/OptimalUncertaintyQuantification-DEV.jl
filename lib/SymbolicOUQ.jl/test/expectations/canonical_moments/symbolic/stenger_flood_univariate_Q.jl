@@ -29,6 +29,6 @@ ouq_sys = OUQSystem(; objective, admissible_set, reduction_alg = StengerCanonica
 ouq_prob = OUQProblem(ouq_sys, OptimizationModel(), Symbolic())
 
 using OptimizationBBO
-sol = solve(ouq_prob.optim_model, BBO_adaptive_de_rand_1_bin_radiuslimited())
+@time sol = solve(ouq_prob.optim_model, BBO_adaptive_de_rand_1_bin_radiuslimited())
 
 @test isapprox(sol.objective, 2.08, atol=1e-2)
