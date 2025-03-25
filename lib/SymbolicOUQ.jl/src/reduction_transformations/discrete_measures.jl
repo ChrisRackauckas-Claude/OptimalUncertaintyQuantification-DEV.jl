@@ -46,7 +46,7 @@ function create_constraints_map(admissible_set::AbstractAdmissibleSet) # TODO: r
 end
 
 
-function create_discrete_measure_map(admissible_set::AbstractAdmissibleSet)
+function create_discrete_measure_map(admissible_set::AbstractAdmissibleSet, ::WinklerExtremalMeasures)
     constraints_map = create_constraints_map(admissible_set)
     dm_map = OrderedDict{Symbol, DiscreteMeasure}()
     for (k, v) in constraints_map
@@ -57,3 +57,15 @@ function create_discrete_measure_map(admissible_set::AbstractAdmissibleSet)
     return dm_map
 end
 
+function discrete_measure_map(ouq_sys::OUQSystem, reduction_alg::WinklerExtremalMeasures, ::Symbolic)
+    discrete_measure_map = create_discrete_measure_map(ouq_sys.admissible_set, reduction_alg)
+    return discrete_measure_map
+end
+#ouq_sys.reduction_data isa StengerCanonicalMoments ? ouq_sys.reduction_data.transformed_discrete_measure_map : ouq_sys.reduction_data.discrete_measure_map
+
+function discrete_measure_map(ouq_sys::OUQSystem, reduction_alg::WinklerExtremalMeasures, oracle_or_symbolic::Oracle)
+    @error "Not implemented"
+end
+
+
+#discrete_measure_map = create_discrete_measure_map(admissible_set, reduction_alg)

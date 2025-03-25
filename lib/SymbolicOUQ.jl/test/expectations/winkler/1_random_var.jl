@@ -20,7 +20,7 @@ admissible_set = AdmissibleSet(rand_vars, constraints)
 ouq_sys = OUQSystem(; objective = 𝔼(θ^2), admissible_set, reduction_alg = WinklerExtremalMeasures()) # JuMP can't handle abs
 
 ENV["JULIA_DEBUG"] = "SymbolicOUQ"
-ouq_prob = OUQProblem(ouq_sys)
+ouq_prob = OUQProblem(ouq_sys, JuMPModel(), Symbolic())
 print(ouq_prob.optim_model)
 
 using Gurobi
@@ -57,7 +57,7 @@ admissible_set = AdmissibleSet(rand_vars, constraints)
 ouq_sys = OUQSystem(; objective = 𝔼(θ^2), admissible_set, reduction_alg = WinklerExtremalMeasures()) # JuMP can't handle abs
 
 #ENV["JULIA_DEBUG"] = "SymbolicOUQ"
-ouq_prob = OUQProblem(ouq_sys)
+ouq_prob = OUQProblem(ouq_sys, JuMPModel(), Symbolic())
 print(ouq_prob.optim_model)
 
 solver = optimizer_with_attributes(Gurobi.Optimizer, "TimeLimit" => 100, "Presolve" => 0)#, "OutputFlag" => 0)

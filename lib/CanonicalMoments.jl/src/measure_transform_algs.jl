@@ -1,9 +1,13 @@
+import Base: nameof
 """
     AbstractSupportAlg
 
 An abstract type representing an algorithm for computing the support of a measure.
 """
 abstract type AbstractSupportAlg end
+
+nameof(::AbstractSupportAlg) = Symbol(:support_alg_result)
+Base.show(io::IO, alg::AbstractSupportAlg) = print(io, "support_alg")
 
 """
     PolyRootsSupportAlg <: AbstractSupportAlg
@@ -44,6 +48,7 @@ struct EigvalSupportAlg{𝕊, 𝔸, 𝕂}  <: AbstractSupportAlg
     kwargs::𝕂
     EigvalSupportAlg(alg = DEFAULT_EIGENVAL_SOLVER, args...; kwargs...) = new{typeof(alg), typeof(args), typeof(kwargs)}(alg, args, kwargs)
 end
+(alg::EigvalSupportAlg)(M::AbstractMatrix{<:Real}) = collect(alg.solver(M, alg.args...; alg.kwargs...))
 
 """
     AbstractWeightAlg
@@ -51,6 +56,9 @@ end
 An abstract type representing an algorithm for computing the weights of a discrete measure.
 """
 abstract type AbstractWeightAlg end
+
+nameof(::AbstractWeightAlg) = Symbol(:weight_alg_result)
+Base.show(io::IO, alg::AbstractWeightAlg) = print(io, "weight_alg")
 
 """
     LinearSolveWeightAlg <: AbstractWeightAlg
@@ -99,6 +107,10 @@ struct EigvecWeightAlg{𝕊, 𝔸, 𝕂} <: AbstractWeightAlg
     EigvecWeightAlg(alg = DEFAULT_EIGENVEC_SOLVER, args...; kwargs...) = new{typeof(alg), typeof(args), typeof(kwargs)}(alg, args, kwargs)
 end
 
+(alg::EigvecWeightAlg)(M::AbstractMatrix{<:Real}) = collect(alg.solver(M, alg.args...; alg.kwargs...))
+(alg::EigvecWeightAlg)(M::AbstractMatrix{<:Real}, λ::AbstractVecOrMat{<:Real}) = collect(alg.solver(M, λ, alg.args...; alg.kwargs...))
+
+
 """
     measure(SR::StieltjesTransform, c, support_alg, weight_alg)
 
@@ -129,8 +141,8 @@ end
 
 function measure(SR::StieltjesTransform, c, support_alg::EigvalSupportAlg, weight_alg::EigvecWeightAlg)
     A = _companion_matrix(SR)
-    vals = support_alg.solver(A, support_alg.args...; support_alg.kwargs...)
-    vecs = weight_alg.solver(A, vals, weight_alg.args...; weight_alg.kwargs...)
+    vals = support_alg(A)
+    vecs = weight_alg(A, vals)
 
     vals, view(vecs, 1, :).^2
 end
@@ -150,10 +162,11 @@ end
 
 function support(SR::StieltjesTransform, alg::EigvalSupportAlg)
     A = _companion_matrix(SR)
-    alg.solver(A, alg.args...; alg.kwargs...)
+    alg(A)
 end
 
 _support(P::Polynomial, alg::PolyRootsSupportAlg) = _real_square_free_roots(P, alg.solver, alg.args...; alg.kwargs...)
+
 
 """
     weights(SR::StieltjesTransform, x, c, alg)
@@ -192,7 +205,7 @@ end
 
 function weights(SR::StieltjesTransform, x, c, alg::EigvecWeightAlg)
     A = _companion_matrix(SR)
-    v = alg.solver(A, alg.args...; alg.kwargs...)
+    v = alg(A)
     v[1,:].^2
 end
 
@@ -205,4 +218,9 @@ end
 
 
 _companion_matrix(SR::StieltjesTransform) = _companion_matrix(SR.B, SR.C)
-_companion_matrix(B, C) = @views SymTridiagonal(-B, sqrt.(C[2:end]))
+# Just dispatch here to create wrapped companion matrix. 
+function _companion_matrix(B, C)
+    @views SymTridiagonal(-B, sqrt.(C[2:end]))
+end
+
+
