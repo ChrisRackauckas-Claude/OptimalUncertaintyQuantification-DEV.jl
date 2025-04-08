@@ -11,7 +11,7 @@ function get_raw_moment_order(equation::Union{Equation, Inequality}, random_var:
     remove_expectation_rule = @rule 𝔼(~f) => ~f
     extract_moment_rule = @rule ^(~base, ~exponent) => ~exponent
     combined_rule = Chain([remove_expectation_rule, extract_moment_rule])
-    _eq = simplify(equation, combined_rule)
+    _eq = simplify(equation; rewriter = combined_rule)
     if Symbolics.wrap(_eq.lhs) === random_var
         return 1
     end
@@ -100,7 +100,7 @@ function construct_optimization_problem(ouq_sys::OUQSystem{ExpectationObjective,
     @debug "Constituent random variables: $constituent_random_variables"
 
     expectation_rule = @rule 𝔼(~f) => expectation((single_support) -> substitute(~f, Dict(constituent_random_variables .=> single_support)), induced_discrete_measure)
-    reduced_objective = simplify(objective._obj, expectation_rule)
+    reduced_objective = simplify(objective._obj; rewriter = expectation_rule)
     @debug "Symbolics reduced objective: $reduced_objective"
     @named opt_sys = OptimizationSystem(reduced_objective, p_frees_vec, []; kwargs...)
     sys = structural_simplify(opt_sys)
@@ -145,7 +145,7 @@ function construct_optimization_problem(ouq_sys::OUQSystem{ExpectationObjective,
     extract_f_rule = @rule 𝔼(~f) => (rand_var_vec) -> substitute(~f, Dict(constituent_random_variables .=> rand_var_vec))
 
     # QN: Will variables always be passed in right order? Should be correct since this order is preserved in getting the induced_discrete_measure.
-    ouq_obj_f = simplify(ouq_sys.objective._obj, extract_f_rule)
+    ouq_obj_f = simplify(ouq_sys.objective._obj; rewriter = extract_f_rule)
 
     # Closure for objective function: 
     function objective_f(p_frees_cand, ps) # Functions may be faster than higher order functions    

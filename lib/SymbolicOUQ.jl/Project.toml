@@ -23,6 +23,7 @@ CanonicalMoments = {path = "../CanonicalMoments.jl"}
 
 [compat]
 JuMP = "1.23.6"
+ModelingToolkit = "9.69"
 OrderedCollections = "1.7.0"
 Polynomials = "4.0.13"
 Reexport = "1.2.2"

@@ -59,7 +59,7 @@ function convert_to_JuMP_constraint!(optim_model, constraint::Union{Equation, In
     @debug "Random variable group: $random_variable_group"
     # Note: (args) below will the decision_variable corresponding to each support point (which may be multi-dimension for the dependent group case). WILL THIS WORK?
     expectation_rule = @rule 𝔼(~f) => expectation((args) -> substitute(~f, Dict(random_variable_group .=> args)), discrete_measure)
-    reduced_constraint = simplify(constraint, expectation_rule)
+    reduced_constraint = simplify(constraint; rewriter = expectation_rule)
     @debug "Symbolics reduced constraint: $reduced_constraint"
     if isa(reduced_constraint, Equation)
         equality_lhs = reduced_constraint.lhs - reduced_constraint.rhs
@@ -163,7 +163,7 @@ function convert_objective!(optim_model, ouq_sys, objective::ProbabilityObjectiv
     # expectation((support_point_1) -> on1)
     # expectation((support_point_2) -> on2)
     probability_rule = @rule ℙ(~condition) => expectation((single_support)-> support_to_symbolic_on_var_dict[single_support], induced_discrete_measure)
-    reduced_objective = simplify(objective._obj, probability_rule)
+    reduced_objective = simplify(objective._obj; rewriter = probability_rule)
     
     @debug "Symbolics reduced objective: $reduced_objective"
     jump_objective = substitute(reduced_objective ~ 0.0, optim_to_jump_dict)
@@ -185,7 +185,7 @@ function convert_objective!(optim_model, ouq_sys, objective::ExpectationObjectiv
     group_name = Symbol(group_names...)
          
     expectation_rule = @rule 𝔼(~f) => expectation((single_support) -> substitute(~f, Dict(constituent_random_variables .=> single_support)), induced_discrete_measure)
-    reduced_objective = simplify(objective._obj, expectation_rule)
+    reduced_objective = simplify(objective._obj; rewriter = expectation_rule)
     @debug "Symbolics reduced objective: $reduced_objective"
     jump_objective = substitute(reduced_objective ~ 0.0, optim_to_jump_dict)
     @debug "JuMP objective: $(jump_objective.lhs)"

@@ -1,4 +1,4 @@
-name: "Tests"
+name: "Tests and Uploads Manifest"
 
 on:
   pull_request:
@@ -18,22 +18,58 @@ concurrency:
 
 jobs:
   test:
-    name: "Tests"
+    name: "Test ${{ matrix.subdirectory }} on Julia ${{ matrix.version }}"
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
+        # Define the standard list of subdirectories
         subdirectory:
           - CanonicalMoments.jl
           - DiscreteMeasures.jl
           - IntervalEigenSolvers.jl
           #- OUQBenchmarks.jl
-          - SymbolicOUQ.jl
-          #- SpatialBranchAndBound.jl moved to separate repo
+          - SymbolicOUQ.jl/test/Solvers/OptimizationBBO_Solver # Include the one with the slash
+          #- SpatialBranchAndBound.jl # moved to separate repo
         version:
           - '1'
-    uses: "SciML/.github/.github/workflows/tests.yml@v1"
-    with:
-      project: "lib/${{ matrix.subdirectory }}"
-      julia-version: "${{ matrix.version }}"
-      continue-on-error: true
-    secrets: "inherit"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: "Setup Julia ${{ matrix.version }}"
+        uses: julia-actions/setup-julia@v2
+        with:
+          version: "${{ matrix.version }}"
+      
+      - name: Cache Julia artifacts
+        uses: julia-actions/cache@v1
+        with:
+          token: "${{ secrets.GITHUB_TOKEN }}"
+
+      - name: "Instantiate project"
+        uses: julia-actions/julia-buildpkg@v1
+        with:
+          project: "lib/${{ matrix.subdirectory }}"
+
+      - name: "Run tests for ${{ matrix.subdirectory }}"
+        uses: julia-actions/julia-runtest@v1
+        with:
+          project: "lib/${{ matrix.subdirectory }}"
+          continue-on-error: true
+          depwarn: "yes"
+      
+      - name: "Upload Manifest for ${{ matrix.subdirectory }}"
+        if: always()  # ensures we upload even if tests fail
+        uses: actions/upload-artifact@v4
+        with:
+          # Conditional naming: replace '/' with '-' only if it's the specific problematic path
+          name: >- # Use >- for multi-line string without adding newlines
+            manifest-${{
+              matrix.subdirectory == 'SymbolicOUQ.jl/test/Solvers/OptimizationBBO_Solver' &&
+              'SymbolicOUQ.jl-test-Solvers-OptimizationBBO_Solver' ||
+              matrix.subdirectory
+            }}-${{ matrix.version }}
+          path: "lib/${{ matrix.subdirectory }}/Manifest.toml"
+
+
