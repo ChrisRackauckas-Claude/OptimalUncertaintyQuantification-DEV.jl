@@ -96,7 +96,7 @@ function convert_objective!(optim_model, ouq_sys, objective::ProbabilityObjectiv
     @debug "Constituent variable group: $constituent_random_variables"
     
     group_name = Symbol(group_names...)
-    support_to_symbolic_on_var_dict = OrderedDict()
+    symbolic_on_var_vec = Num[]
     #support_to_jump_binary_dict = OrderedDict()
 
     # Function takes: condition, random_variable_group, discrete_measure, optim_to_jump_dict, optim_model, group_name from lexical scope
@@ -154,15 +154,19 @@ function convert_objective!(optim_model, ouq_sys, objective::ProbabilityObjectiv
         x = Num[x_Q[3], x_Kₛ[3]] # on9
         =#
 
-        support_to_symbolic_on_var_dict[support(induced_discrete_measure)[i]] = symbolic_on_var
+        # The dictionary below is not necessary if expectation provides us with the support index.
+        #support_to_symbolic_on_var_dict[support(induced_discrete_measure)[i]] = symbolic_on_var # TODO: For canonical moments, these are complicated expressions!
+        push!(symbolic_on_var_vec, symbolic_on_var)
         optim_to_jump_dict[symbolic_on_var] = jump_on_var
     end
+    #@show support_to_symbolic_on_var_dict
 
     # [UPDATE: No use a closure.] First substitute in the support points then replace them with the jump decision variables.
 
     # expectation((support_point_1) -> on1)
     # expectation((support_point_2) -> on2)
-    probability_rule = @rule ℙ(~condition) => expectation((single_support)-> support_to_symbolic_on_var_dict[single_support], induced_discrete_measure)
+    send_support_index = true
+    probability_rule = @rule ℙ(~condition) => expectation((single_support, support_index) -> symbolic_on_var_vec[support_index], induced_discrete_measure, send_support_index)
     reduced_objective = simplify(objective._obj; rewriter = probability_rule)
     
     @debug "Symbolics reduced objective: $reduced_objective"

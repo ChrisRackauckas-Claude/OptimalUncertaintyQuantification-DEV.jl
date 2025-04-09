@@ -25,38 +25,47 @@ _symbolic_decision_vars = extract_decision_vars(_discrete_measure_map)
 optim_to_jump_dict = add_optim_vars!(optim_model, _symbolic_decision_vars)
 
 ENV["JULIA_DEBUG"] = SymbolicOUQ
+ENV["JULIA_DEBUG"] = "all"
+
 convert_objective!(optim_model, ouq_sys, ouq_sys.objective, oracle_or_symbolic, optim_to_jump_dict)
 
+
+vec_1 = [10, 20, 30, 40]
+vec_2 = [ 1,  2,  3,  4] # Weights
+
+
+
+
+objective = ouq_sys.objective
+condition = only(arguments(objective._obj))
+@debug "Probability condition: $condition"
+
+_discrete_measure_map = discrete_measure_map(ouq_sys, ouq_sys.reduction_data, oracle_or_symbolic)
+
+group_names, constituent_random_variables, induced_discrete_measure = process_expression(condition, ouq_sys, _discrete_measure_map, oracle_or_symbolic; ensure_singleton = false)
+@debug "Group names: $group_names"
+@debug "Constituent variable group: $constituent_random_variables"
+
+group_name = Symbol(group_names...)
+support_to_symbolic_on_var_dict = OrderedDict()
+
+
+
+
+value(optim_model[:p_free_Q_1])
+value(optim_model[:p_free_Q_2])
+
+print(optim_model)
 
 solver = optimizer_with_attributes(Gurobi.Optimizer, "TimeLimit" => 100, "Presolve" => 0)#, "OutputFlag" => 0)
 set_optimizer(optim_model, solver)
 optimize!(optim_model)
+solution_summary(optim_model)
 
 using Ipopt
 solver = optimizer_with_attributes(Ipopt.Optimizer, "print_level" => 0)
 set_optimizer(optim_model, solver)
 optimize!(optim_model)
-solution_summary(optim_model)
-
-weight_vars_to_jump_dict = add_optim_vars!(optim_model, weight_vars)
-support_vars_to_jump_dict = add_optim_vars!(optim_model, support_vars)
-
-optim_to_jump_dict = merge(weight_vars_to_jump_dict, support_vars_to_jump_dict)
-
-_constraints_map = constraints_map(ouq_sys)
-for group_name in keys(_constraints_map)
-    @debug "Adding constraints for $group_name"
-    for constraint in _constraints_map[group_name]
-        convert_to_JuMP_constraint!(optim_model, constraint, _discrete_measure_map[group_name], ouq_sys.admissible_set.random_variable_map[group_name], optim_to_jump_dict)
-    end
-end
-for group_name in keys(_discrete_measure_map)
-    @debug "Adding weight constraints for $group_name"
-    add_weight_constraints!(optim_model, _discrete_measure_map[group_name], optim_to_jump_dict)
-end
-
-convert_objective!(optim_model, ouq_sys, ouq_sys.objective, oracle_or_symbolic, optim_to_jump_dict)
-
 
 
 

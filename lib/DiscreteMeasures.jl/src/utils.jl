@@ -36,12 +36,17 @@ Computes the expected value of the function f with respect to the discrete measu
 - `f`: The callable object to take the expectation of. Should accept a support point as input.
 - `μ`: The discrete measure the expectation is taken with respect to. 
 """
-function expectation(f, μ::AbstractDiscreteMeasure)
-    mapreduce(+, support(μ), weights(μ)) do x, w
-        w*f(x)
+function expectation(f, μ::AbstractDiscreteMeasure, send_support_index::Bool = false)
+    if send_support_index
+        return mapreduce(+, enumerate(support(μ)), weights(μ)) do (i, x), w
+            w*f(x, i)
+        end
+    else
+        return mapreduce(+, support(μ), weights(μ)) do x, w
+            w*f(x)
+        end
     end
 end
-
 
 """
     X, W = _product_measure(x, w)
