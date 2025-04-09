@@ -9,6 +9,10 @@ import Symbolics: BasicSymbolic
 using CanonicalMoments
 import CanonicalMoments: RawMomentSequence
 
+using Reexport 
+# User should not have to depend on CanonicalMoments to use SymbolicOUQ. 
+@reexport using CanonicalMoments: PolyRootsSupportAlg, PolyWeightAlg, EigvalSupportAlg, EigvecWeightAlg
+
 export 𝔼, ℙ
 export 𝔼_, ℙ_ # for nicer printing 
 include("operators.jl")

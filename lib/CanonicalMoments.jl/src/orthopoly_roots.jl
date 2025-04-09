@@ -21,8 +21,8 @@ function quadratic_eq_sridhare(coeffs)
     @assert length(coeffs) == 3
     c, b, a = coeffs
     X = similar(coeffs, 2)
-    X[1] = (-b - sign(b)*sqrt(b^2 - 4*a*c)) / (2a)
-    X[2] = (-b + sign(b)*sqrt(b^2 - 4*a*c)) / (2a)
+    X[1] = (-b - sqrt(b^2 - 4*a*c)) / (2a)
+    X[2] = (-b + sqrt(b^2 - 4*a*c)) / (2a)
     X
 end
 
@@ -30,8 +30,8 @@ function quadratic_eq_fagnano(coeffs)
     @assert length(coeffs) == 3
     c, b, a = coeffs
     X = similar(coeffs, 2)
-    X[1] = 2c / (-b + sign(b)*sqrt(b^2 - 4*a*c))
-    X[2] = 2c / (-b - sign(b)*sqrt(b^2 - 4*a*c))
+    X[1] = 2c / (-b + sqrt(b^2 - 4*a*c))
+    X[2] = 2c / (-b - sqrt(b^2 - 4*a*c))
     X
 end
 

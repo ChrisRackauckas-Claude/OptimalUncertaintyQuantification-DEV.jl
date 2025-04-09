@@ -200,8 +200,9 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityOb
     _constraints_map = constraints_map(ouq_sys)
     # We want flat vectors even in multidimensional DM cases: 
     # This may fail if you have a product measure of discrete measures of multiple random varaibles.
-    weight_vars, support_vars = collect(flatten(flatten(weights.(values(_discrete_measure_map))))), collect(flatten(flatten(support.(values(_discrete_measure_map)))))
+    weight_vars, support_vars = extract_decision_vars(_discrete_measure_map)
 
+    # TODO: Modify to use `extract_decision_vars`
     weight_vars_to_jump_dict = add_optim_vars!(optim_model, weight_vars)
     support_vars_to_jump_dict = add_optim_vars!(optim_model, support_vars)
 

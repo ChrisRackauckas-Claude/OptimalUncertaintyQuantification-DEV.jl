@@ -2,8 +2,10 @@ using OrderedCollections
 
 expectation_winkler_problems = OrderedDict()
 expectation_canonical_moments_problems = OrderedDict()
+expectation_canonical_moments_problems_analytic = OrderedDict()
 probability_winkler_problems = OrderedDict()
 probability_canonical_moments_problems = OrderedDict()
+probability_canonical_moments_problems_analytic = OrderedDict()
 expectation_solutions = OrderedDict()
 probability_solutions = OrderedDict()
 
