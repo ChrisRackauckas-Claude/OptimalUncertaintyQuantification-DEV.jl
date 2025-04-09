@@ -192,6 +192,17 @@ function process_expression(expression, ouq_sys::OUQSystem, discrete_measure_map
     return group_names, constituent_random_variables, induced_discrete_measure
 end
 
+function extract_decision_vars(_discrete_measure_map)
+    _vals = values(_discrete_measure_map)
+    _weights = weights.(_vals)
+    _supports = support.(_vals)
+
+    _weights_vars = reduce(vcat, get_variables.(reduce(vcat, _weights; init = Num[])))
+    _supports_vars = reduce(vcat, get_variables.(reduce(vcat, _supports; init = Num[])))
+    # Should be `Num`s not `BasicSymbolic`s
+    wrap.(unique(vcat(_weights_vars, _supports_vars)))
+end
+
 """
     discrete_measure_map(ouq_sys::OUQSystem, reduction_alg::AbstractReductionAlgorithm, oracle_or_symbolic::OracleOrSymbolic)
 

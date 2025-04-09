@@ -4,32 +4,31 @@ using Test
 using JuMP
 using ModelingToolkit
 import ModelingToolkit: get_variables
+
+exportall(SymbolicOUQ)
+
 # Load problems: 
 include(joinpath(@__DIR__, "../../../Problems/all_problems.jl" ))
 
 name = "Flood Q only"
 ouq_sys = expectation_canonical_moments_problems_analytic[name]
+ouq_sys = probability_canonical_moments_problems_analytic[name]
 
 #ouq_prob = OUQProblem(ouq_sys, JuMPModel(), Symbolic()) TODO: 
 oracle_or_symbolic = Symbolic()
 
+
+
 optim_model = JuMP.Model()
 _discrete_measure_map = discrete_measure_map(ouq_sys, ouq_sys.reduction_data, oracle_or_symbolic)
-function extract_decision_vars(_discrete_measure_map)
-    _vals = values(_discrete_measure_map)
-    _weights = weights.(_vals)
-    _supports = support.(_vals)
+_symbolic_decision_vars = extract_decision_vars(_discrete_measure_map)
+optim_to_jump_dict = add_optim_vars!(optim_model, _symbolic_decision_vars)
 
-    _weights_vars = reduce(vcat, get_variables.(reduce(vcat, _weights; init = Num[])))
-    _supports_vars = reduce(vcat, get_variables.(reduce(vcat, _supports; init = Num[])))
-    unique(vcat(_weights_vars, _supports_vars))
-end
+ENV["JULIA_DEBUG"] = SymbolicOUQ
+convert_objective!(optim_model, ouq_sys, ouq_sys.objective, oracle_or_symbolic, optim_to_jump_dict)
 
-@variable(optim_model, x1)
-@constraint(optim_model, abs(x1) <= 1)
-@objective(optim_model, Min, x1)
 
-solver = optimizer_with_attributes(Gurobi.Optimizer, "TimeLimit" => 100, "Presolve" => 0, "OutputFlag" => 0)
+solver = optimizer_with_attributes(Gurobi.Optimizer, "TimeLimit" => 100, "Presolve" => 0)#, "OutputFlag" => 0)
 set_optimizer(optim_model, solver)
 optimize!(optim_model)
 

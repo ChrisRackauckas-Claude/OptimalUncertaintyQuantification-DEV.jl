@@ -176,7 +176,7 @@ end
 function convert_objective!(optim_model, ouq_sys, objective::ExpectationObjective, oracle_or_symbolic::Symbolic, optim_to_jump_dict)
     @debug "Objective: $objective.objective"
     
-    _discrete_measure_map = discrete_measure_map(ouq_sys, ouq_sys.reduction_data, Symbolic())
+    _discrete_measure_map = discrete_measure_map(ouq_sys, ouq_sys.reduction_data, oracle_or_symbolic)
 
     group_names, constituent_random_variables, induced_discrete_measure = process_expression(objective._obj, ouq_sys, _discrete_measure_map, oracle_or_symbolic; ensure_singleton = false)
     
@@ -197,17 +197,16 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityOb
     # JuMP backend is only for WinklerExtremalMeasures
     optim_model = JuMP.Model()
     _discrete_measure_map = discrete_measure_map(ouq_sys, ouq_sys.reduction_data, Symbolic())
-    _constraints_map = constraints_map(ouq_sys)
     # We want flat vectors even in multidimensional DM cases: 
     # This may fail if you have a product measure of discrete measures of multiple random varaibles.
-    weight_vars, support_vars = extract_decision_vars(_discrete_measure_map)
-
-    # TODO: Modify to use `extract_decision_vars`
+    weight_vars, support_vars = collect(flatten(flatten(weights.(values(_discrete_measure_map))))), collect(flatten(flatten(support.(values(_discrete_measure_map))))) # TODO: Modify to use `extract_decision_vars`
+    
     weight_vars_to_jump_dict = add_optim_vars!(optim_model, weight_vars)
     support_vars_to_jump_dict = add_optim_vars!(optim_model, support_vars)
-
+    
     optim_to_jump_dict = merge(weight_vars_to_jump_dict, support_vars_to_jump_dict)
-
+    
+    _constraints_map = constraints_map(ouq_sys)
     for group_name in keys(_constraints_map)
         @debug "Adding constraints for $group_name"
         for constraint in _constraints_map[group_name]
