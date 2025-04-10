@@ -39,6 +39,7 @@ Computes the expected value of the function f with respect to the discrete measu
 function expectation(f, μ::AbstractDiscreteMeasure, send_support_index::Bool = false)
     if send_support_index
         return mapreduce(+, enumerate(support(μ)), weights(μ)) do (i, x), w
+            @show i, x, f(x, i)
             w*f(x, i)
         end
     else

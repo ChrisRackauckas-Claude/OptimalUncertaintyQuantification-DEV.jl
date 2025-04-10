@@ -31,6 +31,7 @@ jobs:
           #- OUQBenchmarks.jl
           - SymbolicOUQ.jl/test/SymbolicOUQTests
           - SymbolicOUQ.jl/test/Solvers/OptimizationBBO_Solver # Include the one with the slash
+          - SymbolicOUQ.jl/test/Solvers/Ipopt_JuMP
           #- SpatialBranchAndBound.jl # moved to separate repo
         version:
           - '1'
@@ -57,7 +58,6 @@ jobs:
         uses: julia-actions/julia-runtest@v1
         with:
           project: "lib/${{ matrix.subdirectory }}"
-          continue-on-error: true
           depwarn: "yes"
       
       - name: "Upload Manifest for ${{ matrix.subdirectory }}"
@@ -71,6 +71,8 @@ jobs:
               'SymbolicOUQ.jl-test-Solvers-OptimizationBBO_Solver' ||
               matrix.subdirectory == 'SymbolicOUQ.jl/test/SymbolicOUQTests' &&
               'SymbolicOUQ.jl-test-SymbolicOUQTests' ||
+              matrix.subdirectory == 'SymbolicOUQ.jl/test/Solvers/Ipopt_JuMP' &&
+              'SymbolicOUQ.jl-test-Solvers-Ipopt_JuMP' ||
               matrix.subdirectory
             }}-${{ matrix.version }}
           path: "lib/${{ matrix.subdirectory }}/Manifest.toml"

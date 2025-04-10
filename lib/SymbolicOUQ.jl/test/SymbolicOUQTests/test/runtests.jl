@@ -22,7 +22,7 @@ for name in keys(expectation_canonical_moments_problems_analytic)
     _discrete_measure_map_cm_analytic = ouq_prob_cm_analytic.debug_info[:_discrete_measure_map]
     #induced_discrete_measure_cm_analytic = ouq_prob_cm_analytic.debug_info[:induced_discrete_measure]
 
-    weights_suports_dict = Dict{Num, Num}()
+    weights_supports_dict = Dict{Num, Num}()
     for group_name in keys(_discrete_measure_map_winkler)
         weights_supports_dict = merge(weights_supports_dict, map_weights_supports_to_canonical_moments(_discrete_measure_map_winkler[group_name], _discrete_measure_map_cm_analytic[group_name]))
     end
