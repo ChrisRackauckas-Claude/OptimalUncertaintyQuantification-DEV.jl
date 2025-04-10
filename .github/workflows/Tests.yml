@@ -70,7 +70,7 @@ jobs:
               matrix.subdirectory == 'SymbolicOUQ.jl/test/Solvers/OptimizationBBO_Solver' &&
               'SymbolicOUQ.jl-test-Solvers-OptimizationBBO_Solver' ||
               matrix.subdirectory == 'SymbolicOUQ.jl/test/SymbolicOUQTests' &&
-              'SymbolicOUQ.jl-test-SymbolicOUQTests'
+              'SymbolicOUQ.jl-test-SymbolicOUQTests' ||
               matrix.subdirectory
             }}-${{ matrix.version }}
           path: "lib/${{ matrix.subdirectory }}/Manifest.toml"
