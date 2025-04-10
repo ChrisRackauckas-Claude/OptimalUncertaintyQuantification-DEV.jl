@@ -1,0 +1,4 @@
+name = "SBAB_Solver"
+uuid = "af8b60b5-029f-4e23-9f52-946b8796684d"
+authors = ["avinashresearch1 <avinash.subramanian.research@gmail.com>"]
+version = "0.1.0"
