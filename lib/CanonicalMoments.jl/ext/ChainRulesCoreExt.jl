@@ -1,7 +1,7 @@
 module ChainRulesCoreExt
 
 using ChainRulesCore
-import CanonicalMoments: _real_square_free_roots, DEFAULT_ROOT_SOLVER
+import CanonicalMoments: simple_real_roots, DEFAULT_ROOT_SOLVER
 
 
 

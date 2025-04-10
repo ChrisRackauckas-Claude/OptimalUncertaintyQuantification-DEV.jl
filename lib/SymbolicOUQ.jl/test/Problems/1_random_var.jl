@@ -21,7 +21,7 @@ ouq_sys_expectation_canonical_moments = OUQSystem(; objective = 𝔼(θ^2), admi
 
 isdefined(Main, :expectation_winkler_problems) && push!(expectation_winkler_problems, "1 random var" => ouq_sys_expectation_winkler)
 isdefined(Main, :expectation_canonical_moments_problems) && push!(expectation_canonical_moments_problems, "1 random var" => ouq_sys_expectation_canonical_moments)
-
+isdefined(Main, :expectation_solutions) && push!(expectation_solutions, "1 random var" => 1.0)
 
 #= ouq_prob = OUQProblem(ouq_sys, JuMPModel(), Symbolic())
 print(ouq_prob.optim_model) =#

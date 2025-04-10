@@ -96,7 +96,7 @@ function convert_objective!(optim_model, ouq_sys, objective::ProbabilityObjectiv
     @debug "Constituent variable group: $constituent_random_variables"
     
     group_name = Symbol(group_names...)
-    support_to_symbolic_on_var_dict = OrderedDict()
+    symbolic_on_var_vec = Num[]
     #support_to_jump_binary_dict = OrderedDict()
 
     # Function takes: condition, random_variable_group, discrete_measure, optim_to_jump_dict, optim_model, group_name from lexical scope
@@ -154,15 +154,19 @@ function convert_objective!(optim_model, ouq_sys, objective::ProbabilityObjectiv
         x = Num[x_Q[3], x_Kₛ[3]] # on9
         =#
 
-        support_to_symbolic_on_var_dict[support(induced_discrete_measure)[i]] = symbolic_on_var
+        # The dictionary below is not necessary if expectation provides us with the support index.
+        #support_to_symbolic_on_var_dict[support(induced_discrete_measure)[i]] = symbolic_on_var # TODO: For canonical moments, these are complicated expressions!
+        push!(symbolic_on_var_vec, symbolic_on_var)
         optim_to_jump_dict[symbolic_on_var] = jump_on_var
     end
+    #@show support_to_symbolic_on_var_dict
 
     # [UPDATE: No use a closure.] First substitute in the support points then replace them with the jump decision variables.
 
     # expectation((support_point_1) -> on1)
     # expectation((support_point_2) -> on2)
-    probability_rule = @rule ℙ(~condition) => expectation((single_support)-> support_to_symbolic_on_var_dict[single_support], induced_discrete_measure)
+    send_support_index = true
+    probability_rule = @rule ℙ(~condition) => expectation((single_support, support_index) -> symbolic_on_var_vec[support_index], induced_discrete_measure, send_support_index)
     reduced_objective = simplify(objective._obj; rewriter = probability_rule)
     
     @debug "Symbolics reduced objective: $reduced_objective"
@@ -170,13 +174,13 @@ function convert_objective!(optim_model, ouq_sys, objective::ProbabilityObjectiv
     
     @debug "JuMP objective: $(jump_objective.lhs)"
     @objective(optim_model, Min, jump_objective.lhs)   
-    return nothing
+    return (; induced_discrete_measure, reduced_objective)
 end
 
 function convert_objective!(optim_model, ouq_sys, objective::ExpectationObjective, oracle_or_symbolic::Symbolic, optim_to_jump_dict)
     @debug "Objective: $objective.objective"
     
-    _discrete_measure_map = discrete_measure_map(ouq_sys, ouq_sys.reduction_data, Symbolic())
+    _discrete_measure_map = discrete_measure_map(ouq_sys, ouq_sys.reduction_data, oracle_or_symbolic)
 
     group_names, constituent_random_variables, induced_discrete_measure = process_expression(objective._obj, ouq_sys, _discrete_measure_map, oracle_or_symbolic; ensure_singleton = false)
     
@@ -186,10 +190,12 @@ function convert_objective!(optim_model, ouq_sys, objective::ExpectationObjectiv
          
     expectation_rule = @rule 𝔼(~f) => expectation((single_support) -> substitute(~f, Dict(constituent_random_variables .=> single_support)), induced_discrete_measure)
     reduced_objective = simplify(objective._obj; rewriter = expectation_rule)
+
     @debug "Symbolics reduced objective: $reduced_objective"
     jump_objective = substitute(reduced_objective ~ 0.0, optim_to_jump_dict)
     @debug "JuMP objective: $(jump_objective.lhs)"
     @objective(optim_model, Min, jump_objective.lhs)
+    return (; induced_discrete_measure, reduced_objective) # For debugging. 
 end
 
 # objective is dispatched on for canonical moment calses. 
@@ -197,16 +203,16 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityOb
     # JuMP backend is only for WinklerExtremalMeasures
     optim_model = JuMP.Model()
     _discrete_measure_map = discrete_measure_map(ouq_sys, ouq_sys.reduction_data, Symbolic())
-    _constraints_map = constraints_map(ouq_sys)
     # We want flat vectors even in multidimensional DM cases: 
     # This may fail if you have a product measure of discrete measures of multiple random varaibles.
-    weight_vars, support_vars = collect(flatten(flatten(weights.(values(_discrete_measure_map))))), collect(flatten(flatten(support.(values(_discrete_measure_map)))))
-
+    weight_vars, support_vars = collect(flatten(flatten(weights.(values(_discrete_measure_map))))), collect(flatten(flatten(support.(values(_discrete_measure_map))))) # TODO: Modify to use `extract_decision_vars`
+    
     weight_vars_to_jump_dict = add_optim_vars!(optim_model, weight_vars)
     support_vars_to_jump_dict = add_optim_vars!(optim_model, support_vars)
-
+    
     optim_to_jump_dict = merge(weight_vars_to_jump_dict, support_vars_to_jump_dict)
-
+    
+    _constraints_map = constraints_map(ouq_sys)
     for group_name in keys(_constraints_map)
         @debug "Adding constraints for $group_name"
         for constraint in _constraints_map[group_name]
@@ -218,9 +224,12 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityOb
         add_weight_constraints!(optim_model, _discrete_measure_map[group_name], optim_to_jump_dict)
     end
     
-    convert_objective!(optim_model, ouq_sys, ouq_sys.objective, oracle_or_symbolic, optim_to_jump_dict)
-       
-    return optim_model
+    (; induced_discrete_measure, reduced_objective) = convert_objective!(optim_model, ouq_sys, ouq_sys.objective, oracle_or_symbolic, optim_to_jump_dict)
+    debug_info = Dict(:induced_discrete_measure => induced_discrete_measure,
+                        :reduced_objective => reduced_objective,
+                        :decision_vars => vcat(weight_vars, support_vars),
+                        :_discrete_measure_map => _discrete_measure_map)
+    return optim_model, debug_info
 end
 
 

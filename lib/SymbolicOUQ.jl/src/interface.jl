@@ -152,6 +152,7 @@ end
 abstract type AbstractOUQProblem end
 struct OUQProblem <: AbstractOUQProblem
     optim_model::Union{OptimizationProblem, JuMP.GenericModel{Float64}}
+    debug_info::Dict{Symbol, Any}
 end
 
 abstract type AbstractOptimizationLanguage end
@@ -163,8 +164,8 @@ struct Oracle <: OracleOrSymbolic end
 struct Symbolic <: OracleOrSymbolic end
 
 function OUQProblem(ouq_sys::OUQSystem, optimization_language::AbstractOptimizationLanguage, oracle_or_symbolic::OracleOrSymbolic; kwargs...)
-    optim_model = construct_optimization_problem(ouq_sys, optimization_language, oracle_or_symbolic; kwargs...)
-    OUQProblem(optim_model)
+    optim_model, debug_info = construct_optimization_problem(ouq_sys, optimization_language, oracle_or_symbolic; kwargs...)
+    OUQProblem(optim_model, debug_info)
 end
 
 """
@@ -187,9 +188,27 @@ function process_expression(expression, ouq_sys::OUQSystem, discrete_measure_map
         induced_discrete_measure = discrete_measure_map[only(group_names)]
     else # Multiple random variables
         induced_discrete_measure = ProductDiscreteMeasure([discrete_measure_map[_group_name] for _group_name in group_names])
-        @warn "Multiple random variables not well tested yet"
+        #@warn "Multiple random variables not well tested yet"
     end  
     return group_names, constituent_random_variables, induced_discrete_measure
+end
+
+function extract_decision_vars(_discrete_measure_map)
+    _vals = values(_discrete_measure_map)
+    _weights = weights.(_vals)
+    _supports = support.(_vals)
+
+    _weights_vars = reduce(vcat, get_variables.(reduce(vcat, _weights; init = Num[])))
+    _supports_vars = reduce(vcat, get_variables.(reduce(vcat, _supports; init = Num[])))
+    # Should be `Num`s not `BasicSymbolic`s
+    wrap.(unique(vcat(_weights_vars, _supports_vars)))
+end
+
+# Note: This only works for discrete measures not product discrete measures. 
+function map_weights_supports_to_canonical_moments(discrete_measure_winkler, discrete_measure_cm)
+    @assert isa(discrete_measure_winkler, DiscreteMeasure) && isa(discrete_measure_cm, DiscreteMeasure) "This function only works for discrete measures not product discrete measures."
+    weights_supports_dict = Dict(reduce(vcat, [discrete_measure_winkler.w, discrete_measure_winkler.x]) .=> reduce(vcat, [discrete_measure_cm.w, discrete_measure_cm.x]))
+    return weights_supports_dict
 end
 
 """

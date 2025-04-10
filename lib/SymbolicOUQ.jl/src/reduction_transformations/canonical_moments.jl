@@ -105,8 +105,13 @@ function construct_optimization_problem(ouq_sys::OUQSystem{ExpectationObjective,
     @named opt_sys = OptimizationSystem(reduced_objective, p_frees_vec, []; kwargs...)
     sys = structural_simplify(opt_sys)
     u0_map = map(v -> 0.5*(ModelingToolkit.getbounds(v)[1] .+ ModelingToolkit.getbounds(v)[2]), unknowns(sys))
-
+    debug_info = Dict(:induced_discrete_measure => induced_discrete_measure, 
+                        :reduced_objective => reduced_objective,
+                        :decision_vars => p_frees_vec,
+                        :_discrete_measure_map => _discrete_measure_map
+                        )
     opt_prob = OptimizationProblem(sys, u0_map, []; kwargs...)
+    return opt_prob, debug_info
 end
 
 function construct_optimization_problem(ouq_sys::OUQSystem{<:ProbabilityObjective, StengerCanonicalMoments}, ::OptimizationModel, ::Symbolic; kwargs...)
@@ -156,5 +161,22 @@ function construct_optimization_problem(ouq_sys::OUQSystem{ExpectationObjective,
 
     opt_f = OptimizationFunction(objective_f, Optimization.AutoForwardDiff(); kwargs...)
     opt_prob = OptimizationProblem(opt_f, _p_frees_cand, (); lb = zeros(total_num_decision_vars), ub = ones(total_num_decision_vars), kwargs...)
-    return opt_prob
+    debug_info = Dict{Symbol, Any}()
+    return opt_prob, debug_info
+end
+
+function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityObjective, ExpectationObjective}, StengerCanonicalMoments}, ::JuMPModel, oracle_or_symbolic::Symbolic; kwargs...)
+    optim_model = JuMP.Model()
+    _discrete_measure_map = discrete_measure_map(ouq_sys, ouq_sys.reduction_data, oracle_or_symbolic)
+    _symbolic_decision_vars = extract_decision_vars(_discrete_measure_map)
+    optim_to_jump_dict = add_optim_vars!(optim_model, _symbolic_decision_vars)
+
+    # Use the Winkler methods: 
+    (; induced_discrete_measure, reduced_objective) = convert_objective!(optim_model, ouq_sys, ouq_sys.objective, oracle_or_symbolic, optim_to_jump_dict) 
+    debug_info = Dict(:induced_discrete_measure => induced_discrete_measure, 
+                        :reduced_objective => reduced_objective,
+                        :decision_vars => _symbolic_decision_vars,
+                        :_discrete_measure_map => _discrete_measure_map
+                        )
+    return optim_model, debug_info
 end

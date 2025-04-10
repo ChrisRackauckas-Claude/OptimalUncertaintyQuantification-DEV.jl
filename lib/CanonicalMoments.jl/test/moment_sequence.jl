@@ -187,35 +187,37 @@ end
 end
 
 @testset "Raw <-> Canonical Moment Maps" begin
-    n = 3
-    m = 2n+1
-    as = (1, 0)
-    bs = (10, 1)
+    ns = (1, 2, 3, 4)
+    for n in ns
+        m = 2n+1
+        as = (1, 0)
+        bs = (10, 1)
 
-    raws_truth = (
-        uniform_raw_moment.(as[1], bs[1], 1:m),
-        beta_raw_moment.(5, 7, 1:m)
-    )
+        raws_truth = (
+            uniform_raw_moment.(as[1], bs[1], 1:m),
+            beta_raw_moment.(5, 7, 1:m)
+        )
 
-    for i in eachindex(as)
-        rms = RawMomentSequence(raws_truth[i], as[i], bs[i])
-        cms = CanonicalMomentSequence(rms)
-    
-        rms_part = RawMomentSequence(raws_truth[i][1:n], as[i], bs[i])
-        dmt = DiscreteMeasureTransform1(rms_part)
+        for i in eachindex(as)
+            rms = RawMomentSequence(raws_truth[i], as[i], bs[i])
+            cms = CanonicalMomentSequence(rms)
         
-        for support_alg in support_algs
-            for weight_alg in weight_algs
-                μ = dmt(moments(cms)[n+1:end]; support_alg, weight_alg)
+            rms_part = RawMomentSequence(raws_truth[i][1:n], as[i], bs[i])
+            dmt = DiscreteMeasureTransform1(rms_part)
             
-                x = support(μ)
-                w = weights(μ)
+            for support_alg in support_algs
+                for weight_alg in weight_algs
+                    μ = dmt(moments(cms)[n+1:end]; support_alg, weight_alg)
+                
+                    x = support(μ)
+                    w = weights(μ)
 
-                @test all(as[i] .≤ x .≤ bs[i])
-                @test sum(w) ≈ 1
-            
-                for (k, truth) = enumerate(raws_truth[i])
-                    expectation(x->x^k, μ) ≈ truth
+                    @test all(as[i] .≤ x .≤ bs[i])
+                    @test sum(w) ≈ 1
+                
+                    for (k, truth) = enumerate(raws_truth[i])
+                        expectation(x->x^k, μ) ≈ truth
+                    end
                 end
             end
         end

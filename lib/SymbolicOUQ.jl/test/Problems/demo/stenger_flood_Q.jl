@@ -28,7 +28,7 @@ ouq_sys = OUQSystem(; objective, admissible_set, reduction_alg = WinklerExtremal
 
 ENV["JULIA_DEBUG"] = "SymbolicOUQ"
 ouq_prob = OUQProblem(ouq_sys, JuMPModel(), Symbolic())
-#print(ouq_prob.optim_model)
+print(ouq_prob.optim_model)
 
 
 using Gurobi, JuMP
@@ -45,6 +45,31 @@ value(ouq_prob.optim_model[:w_Q_1])
 value(ouq_prob.optim_model[:w_Q_2])
 value(ouq_prob.optim_model[:x_Q_1])
 value(ouq_prob.optim_model[:x_Q_2])
+
+#= JuMP model looks like: 
+Min w_Q_1*on1 + w_Q_2*on2
+Subject to
+ in_con_Q1_on - (2.0 + (-0.034768162717021094 * (x_Q_1 ^ 0.6))) = 0
+ in_con_Q1_off - (-2.0000000001 + (0.034768162717021094 * (x_Q_1 ^ 0.6))) = 0
+ in_con_Q2_on - (2.0 + (-0.034768162717021094 * (x_Q_2 ^ 0.6))) = 0
+ in_con_Q2_off - (-2.0000000001 + (0.034768162717021094 * (x_Q_2 ^ 0.6))) = 0
+ w_Q_1 + w_Q_2 = 1
+ w_Q_1*x_Q_1 + w_Q_2*x_Q_2 = 1320.42
+ on1 --> {in_con_Q1_on ≤ 0}
+ on2 --> {in_con_Q2_on ≤ 0}
+ !on1 --> {in_con_Q1_off ≤ 0}
+ !on2 --> {in_con_Q2_off ≤ 0}
+ w_Q_1 ≥ 0
+ w_Q_2 ≥ 0
+ x_Q_1 ≥ 160
+ x_Q_2 ≥ 160
+ w_Q_1 ≤ 1
+ w_Q_2 ≤ 1
+ x_Q_1 ≤ 3580
+ x_Q_2 ≤ 3580
+ on1 binary
+ on2 binary
+=#
  
 
 
