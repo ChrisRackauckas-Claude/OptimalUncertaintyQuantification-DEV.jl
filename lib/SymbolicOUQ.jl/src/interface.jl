@@ -152,6 +152,7 @@ end
 abstract type AbstractOUQProblem end
 struct OUQProblem <: AbstractOUQProblem
     optim_model::Union{OptimizationProblem, JuMP.GenericModel{Float64}}
+    debug_info::Dict{Symbol, Any}
 end
 
 abstract type AbstractOptimizationLanguage end
@@ -163,8 +164,8 @@ struct Oracle <: OracleOrSymbolic end
 struct Symbolic <: OracleOrSymbolic end
 
 function OUQProblem(ouq_sys::OUQSystem, optimization_language::AbstractOptimizationLanguage, oracle_or_symbolic::OracleOrSymbolic; kwargs...)
-    optim_model = construct_optimization_problem(ouq_sys, optimization_language, oracle_or_symbolic; kwargs...)
-    OUQProblem(optim_model)
+    optim_model, debug_info = construct_optimization_problem(ouq_sys, optimization_language, oracle_or_symbolic; kwargs...)
+    OUQProblem(optim_model, debug_info)
 end
 
 """

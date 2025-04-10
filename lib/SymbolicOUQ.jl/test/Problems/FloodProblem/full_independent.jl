@@ -46,6 +46,7 @@ ouq_sys_probability_canonical_moments = OUQSystem(; objective = objective_probab
 
 isdefined(Main, :expectation_winkler_problems) && push!(expectation_winkler_problems, "Flood full independent" => ouq_sys_expectation_winkler)
 isdefined(Main, :expectation_canonical_moments_problems) && push!(expectation_canonical_moments_problems, "Flood full independent" => ouq_sys_expectation_canonical_moments)
+isdefined(Main, :expectation_solutions) && push!(expectation_solutions, "Flood full independent" => 2.51)
 
 isdefined(Main, :probability_winkler_problems) && push!(probability_winkler_problems, "Flood full independent" => ouq_sys_probability_winkler)
 isdefined(Main, :probability_canonical_moments_problems) && push!(probability_canonical_moments_problems, "Flood full independent" => ouq_sys_probability_canonical_moments)

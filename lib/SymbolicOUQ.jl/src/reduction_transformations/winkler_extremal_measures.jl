@@ -174,7 +174,7 @@ function convert_objective!(optim_model, ouq_sys, objective::ProbabilityObjectiv
     
     @debug "JuMP objective: $(jump_objective.lhs)"
     @objective(optim_model, Min, jump_objective.lhs)   
-    return nothing
+    return (; induced_discrete_measure, reduced_objective)
 end
 
 function convert_objective!(optim_model, ouq_sys, objective::ExpectationObjective, oracle_or_symbolic::Symbolic, optim_to_jump_dict)
@@ -190,10 +190,12 @@ function convert_objective!(optim_model, ouq_sys, objective::ExpectationObjectiv
          
     expectation_rule = @rule 𝔼(~f) => expectation((single_support) -> substitute(~f, Dict(constituent_random_variables .=> single_support)), induced_discrete_measure)
     reduced_objective = simplify(objective._obj; rewriter = expectation_rule)
+
     @debug "Symbolics reduced objective: $reduced_objective"
     jump_objective = substitute(reduced_objective ~ 0.0, optim_to_jump_dict)
     @debug "JuMP objective: $(jump_objective.lhs)"
     @objective(optim_model, Min, jump_objective.lhs)
+    return (; induced_discrete_measure, reduced_objective) # For debugging. 
 end
 
 # objective is dispatched on for canonical moment calses. 
@@ -222,9 +224,9 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityOb
         add_weight_constraints!(optim_model, _discrete_measure_map[group_name], optim_to_jump_dict)
     end
     
-    convert_objective!(optim_model, ouq_sys, ouq_sys.objective, oracle_or_symbolic, optim_to_jump_dict)
-       
-    return optim_model
+    (; induced_discrete_measure, reduced_objective) = convert_objective!(optim_model, ouq_sys, ouq_sys.objective, oracle_or_symbolic, optim_to_jump_dict)
+    debug_info = Dict(:induced_discrete_measure => induced_discrete_measure, :reduced_objective => reduced_objective)
+    return optim_model, debug_info
 end
 
 
