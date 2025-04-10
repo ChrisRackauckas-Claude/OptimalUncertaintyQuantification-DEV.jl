@@ -188,7 +188,7 @@ function process_expression(expression, ouq_sys::OUQSystem, discrete_measure_map
         induced_discrete_measure = discrete_measure_map[only(group_names)]
     else # Multiple random variables
         induced_discrete_measure = ProductDiscreteMeasure([discrete_measure_map[_group_name] for _group_name in group_names])
-        @warn "Multiple random variables not well tested yet"
+        #@warn "Multiple random variables not well tested yet"
     end  
     return group_names, constituent_random_variables, induced_discrete_measure
 end

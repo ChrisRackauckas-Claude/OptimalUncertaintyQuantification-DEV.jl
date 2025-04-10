@@ -23,7 +23,6 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Define the standard list of subdirectories
         subdirectory:
           - CanonicalMoments.jl
           - DiscreteMeasures.jl
@@ -32,6 +31,7 @@ jobs:
           - SymbolicOUQ.jl/test/SymbolicOUQTests
           - SymbolicOUQ.jl/test/Solvers/OptimizationBBO_Solver # Include the one with the slash
           - SymbolicOUQ.jl/test/Solvers/Ipopt_JuMP
+          - SymbolicOUQ.jl/test/Solvers/SBAB_Solver
           #- SpatialBranchAndBound.jl # moved to separate repo
         version:
           - '1'
@@ -73,6 +73,8 @@ jobs:
               'SymbolicOUQ.jl-test-SymbolicOUQTests' ||
               matrix.subdirectory == 'SymbolicOUQ.jl/test/Solvers/Ipopt_JuMP' &&
               'SymbolicOUQ.jl-test-Solvers-Ipopt_JuMP' ||
+              matrix.subdirectory == 'SymbolicOUQ.jl/test/Solvers/SBAB_Solver' &&
+              'SymbolicOUQ.jl-test-Solvers-SBAB_Solver' ||
               matrix.subdirectory
             }}-${{ matrix.version }}
           path: "lib/${{ matrix.subdirectory }}/Manifest.toml"

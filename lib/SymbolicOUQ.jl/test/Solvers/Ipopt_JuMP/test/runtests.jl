@@ -6,9 +6,9 @@ using Test
 include(joinpath(@__DIR__, "../../../Problems/all_problems.jl" ))
 
 
-@info "Solving expectation problems with reduction based on Winkler extremal measures"
-solver = optimizer_with_attributes(Ipopt.Optimizer, "print_level" => 0)
+solver = optimizer_with_attributes(Ipopt.Optimizer)#, "print_level" => 0)
 
+@info "Solving expectation problems with reduction based on Winkler extremal measures"
 for (name, ouq_sys) in expectation_winkler_problems
     # Probably should not hoist this: 
     println()
@@ -16,6 +16,7 @@ for (name, ouq_sys) in expectation_winkler_problems
     ouq_prob = OUQProblem(ouq_sys, JuMPModel(), Symbolic())
     set_optimizer(ouq_prob.optim_model, solver)
     try 
+        set_attribute(ouq_prob.optim_model, "max_cpu_time", 60.0)
         optimize!(ouq_prob.optim_model)
         solution_summary(ouq_prob.optim_model)
         _objective_value = objective_value(ouq_prob.optim_model)
@@ -31,7 +32,8 @@ for (name, ouq_sys) in expectation_winkler_problems
     end
 end
 
-@info "Solving probability problems with reduction based on Winkler extremal measures"
+# IPOPT does not support indicator constraints 
+#= @info "Solving probability problems with reduction based on Winkler extremal measures"
 for (name, ouq_sys) in probability_winkler_problems
     # Probably should not hoist this: 
     println()
@@ -39,6 +41,7 @@ for (name, ouq_sys) in probability_winkler_problems
     ouq_prob = OUQProblem(ouq_sys, JuMPModel(), Symbolic())
     set_optimizer(ouq_prob.optim_model, solver)
     try 
+        set_attribute(ouq_prob.optim_model, "max_cpu_time", 60.0)
         optimize!(ouq_prob.optim_model)
         solution_summary(ouq_prob.optim_model)
         _objective_value = objective_value(ouq_prob.optim_model)
@@ -52,7 +55,7 @@ for (name, ouq_sys) in probability_winkler_problems
         @info "Solution of $name failed with Ipopt_JuMP"
         continue
     end
-end
+end =#
 
 @info "Solving expectation problems with reduction based on Canonical Moments with analytic roots - Symbolic form"
 for (name, ouq_sys) in expectation_canonical_moments_problems_analytic
@@ -61,6 +64,7 @@ for (name, ouq_sys) in expectation_canonical_moments_problems_analytic
     ouq_prob = OUQProblem(ouq_sys, JuMPModel(), Symbolic())
     set_optimizer(ouq_prob.optim_model, solver)
     try 
+        set_attribute(ouq_prob.optim_model, "max_cpu_time", 60.0)
         optimize!(ouq_prob.optim_model)
         solution_summary(ouq_prob.optim_model)
         _objective_value = objective_value(ouq_prob.optim_model)
@@ -77,13 +81,14 @@ for (name, ouq_sys) in expectation_canonical_moments_problems_analytic
 end
 
 
-@info "Solving probability problems with reduction based on Canonical Moments with analytic roots - Symbolic form"
+#= @info "Solving probability problems with reduction based on Canonical Moments with analytic roots - Symbolic form"
 for (name, ouq_sys) in probability_canonical_moments_problems_analytic
     println()
     @info "Solving $name with Ipopt"
     ouq_prob = OUQProblem(ouq_sys, JuMPModel(), Symbolic())
     set_optimizer(ouq_prob.optim_model, solver)
     try 
+        set_attribute(ouq_prob.optim_model, "max_cpu_time", 60.0)
         optimize!(ouq_prob.optim_model)
         solution_summary(ouq_prob.optim_model)
         _objective_value = objective_value(ouq_prob.optim_model)
@@ -97,5 +102,5 @@ for (name, ouq_sys) in probability_canonical_moments_problems_analytic
         @info "Solution of $name failed with Ipopt_JuMP"
         continue
     end
-end
+end =#
     
