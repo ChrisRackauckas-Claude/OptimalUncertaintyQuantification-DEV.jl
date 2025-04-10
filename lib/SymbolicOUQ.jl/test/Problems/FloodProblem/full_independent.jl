@@ -40,13 +40,17 @@ objective_probability = ℙ(H ≳ h)
 #ENV["JULIA_DEBUG"] = "SymbolicOUQ"
 ouq_sys_expectation_winkler = OUQSystem(; objective = objective_expectation, admissible_set, reduction_alg = WinklerExtremalMeasures())
 ouq_sys_expectation_canonical_moments = OUQSystem(; objective = objective_expectation, admissible_set, reduction_alg = StengerCanonicalMoments())
+ouq_sys_expectation_canonical_moments_analytic = OUQSystem(; objective = objective_expectation, admissible_set, reduction_alg = StengerCanonicalMoments(; support_alg = PolyRootsSupportAlg(), weight_alg = PolyWeightAlg()))
 
 ouq_sys_probability_winkler = OUQSystem(; objective = objective_probability, admissible_set, reduction_alg = WinklerExtremalMeasures())
 ouq_sys_probability_canonical_moments = OUQSystem(; objective = objective_probability, admissible_set, reduction_alg = StengerCanonicalMoments())
+ouq_sys_probability_canonical_moments_analytic = OUQSystem(; objective = objective_probability, admissible_set, reduction_alg = StengerCanonicalMoments(; support_alg = PolyRootsSupportAlg(), weight_alg = PolyWeightAlg()))
 
 isdefined(Main, :expectation_winkler_problems) && push!(expectation_winkler_problems, "Flood full independent" => ouq_sys_expectation_winkler)
 isdefined(Main, :expectation_canonical_moments_problems) && push!(expectation_canonical_moments_problems, "Flood full independent" => ouq_sys_expectation_canonical_moments)
+isdefined(Main, :expectation_canonical_moments_problems_analytic) && push!(expectation_canonical_moments_problems_analytic, "Flood full independent" => ouq_sys_expectation_canonical_moments_analytic)
 isdefined(Main, :expectation_solutions) && push!(expectation_solutions, "Flood full independent" => 2.51)
 
 isdefined(Main, :probability_winkler_problems) && push!(probability_winkler_problems, "Flood full independent" => ouq_sys_probability_winkler)
 isdefined(Main, :probability_canonical_moments_problems) && push!(probability_canonical_moments_problems, "Flood full independent" => ouq_sys_probability_canonical_moments)
+isdefined(Main, :probability_canonical_moments_problems_analytic) && push!(probability_canonical_moments_problems_analytic, "Flood full independent" => ouq_sys_probability_canonical_moments_analytic)

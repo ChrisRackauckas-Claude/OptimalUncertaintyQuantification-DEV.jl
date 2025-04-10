@@ -29,6 +29,7 @@ jobs:
           - DiscreteMeasures.jl
           - IntervalEigenSolvers.jl
           #- OUQBenchmarks.jl
+          - SymbolicOUQ.jl/test/SymbolicOUQTests
           - SymbolicOUQ.jl/test/Solvers/OptimizationBBO_Solver # Include the one with the slash
           #- SpatialBranchAndBound.jl # moved to separate repo
         version:
@@ -68,6 +69,8 @@ jobs:
             manifest-${{
               matrix.subdirectory == 'SymbolicOUQ.jl/test/Solvers/OptimizationBBO_Solver' &&
               'SymbolicOUQ.jl-test-Solvers-OptimizationBBO_Solver' ||
+              matrix.subdirectory == 'SymbolicOUQ.jl/test/SymbolicOUQTests' &&
+              'SymbolicOUQ.jl-test-SymbolicOUQTests'
               matrix.subdirectory
             }}-${{ matrix.version }}
           path: "lib/${{ matrix.subdirectory }}/Manifest.toml"

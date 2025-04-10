@@ -204,6 +204,13 @@ function extract_decision_vars(_discrete_measure_map)
     wrap.(unique(vcat(_weights_vars, _supports_vars)))
 end
 
+# Note: This only works for discrete measures not product discrete measures. 
+function map_weights_supports_to_canonical_moments(discrete_measure_winkler, discrete_measure_cm)
+    @assert isa(discrete_measure_winkler, DiscreteMeasure) && isa(discrete_measure_cm, DiscreteMeasure) "This function only works for discrete measures not product discrete measures."
+    weights_supports_dict = Dict(reduce(vcat, [discrete_measure_winkler.w, discrete_measure_winkler.x]) .=> reduce(vcat, [discrete_measure_cm.w, discrete_measure_cm.x]))
+    return weights_supports_dict
+end
+
 """
     discrete_measure_map(ouq_sys::OUQSystem, reduction_alg::AbstractReductionAlgorithm, oracle_or_symbolic::OracleOrSymbolic)
 

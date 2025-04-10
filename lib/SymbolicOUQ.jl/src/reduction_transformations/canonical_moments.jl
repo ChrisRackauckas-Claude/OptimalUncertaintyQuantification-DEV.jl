@@ -105,7 +105,11 @@ function construct_optimization_problem(ouq_sys::OUQSystem{ExpectationObjective,
     @named opt_sys = OptimizationSystem(reduced_objective, p_frees_vec, []; kwargs...)
     sys = structural_simplify(opt_sys)
     u0_map = map(v -> 0.5*(ModelingToolkit.getbounds(v)[1] .+ ModelingToolkit.getbounds(v)[2]), unknowns(sys))
-    debug_info = Dict(:induced_discrete_measure => induced_discrete_measure, :reduced_objective => reduced_objective)
+    debug_info = Dict(:induced_discrete_measure => induced_discrete_measure, 
+                        :reduced_objective => reduced_objective,
+                        :decision_vars => p_frees_vec,
+                        :_discrete_measure_map => _discrete_measure_map
+                        )
     opt_prob = OptimizationProblem(sys, u0_map, []; kwargs...)
     return opt_prob, debug_info
 end

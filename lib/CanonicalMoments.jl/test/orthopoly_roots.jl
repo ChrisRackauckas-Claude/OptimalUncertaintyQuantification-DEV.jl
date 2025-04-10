@@ -6,7 +6,7 @@ const CM = CanonicalMoments
     C = coeffs(fromroots(truth))
 
     for f in (quadratic_eq_sridhare, quadratic_eq_fagnano, quadratic_eq_fagnano_mod)
-        @test f(C) ≈ truth
+        @test sort(f(C)) ≈ sort(truth)
     end
 end
 

@@ -225,7 +225,10 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityOb
     end
     
     (; induced_discrete_measure, reduced_objective) = convert_objective!(optim_model, ouq_sys, ouq_sys.objective, oracle_or_symbolic, optim_to_jump_dict)
-    debug_info = Dict(:induced_discrete_measure => induced_discrete_measure, :reduced_objective => reduced_objective)
+    debug_info = Dict(:induced_discrete_measure => induced_discrete_measure,
+                        :reduced_objective => reduced_objective,
+                        :decision_vars => vcat(weight_vars, support_vars),
+                        :_discrete_measure_map => _discrete_measure_map)
     return optim_model, debug_info
 end
 
