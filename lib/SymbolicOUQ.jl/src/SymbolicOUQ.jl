@@ -13,8 +13,8 @@ using Reexport
 # User should not have to depend on CanonicalMoments to use SymbolicOUQ. 
 @reexport using CanonicalMoments: PolyRootsSupportAlg, PolyWeightAlg, EigvalSupportAlg, EigvecWeightAlg
 
-export 𝔼, ℙ
-export 𝔼_, ℙ_ # for nicer printing 
+export 𝔼, ℙ, 𝟙
+export 𝔼_, ℙ_, 𝟙_ # for nicer printing 
 include("operators.jl")
 
 
