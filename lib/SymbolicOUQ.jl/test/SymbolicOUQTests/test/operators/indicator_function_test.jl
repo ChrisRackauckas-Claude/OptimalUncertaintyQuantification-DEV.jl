@@ -59,4 +59,21 @@ symbolic_check = _is_in_domain(x, d)
 subs = Dict(x => 250.0)
 substituted_check = substitute(symbolic_check, subs)
 
+############################
+# Trial 2 : 
+using Symbolics, ModelingToolkit
+using SymbolicOUQ
+using Test
+using DomainSets
+import Symbolics: unwrap
+
+@variables x
+D = UnitBall(2) 
+
+_is_in_domain(val, domain::Domain) = Int(val ∈ domain)# ? 1.0 : 0.0
+@register_symbolic _is_in_domain(x, domain::Domain)
+substitute(_is_in_domain(x, D), Dict(x => [0.5, 0.5]))
+
+indicator_function = IndicatorFunction{Float64}(condition)
+
 
