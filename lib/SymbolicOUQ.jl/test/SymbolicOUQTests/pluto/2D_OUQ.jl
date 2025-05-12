@@ -37,7 +37,7 @@ A probability space is a measure space $(\mathit{\Omega}, \mathcal{F}, \mathbb{P
 
 i. The sample space $\mathit{\Omega}$ is an abstract set of points, called sample points.
 
-ii. The master $\sigma$-algebra $\mathcal{F}$ contains some subsets of $\mathit{\Omega}$, called events.
+ii. The $\sigma$-algebra $\mathcal{F}$ contains some subsets of $\mathit{\Omega}$, called events.
 
 iii. The probability measure $\mathbb{P} : \mathcal{F} \to [0, 1]$ is a finite measure that satisfies $\mathbb{P}(\mathit{\Omega}) = 1$. It assigns a probability to each event.
 
@@ -78,7 +78,7 @@ md"
 - ###### Pair of Real Random Variables, Joint Laws ([1] Definition 8.23.)
 Commonly random variables are grouped together. First, we consider a pair $(h, m)$ that collects the two random variables together. The extension to larger groups is straightforward.
 
-The joint law of the pair $(h, m)$ denoted $\mu_{hm}: \mathcal{B}(\mathbb{R²}) \to [0, 1]$ i.e., $(h,m)$ pushes the distribution $\mathbb{P}$ of probability on the sample space $\mathit{\Omega}$ forward to a distribution $\mu_{h,m}$ of probability on the real plane $\mathbb{R²}$. 
+The joint law of the pair $(h, m)$ denoted $\mu_{hm}: \mathcal{B}(\mathbb{R²}) \to [0, 1]$ i.e., $(h,m)$ pushes the distribution $\mathbb{P}$ of probability on the sample space $\mathit{\Omega}$ forward to a distribution $\mu_{hm}$ of probability on the real plane $\mathbb{R²}$. 
 
 
 - ###### Product Measures ([1] chapter 6.2.)
@@ -88,7 +88,7 @@ Once again consider the two measure spaces associated with $h$ and $m$ $(\mathbb
 $(\mu_{h} \times \mu_{m})(E \times F) = \mu_{h}(E) . \mu_{m}(F) \text{,  for all } E \in \mathcal{B}(\mathbb{R}) \text{ and } F \in \mathcal{B}(\mathbb{R})$ 
 
 - ###### Independence of Real Random Variables ([1] Definition 8.25.)
-Consider a pair $(h, m)$. $h$ and $m$ are independent if and only if the joint law is the product measure.
+Consider a pair $(h, m)$. $h$ and $m$ are independent if and only if the joint law is the product measure. Independence allows the determination of the joint law from marginal laws. In general without independence, marginal laws are not sufficient to determine the joint law. 
 
 The figure below from [1] provides the intuition for integration over a product measure space. 
 
@@ -165,7 +165,23 @@ ouq_sys_problem_1 = OUQSystem(; objective = problem_1_objective, admissible_set,
 md"Product measure of pair composed of random variables each with a law that is a discrete/Dirac measure with a known number of support points. [TODO]" 
 
 # ╔═╡ eb4ade2e-37ba-46bf-85f1-b997d843bf85
-md"- ###### Under The Hood: "
+md"- ###### Under The Hood: 
+
+We use Problem 2 as an opportunity to look under the hood of `SymbolicOUQ.jl`
+"
+
+# ╔═╡ ee679df8-677c-46b9-b709-e7c2658465b2
+begin
+	BMI_upper_condition = 23.0
+	problem_2_objective = ℙ(BMI ≳ BMI_upper_condition)
+	nothing
+end
+
+# ╔═╡ 43917ce3-8ca4-4727-bffa-72f5be07f8e5
+begin
+	ouq_sys_problem_2 = OUQSystem(; objective = problem_2_objective, admissible_set, reduction_alg = WinklerExtremalMeasures())
+	nothing
+end
 
 # ╔═╡ 103d999d-bcf0-4584-b97d-c2fd2b7d61a7
 md"## References: 
@@ -205,5 +221,7 @@ main {
 # ╠═6472673d-f701-4be2-b84e-5ddb18d5d78d
 # ╟─1cf8cb41-893a-4f9b-8701-2b55b419e983
 # ╠═eb4ade2e-37ba-46bf-85f1-b997d843bf85
+# ╠═ee679df8-677c-46b9-b709-e7c2658465b2
+# ╠═43917ce3-8ca4-4727-bffa-72f5be07f8e5
 # ╟─103d999d-bcf0-4584-b97d-c2fd2b7d61a7
 # ╟─cc6f43e8-3eb8-4b93-9af3-7b15576c6c9d

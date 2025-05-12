@@ -13,6 +13,9 @@ probability_solutions = OrderedDict()
 @info "Adding 1 random var"
 include("1_random_var.jl")
 
+@info "Adding BMI"
+include("BMI.jl")
+
 @info "Adding Flood Q_only"
 include("FloodProblem/Q_only.jl")
 
