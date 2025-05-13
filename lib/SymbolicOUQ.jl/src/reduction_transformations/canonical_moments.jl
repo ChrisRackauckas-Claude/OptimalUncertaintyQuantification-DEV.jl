@@ -118,15 +118,27 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:ProbabilityObjectiv
     @error "Probability case not implemented yet"
 end
 
-function construct_optimization_problem(ouq_sys::OUQSystem{ExpectationObjective, StengerCanonicalMoments}, ::OptimizationModel, ::Oracle; kwargs...)
+function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityObjective, ExpectationObjective}, StengerCanonicalMoments}, ::OptimizationModel, ::Oracle; kwargs...)
     _raw_moments_map = raw_moments_map(ouq_sys)
     _p_free_map = p_free_map(ouq_sys)
     _p_frees_vec = reduce(vcat, values(_p_free_map))
     _p_frees_cand = fill(0.5, length(_p_frees_vec))
 
-    group_names = get_group_names(ouq_sys.objective._obj, ouq_sys; ensure_singleton = false)
+    obj_expression = nothing
+    condition = nothing
+    if isa(ouq_sys.objective, ProbabilityObjective)
+        extract_condition_rule = @rule ℙ(~condition) => ~condition
+        condition = simplify(ouq_sys.objective._obj; rewriter = extract_condition_rule)  
+        obj_expression = condition
+    elseif isa(ouq_sys.objective, ExpectationObjective)
+        obj_expression = ouq_sys.objective._obj
+    else
+        error("Objective is not a ProbabilityObjective or ExpectationObjective")
+    end
+
+    group_names = get_group_names(obj_expression, ouq_sys; ensure_singleton = false)
     constituent_random_variables = reduce(vcat, ouq_sys.admissible_set.random_variable_map[group_name] for group_name in group_names)
-    num_groups = length(get_group_names(ouq_sys.objective._obj, ouq_sys; ensure_singleton = false))
+    num_groups = length(group_names)
     num_groups == length(keys(_raw_moments_map)) || error("Objective is not composed of every independent random variable group.")
 
     if num_groups == 1
@@ -146,11 +158,18 @@ function construct_optimization_problem(ouq_sys::OUQSystem{ExpectationObjective,
 
     transform_functors_vec = map(DiscreteMeasureTransform1, values(_raw_moments_map))
 
-    #expectation_rule = @rule 𝔼(~f) => expectation((single_support) -> substitute(~f, Dict(constituent_random_variables .=> single_support)), discrete_measure)
-    extract_f_rule = @rule 𝔼(~f) => (rand_var_vec) -> substitute(~f, Dict(constituent_random_variables .=> rand_var_vec))
+    if isa(ouq_sys.objective, ProbabilityObjective)
+        # TODO: Dispatch on Probability Function approximation here.
+        ouq_obj_f = (rand_var_vec) -> Symbolics.evaluate(condition, Dict(constituent_random_variables .=> rand_var_vec))
+    elseif isa(ouq_sys.objective, ExpectationObjective)
+        #expectation_rule = @rule 𝔼(~f) => expectation((single_support) -> substitute(~f, Dict(constituent_random_variables .=> single_support)), discrete_measure)
+        extract_f_rule = @rule 𝔼(~f) => (rand_var_vec) -> substitute(~f, Dict(constituent_random_variables .=> rand_var_vec))
+        # QN: Will variables always be passed in right order? Should be correct since this order is preserved in getting the induced_discrete_measure.
+        ouq_obj_f = simplify(obj_expression; rewriter = extract_f_rule)
+    else
+        error("Objective is not a ProbabilityObjective or ExpectationObjective")
+    end
 
-    # QN: Will variables always be passed in right order? Should be correct since this order is preserved in getting the induced_discrete_measure.
-    ouq_obj_f = simplify(ouq_sys.objective._obj; rewriter = extract_f_rule)
 
     # Closure for objective function: 
     function objective_f(p_frees_cand, ps) # Functions may be faster than higher order functions    

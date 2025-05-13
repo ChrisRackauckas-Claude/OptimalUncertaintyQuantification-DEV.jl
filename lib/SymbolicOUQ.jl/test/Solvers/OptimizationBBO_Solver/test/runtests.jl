@@ -5,17 +5,19 @@ using Test
 # Load problems: 
 include(joinpath(@__DIR__, "../../../Problems/all_problems.jl" ))
 
-@info "Solving probability problems with reduction based on Winkler extremal measures"
-ouq_sys = probability_winkler_problems["Flood Q only"]
+name = "Flood Q only"
+ouq_sys = probability_canonical_moments_problems[name]
 
+ouq_prob = OUQProblem(ouq_sys, OptimizationModel(), Oracle())
+sol = solve(ouq_prob.optim_model, BBO_adaptive_de_rand_1_bin_radiuslimited(); maxiters = 1000, maxtime = 100.0)
+
+@info "Solving expectation problems with reduction based on Canonical Moments - Oracle form"
+for (name, ouq_sys) in expectation_canonical_moments_problems
     println()
     @info " Solving $name with OptimizationBBO"
-    if name == "Flood full independent"
-        continue # Problem is too difficult FIXME: 
-    end
-    ouq_prob = OUQProblem(ouq_sys, OptimizationModel(), Symbolic())
+    ouq_prob = OUQProblem(ouq_sys, OptimizationModel(), Oracle())
     try 
-        @time sol = solve(ouq_prob.optim_model, BBO_adaptive_de_rand_1_bin_radiuslimited(); maxiters = 10, maxtime = 10.0, progress = true)
+        @time sol = solve(ouq_prob.optim_model, BBO_adaptive_de_rand_1_bin_radiuslimited(); maxiters = 1000, maxtime = 100.0)
         _objective_value = sol.objective 
         if haskey(expectation_solutions, name)
             @test isapprox(_objective_value, expectation_solutions[name], atol = 0.01)
@@ -27,27 +29,7 @@ ouq_sys = probability_winkler_problems["Flood Q only"]
         @info "     Solution of $name failed with OptimizationBBO"
         continue
     end
-
-    # Probably should not hoist this: 
-    solver = optimizer_with_attributes(Gurobi.Optimizer, "TimeLimit" => 100, "Presolve" => 0, "OutputFlag" => 0)
-    println()
-    @info "Solving $name with Gurobi v12"
-    ouq_prob = OUQProblem(ouq_sys, JuMPModel(), Symbolic())
-    set_optimizer(ouq_prob.optim_model, solver)
-    try 
-        optimize!(ouq_prob.optim_model)
-        solution_summary(ouq_prob.optim_model)
-        _objective_value = objective_value(ouq_prob.optim_model)
-        if haskey(probability_solutions, name)
-            @test isapprox(_objective_value, probability_solutions[name], atol = 0.01)
-        end
-        @info "Solution of $name: Objective: $_objective_value"
-    catch e
-        @show e
-        @info "Solution of $name failed with Gurobi_JuMP"
-        continue
-    end
-#end
+end
 
 
 @info "Solving expectation problems with reduction based on Canonical Moments - Oracle form"
