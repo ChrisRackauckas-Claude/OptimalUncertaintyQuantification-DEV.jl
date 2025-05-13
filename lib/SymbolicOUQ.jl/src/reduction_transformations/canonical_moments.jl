@@ -6,6 +6,9 @@ import SymbolicUtils.Rewriters: Chain
 import Symbolics: wrap
 import CanonicalMoments: RawMomentSequence
 
+using SciMLBase
+
+
 
 function get_raw_moment_order(equation::Union{Equation, Inequality}, random_var::Num)
     remove_expectation_rule = @rule 𝔼(~f) => ~f
@@ -118,7 +121,7 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:ProbabilityObjectiv
     @error "Probability case not implemented yet"
 end
 
-function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityObjective, ExpectationObjective}, StengerCanonicalMoments}, ::OptimizationModel, ::Oracle; kwargs...)
+function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityObjective, ExpectationObjective}, StengerCanonicalMoments}, ::OptimizationModel, ::Oracle; adtype::AbstractADType = SciMLBase.NoAD(), kwargs...)
     _raw_moments_map = raw_moments_map(ouq_sys)
     _p_free_map = p_free_map(ouq_sys)
     _p_frees_vec = reduce(vcat, values(_p_free_map))
@@ -178,7 +181,7 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityOb
         expectation(ouq_obj_f, induced_discrete_measure_func(_discrete_measure_vec))
     end
 
-    opt_f = OptimizationFunction(objective_f, Optimization.AutoForwardDiff(); kwargs...)
+    opt_f = OptimizationFunction(objective_f, adtype; kwargs...)
     opt_prob = OptimizationProblem(opt_f, _p_frees_cand, (); lb = zeros(total_num_decision_vars), ub = ones(total_num_decision_vars), kwargs...)
     debug_info = Dict{Symbol, Any}()
     return opt_prob, debug_info
