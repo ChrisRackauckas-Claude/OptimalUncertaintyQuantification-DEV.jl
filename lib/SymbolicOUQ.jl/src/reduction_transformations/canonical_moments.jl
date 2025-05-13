@@ -183,7 +183,11 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityOb
 
     opt_f = OptimizationFunction(objective_f, adtype; kwargs...)
     opt_prob = OptimizationProblem(opt_f, _p_frees_cand, (); lb = zeros(total_num_decision_vars), ub = ones(total_num_decision_vars), kwargs...)
-    debug_info = Dict{Symbol, Any}()
+    debug_info = Dict{Symbol, Any}(
+        :objective_f => objective_f, 
+        :decision_vars => _p_frees_vec,
+        :decision_vars_cand => _p_frees_cand
+    )
     return opt_prob, debug_info
 end
 

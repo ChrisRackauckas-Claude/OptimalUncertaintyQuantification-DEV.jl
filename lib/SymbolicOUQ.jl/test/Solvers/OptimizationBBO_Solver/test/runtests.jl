@@ -5,13 +5,17 @@ using Test
 # Load problems: 
 include(joinpath(@__DIR__, "../../../Problems/all_problems.jl" ))
 
-#= name = "Flood Q only"
-; adtype = ModelingToolkit.AutoForwardDiff()
+name = "Flood full independent"
+#; adtype = ModelingToolkit.AutoForwardDiff()
 ouq_sys = probability_canonical_moments_problems[name]
 
 ouq_prob = OUQProblem(ouq_sys, OptimizationModel(), Oracle())
-sol = solve(ouq_prob.optim_model, BBO_adaptive_de_rand_1_bin_radiuslimited(); maxiters = 5, maxtime = 100.0)
- =#
+sol = solve(ouq_prob.optim_model, BBO_adaptive_de_rand_1_bin_radiuslimited(); maxiters = 50000, maxtime = 50.0, verbose = true)
+
+objective_f = ouq_prob.debug_info[:objective_f]
+start_val = ouq_prob.debug_info[:decision_vars_cand]
+objective_f(start_val, [])
+
 @info "Solving expectation problems with reduction based on Canonical Moments - Oracle form"
 for (name, ouq_sys) in expectation_canonical_moments_problems
     println()

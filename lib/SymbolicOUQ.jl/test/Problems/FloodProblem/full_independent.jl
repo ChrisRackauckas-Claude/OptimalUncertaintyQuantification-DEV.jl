@@ -1,6 +1,7 @@
 using Symbolics, ModelingToolkit
 using SymbolicOUQ
 using Test
+using NaNMath
 
 rand_vars = @random_variables begin
     Independent(Q, bounds = (160.0, 3580.0))
@@ -27,10 +28,11 @@ constraints = [
 
 admissible_set = AdmissibleSet(rand_vars, constraints)
 
-H = (Q/(300*Kₛ*((Zₘ - Zᵥ)/5000)^(0.5)))^(3/5)
+# NaNMMath: 
+H = (Q/(300*Kₛ*NaNMath.sqrt((Zₘ - Zᵥ)/5000)))^(3/5)
+#H = (Q/(300*Kₛ*((Zₘ - Zᵥ)/5000)^(0.5)))^(3/5)
 
 objective_expectation = 𝔼(H)
-
 
 # Design parameter: 
 h = 2.0
