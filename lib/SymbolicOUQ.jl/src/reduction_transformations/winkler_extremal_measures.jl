@@ -232,5 +232,54 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityOb
     return optim_model, debug_info
 end
 
+function get_reduced_symbolic_constraint(constraint::Union{Equation, Inequality}, discrete_measure::Union{DiscreteMeasure, ProductDiscreteMeasure}, random_variable_group::Union{Num, Vector{Num}})
+    @debug "Original constraint: $constraint"
+    @debug "Random variable group: $random_variable_group"
+
+    expectation_rule = @rule 𝔼(~f) => expectation((args) -> substitute(~f, Dict(random_variable_group .=> args)), discrete_measure)
+    reduced_constraint = simplify(constraint; rewriter = expectation_rule)
+    @debug "Symbolics reduced constraint: $reduced_constraint"
+    return reduced_constraint
+end
+
+function construct_optimization_problem(ouq_sys::OUQSystem{<:ProbabilityObjective, WinklerExtremalMeasures}, ::OptimizationModel,  oracle_or_symbolic::Symbolic; kwargs...)
+    @debug "Objective: $objective.objective"
+    objective = ouq_sys.objective
+    extract_condition_rule = @rule ℙ(~condition) => ~condition
+    condition = simplify(objective._obj; rewriter = extract_condition_rule)  
+    _discrete_measure_map = discrete_measure_map(ouq_sys, ouq_sys.reduction_data, oracle_or_symbolic)
+    group_names, constituent_random_variables, induced_discrete_measure = process_expression(condition, ouq_sys, _discrete_measure_map, oracle_or_symbolic; ensure_singleton = false)
+
+    ## In the exact case, we are using the Symbolic.evaluate function 
+    # TODO: Dispatch on Probability Function approximation here. 
+    reduced_objective = expectation((single_support) -> Symbolics.evaluate(condition, Dict(constituent_random_variables .=> single_support)), induced_discrete_measure)
+    @debug "Symbolics reduced objective: $reduced_objective"
+
+    # Constraints: 
+    _constraints_map = constraints_map(ouq_sys)
+    _reduced_constraints = Equation[] # Currently only equalities. Should extend to Inequalities trivially in symbolics, but JuMP requires more work. 
+    for group_name in keys(_constraints_map)
+        @debug "Adding constraints for $group_name"
+        for constraint in _constraints_map[group_name]
+            push!(_reduced_constraints, get_reduced_symbolic_constraint(constraint, _discrete_measure_map[group_name], ouq_sys.admissible_set.random_variable_map[group_name]))
+        end
+    end
+
+    all_constraints = vcat(_reduced_constraints, _weight_constraints)
+
+    _symbolic_decision_vars = extract_decision_vars(_discrete_measure_map)
+    u0_map = map(v -> 0.5*(ModelingToolkit.getbounds(v)[1] .+ ModelingToolkit.getbounds(v)[2]), _symbolic_decision_vars)
+
+    @named opt_sys = OptimizationSystem(reduced_objective, _symbolic_decision_vars, []; constraints = all_constraints)
+    sys = structural_simplify(opt_sys)
+    opt_prob = OptimizationProblem(sys, u0_map, []; kwargs...)
+
+    debug_info = Dict(:induced_discrete_measure => induced_discrete_measure,
+                :reduced_objective => reduced_objective,
+                :decision_vars => _symbolic_decision_vars,
+                :_discrete_measure_map => _discrete_measure_map)
+    return optim_prob, debug_info
+end
+
 
 

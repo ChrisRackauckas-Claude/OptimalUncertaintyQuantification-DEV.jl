@@ -13,7 +13,9 @@ name = "BMI"
 ouq_sys = probability_winkler_problems[name]
 ENV["JULIA_DEBUG"] = "all"
 
-objective = ouq_sys.objective
+
+
+
 
 # First do symbolic form with probabilistic objective functions: 
 extract_condition_rule = @rule ℙ(~condition) => ~condition
@@ -21,35 +23,16 @@ condition = simplify(objective._obj; rewriter = extract_condition_rule)
 
 # Symbolics.evaluate(condition, Dict(constituent_random_variables .=> <values>)
 # gives the result of the indicator function 
-@debug "Objective: $objective.objective"
 
 oracle_or_symbolic = Symbolic()
 _discrete_measure_map = discrete_measure_map(ouq_sys, ouq_sys.reduction_data, oracle_or_symbolic)
 group_names, constituent_random_variables, induced_discrete_measure = process_expression(condition, ouq_sys, _discrete_measure_map, oracle_or_symbolic; ensure_singleton = false)
 
-## In the exact case, we are using the Symbolic.evaluate function 
-reduced_objective = expectation((single_support) -> Symbolics.evaluate(condition, Dict(constituent_random_variables .=> single_support)), induced_discrete_measure)
-@debug "Symbolics reduced objective: $reduced_objective"
 
-# Constraints: 
-_constraints_map = constraints_map(ouq_sys)
-_reduced_constraints = Equation[] # Currently only equalities. Should extend to Inequalities trivially in symbolics, but JuMP requires more work. 
-for group_name in keys(_constraints_map)
-    @debug "Adding constraints for $group_name"
-    for constraint in _constraints_map[group_name]
-        push!(_reduced_constraints, get_reduced_symbolic_constraint(constraint, _discrete_measure_map[group_name], ouq_sys.admissible_set.random_variable_map[group_name]))
-    end
-end
 
-function get_reduced_symbolic_constraint(constraint::Union{Equation, Inequality}, discrete_measure::Union{DiscreteMeasure, ProductDiscreteMeasure}, random_variable_group::Union{Num, Vector{Num}})
-    @debug "Original constraint: $constraint"
-    @debug "Random variable group: $random_variable_group"
 
-    expectation_rule = @rule 𝔼(~f) => expectation((args) -> substitute(~f, Dict(random_variable_group .=> args)), discrete_measure)
-    reduced_constraint = simplify(constraint; rewriter = expectation_rule)
-    @debug "Symbolics reduced constraint: $reduced_constraint"
-    return reduced_constraint
-end
+
+
 
 # Weights constraints: 
 _weight_constraints = Equation[]
@@ -58,14 +41,11 @@ for group_name in keys(_discrete_measure_map)
     push!(_weight_constraints, sum(weights(_discrete_measure_map[group_name])) ~ 1.0)
 end
 
-_symbolic_decision_vars = extract_decision_vars(_discrete_measure_map)
+all_constraints = vcat(_reduced_constraints, _weight_constraints)
 
-debug_info = Dict(:induced_discrete_measure => induced_discrete_measure,
-                :reduced_objective => reduced_objective,
-                :decision_vars => _symbolic_decision_vars,
-                :_discrete_measure_map => _discrete_measure_map)
 
-return optim_model, debug_info
+
+
 
 
 
@@ -193,8 +173,7 @@ Int(res)
 # No it defines an inequality, it is nicer to do with domain sets. 
 
 
-function construct_optimization_problem(ouq_sys::OUQSystem{<:ProbabilityObjective, WinklerExtremalMeasures}, ::OptimizationModel, ::Symbolic; kwargs...)
-end
+
 
 @debug "Objective: $objective.objective"
     
