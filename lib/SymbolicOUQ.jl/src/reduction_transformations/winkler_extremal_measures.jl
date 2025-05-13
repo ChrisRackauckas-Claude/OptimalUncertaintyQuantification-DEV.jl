@@ -265,6 +265,13 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:ProbabilityObjectiv
         end
     end
 
+    # Weights constraints: 
+    _weight_constraints = Equation[]
+    for group_name in keys(_discrete_measure_map)
+        @debug "Adding weight constraints for $group_name"
+        push!(_weight_constraints, sum(weights(_discrete_measure_map[group_name])) ~ 1.0)
+    end
+
     all_constraints = vcat(_reduced_constraints, _weight_constraints)
 
     _symbolic_decision_vars = extract_decision_vars(_discrete_measure_map)
@@ -272,13 +279,13 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:ProbabilityObjectiv
 
     @named opt_sys = OptimizationSystem(reduced_objective, _symbolic_decision_vars, []; constraints = all_constraints)
     sys = structural_simplify(opt_sys)
-    opt_prob = OptimizationProblem(sys, u0_map, []; kwargs...)
+    opt_prob = OptimizationProblem(sys, u0_map, [];  cons_j=true, cons_h=true, grad = true, hess = true, kwargs...)
 
     debug_info = Dict(:induced_discrete_measure => induced_discrete_measure,
                 :reduced_objective => reduced_objective,
                 :decision_vars => _symbolic_decision_vars,
                 :_discrete_measure_map => _discrete_measure_map)
-    return optim_prob, debug_info
+    return opt_prob, debug_info
 end
 
 

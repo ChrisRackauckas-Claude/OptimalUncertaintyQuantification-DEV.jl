@@ -34,12 +34,7 @@ group_names, constituent_random_variables, induced_discrete_measure = process_ex
 
 
 
-# Weights constraints: 
-_weight_constraints = Equation[]
-for group_name in keys(_discrete_measure_map)
-    @debug "Adding weight constraints for $group_name"
-    push!(_weight_constraints, sum(weights(_discrete_measure_map[group_name])) ~ 1.0)
-end
+
 
 all_constraints = vcat(_reduced_constraints, _weight_constraints)
 
