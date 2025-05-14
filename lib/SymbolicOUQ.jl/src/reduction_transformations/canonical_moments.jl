@@ -135,16 +135,24 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityOb
     # So I substitute it right away, so OptimizationProblem does not know there are parameters.
     # This is only for the oracle case. 
     # And we only have the oracle case for canonical moments. 
+    paramsdefs_map = Dict(k => ModelingToolkit.getdefault(k) for k in ouq_sys.parameters)
+    if !isa(parammap, SciMLBase.NullParameters)
+        parammap = merge(paramsdefs_map, parammap)
+    else
+        parammap = paramsdefs_map
+    end
 
     if isa(ouq_sys.objective, ProbabilityObjective)
         extract_condition_rule = @rule ℙ(~condition) => ~condition
-        condition = simplify(ouq_sys.objective._obj; rewriter = extract_condition_rule)  
-        obj_expression = substitute(condition, parammap) # See note above
+        condition = substitute(simplify(ouq_sys.objective._obj; rewriter = extract_condition_rule), parammap)  
+        obj_expression = condition # See note above
     elseif isa(ouq_sys.objective, ExpectationObjective)
         obj_expression = substitute(ouq_sys.objective._obj, parammap)
     else
         error("Objective is not a ProbabilityObjective or ExpectationObjective")
     end
+
+    Main._deb_1 = (; obj_expression, parammap)
 
     group_names = get_group_names(obj_expression, ouq_sys; ensure_singleton = false)
     constituent_random_variables = reduce(vcat, ouq_sys.admissible_set.random_variable_map[group_name] for group_name in group_names)

@@ -166,7 +166,7 @@ abstract type OracleOrSymbolic end
 struct Oracle <: OracleOrSymbolic end
 struct Symbolic <: OracleOrSymbolic end
 
-function OUQProblem(ouq_sys::OUQSystem, parammap = SciMLBase.NullParameters(), optimization_language::AbstractOptimizationLanguage, oracle_or_symbolic::OracleOrSymbolic; kwargs...)
+function OUQProblem(ouq_sys::OUQSystem, optimization_language::AbstractOptimizationLanguage, oracle_or_symbolic::OracleOrSymbolic; parammap = SciMLBase.NullParameters(), kwargs...)
     optim_model, debug_info = construct_optimization_problem(ouq_sys, parammap, optimization_language, oracle_or_symbolic; kwargs...)
     OUQProblem(optim_model, debug_info)
 end
