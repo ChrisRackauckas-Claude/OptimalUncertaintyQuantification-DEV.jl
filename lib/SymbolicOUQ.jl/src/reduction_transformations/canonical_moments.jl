@@ -89,7 +89,7 @@ function discrete_measure_map(ouq_sys::OUQSystem, reduction_alg::StengerCanonica
     return transformed_discrete_measure_map
 end
 
-function construct_optimization_problem(ouq_sys::OUQSystem{ExpectationObjective, StengerCanonicalMoments}, ::OptimizationModel, oracle_or_symbolic::Symbolic; kwargs...)
+function construct_optimization_problem(ouq_sys::OUQSystem{ExpectationObjective, StengerCanonicalMoments}, parammap, ::OptimizationModel, oracle_or_symbolic::Symbolic; kwargs...)
     objective = ouq_sys.objective
     p_frees_vec = reduce(vcat, values(p_free_map(ouq_sys)))
     # Somewhat repetitive code: 
@@ -105,7 +105,7 @@ function construct_optimization_problem(ouq_sys::OUQSystem{ExpectationObjective,
     expectation_rule = @rule 𝔼(~f) => expectation((single_support) -> substitute(~f, Dict(constituent_random_variables .=> single_support)), induced_discrete_measure)
     reduced_objective = simplify(objective._obj; rewriter = expectation_rule)
     @debug "Symbolics reduced objective: $reduced_objective"
-    @named opt_sys = OptimizationSystem(reduced_objective, p_frees_vec, []; kwargs...)
+    @named opt_sys = OptimizationSystem(reduced_objective, p_frees_vec, ouq_sys.parameters; kwargs...)
     sys = structural_simplify(opt_sys)
     u0_map = map(v -> 0.5*(ModelingToolkit.getbounds(v)[1] .+ ModelingToolkit.getbounds(v)[2]), unknowns(sys))
     debug_info = Dict(:induced_discrete_measure => induced_discrete_measure, 
@@ -113,28 +113,35 @@ function construct_optimization_problem(ouq_sys::OUQSystem{ExpectationObjective,
                         :decision_vars => p_frees_vec,
                         :_discrete_measure_map => _discrete_measure_map
                         )
-    opt_prob = OptimizationProblem(sys, u0_map, []; kwargs...)
+
+    opt_prob = OptimizationProblem(sys, u0_map, parammap; kwargs...)
     return opt_prob, debug_info
 end
 
-function construct_optimization_problem(ouq_sys::OUQSystem{<:ProbabilityObjective, StengerCanonicalMoments}, ::OptimizationModel, ::Symbolic; kwargs...)
+function construct_optimization_problem(ouq_sys::OUQSystem{<:ProbabilityObjective, StengerCanonicalMoments}, parammap, ::OptimizationModel, ::Symbolic; kwargs...)
     @error "Probability case not implemented yet"
+    # This was not very promising, so probably wont do it. 
 end
 
-function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityObjective, ExpectationObjective}, StengerCanonicalMoments}, ::OptimizationModel, ::Oracle; adtype::AbstractADType = SciMLBase.NoAD(), kwargs...)
+function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityObjective, ExpectationObjective}, StengerCanonicalMoments}, parammap, ::OptimizationModel, ::Oracle; adtype::AbstractADType = SciMLBase.NoAD(), kwargs...)
     _raw_moments_map = raw_moments_map(ouq_sys)
     _p_free_map = p_free_map(ouq_sys)
     _p_frees_vec = reduce(vcat, values(_p_free_map))
     _p_frees_cand = fill(0.5, length(_p_frees_vec))
 
-    obj_expression = nothing
-    condition = nothing
+
+    # Note: The parammap substitution is written for efficiency and does not fully follow the spirit of OptimizationProblem.
+    # The idea is by the time we get here, we assume the parammap is already final
+    # So I substitute it right away, so OptimizationProblem does not know there are parameters.
+    # This is only for the oracle case. 
+    # And we only have the oracle case for canonical moments. 
+
     if isa(ouq_sys.objective, ProbabilityObjective)
         extract_condition_rule = @rule ℙ(~condition) => ~condition
         condition = simplify(ouq_sys.objective._obj; rewriter = extract_condition_rule)  
-        obj_expression = condition
+        obj_expression = substitute(condition, parammap) # See note above
     elseif isa(ouq_sys.objective, ExpectationObjective)
-        obj_expression = ouq_sys.objective._obj
+        obj_expression = substitute(ouq_sys.objective._obj, parammap)
     else
         error("Objective is not a ProbabilityObjective or ExpectationObjective")
     end
@@ -191,7 +198,10 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityOb
     return opt_prob, debug_info
 end
 
-function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityObjective, ExpectationObjective}, StengerCanonicalMoments}, ::JuMPModel, oracle_or_symbolic::Symbolic; kwargs...)
+function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityObjective, ExpectationObjective}, StengerCanonicalMoments}, parammap, ::JuMPModel, oracle_or_symbolic::Symbolic; kwargs...)
+    if !isa(parammap, SciMLBase.NullParameters)
+        error("Parameter map not supported for JuMPModel")
+    end
     optim_model = JuMP.Model()
     _discrete_measure_map = discrete_measure_map(ouq_sys, ouq_sys.reduction_data, oracle_or_symbolic)
     _symbolic_decision_vars = extract_decision_vars(_discrete_measure_map)

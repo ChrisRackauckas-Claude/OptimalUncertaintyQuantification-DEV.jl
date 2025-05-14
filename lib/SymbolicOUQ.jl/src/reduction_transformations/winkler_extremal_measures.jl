@@ -199,7 +199,10 @@ function convert_objective!(optim_model, ouq_sys, objective::ExpectationObjectiv
 end
 
 # objective is dispatched on for canonical moment calses. 
-function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityObjective, ExpectationObjective}, WinklerExtremalMeasures}, ::JuMPModel, oracle_or_symbolic::Symbolic; kwargs...)
+function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityObjective, ExpectationObjective}, WinklerExtremalMeasures}, parammap, ::JuMPModel, oracle_or_symbolic::Symbolic; kwargs...)
+    if !isa(parammap, SciMLBase.NullParameters)
+        error("Parameter map not supported for JuMPModel")
+    end
     # JuMP backend is only for WinklerExtremalMeasures
     optim_model = JuMP.Model()
     _discrete_measure_map = discrete_measure_map(ouq_sys, ouq_sys.reduction_data, Symbolic())
@@ -242,7 +245,7 @@ function get_reduced_symbolic_constraint(constraint::Union{Equation, Inequality}
     return reduced_constraint
 end
 
-function construct_optimization_problem(ouq_sys::OUQSystem{<:ProbabilityObjective, WinklerExtremalMeasures}, ::OptimizationModel,  oracle_or_symbolic::Symbolic; kwargs...)
+function construct_optimization_problem(ouq_sys::OUQSystem{<:ProbabilityObjective, WinklerExtremalMeasures}, parammap, ::OptimizationModel,  oracle_or_symbolic::Symbolic; kwargs...)
     @debug "Objective: $objective.objective"
     objective = ouq_sys.objective
     extract_condition_rule = @rule ℙ(~condition) => ~condition
@@ -277,9 +280,9 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:ProbabilityObjectiv
     _symbolic_decision_vars = extract_decision_vars(_discrete_measure_map)
     u0_map = map(v -> 0.5*(ModelingToolkit.getbounds(v)[1] .+ ModelingToolkit.getbounds(v)[2]), _symbolic_decision_vars)
 
-    @named opt_sys = OptimizationSystem(reduced_objective, _symbolic_decision_vars, []; constraints = all_constraints)
+    @named opt_sys = OptimizationSystem(reduced_objective, _symbolic_decision_vars, ouq_sys.parameters; constraints = all_constraints)
     sys = structural_simplify(opt_sys)
-    opt_prob = OptimizationProblem(sys, u0_map, [];  cons_j=true, cons_h=true, grad = true, hess = true, kwargs...)
+    opt_prob = OptimizationProblem(sys, u0_map, parammap;  cons_j=true, cons_h=true, grad = true, hess = true, kwargs...)
 
     debug_info = Dict(:induced_discrete_measure => induced_discrete_measure,
                 :reduced_objective => reduced_objective,

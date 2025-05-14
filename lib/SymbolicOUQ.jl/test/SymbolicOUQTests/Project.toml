@@ -22,7 +22,7 @@ Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [sources]
 DiscreteMeasures = {path = "../../../DiscreteMeasures.jl"}
-SmoothApproximations = {url = "git@github.com:joshday/SmoothApproximations.jl.git"}
+SmoothApproximations = {url = "https://github.com/joshday/SmoothApproximations.jl"}
 SymbolicOUQ = {path = "../../../SymbolicOUQ.jl"}
 
 [compat]

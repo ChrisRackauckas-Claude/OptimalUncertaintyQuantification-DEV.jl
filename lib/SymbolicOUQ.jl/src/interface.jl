@@ -114,7 +114,7 @@ struct OUQSystem{A <: ObjectiveType, B <: AbstractReductionAlgorithm, P} <: Abst
     function OUQSystem(; objective, admissible_set, reduction_alg::B, parameters = SciMLBase.NullParameters()) where {B}
         reduction_data = ReductionData(admissible_set, reduction_alg) # Note: reduction_data is the populated reduction_alg. 
         objective = process_objective(objective)
-        new{typeof(objective), B, P}(objective, admissible_set, reduction_data, parameters)
+        new{typeof(objective), B, typeof(parameters)}(objective, admissible_set, reduction_data, parameters)
     end
 end
 
@@ -166,8 +166,8 @@ abstract type OracleOrSymbolic end
 struct Oracle <: OracleOrSymbolic end
 struct Symbolic <: OracleOrSymbolic end
 
-function OUQProblem(ouq_sys::OUQSystem, optimization_language::AbstractOptimizationLanguage, oracle_or_symbolic::OracleOrSymbolic; kwargs...)
-    optim_model, debug_info = construct_optimization_problem(ouq_sys, optimization_language, oracle_or_symbolic; kwargs...)
+function OUQProblem(ouq_sys::OUQSystem, parammap = SciMLBase.NullParameters(), optimization_language::AbstractOptimizationLanguage, oracle_or_symbolic::OracleOrSymbolic; kwargs...)
+    optim_model, debug_info = construct_optimization_problem(ouq_sys, parammap, optimization_language, oracle_or_symbolic; kwargs...)
     OUQProblem(optim_model, debug_info)
 end
 
