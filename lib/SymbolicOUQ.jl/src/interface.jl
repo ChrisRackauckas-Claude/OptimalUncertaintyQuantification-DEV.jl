@@ -1,3 +1,5 @@
+using SciMLBase
+
 macro random_variables(block)
     lines = block isa Expr && block.head === :block ? block.args : [block]
     Base.remove_linenums!(block)
@@ -104,14 +106,15 @@ function process_objective(objective::Union{Num, SymbolicUtils.BasicSymbolic})
 end
 
 abstract type AbstractOUQSystem end
-struct OUQSystem{A <: ObjectiveType, B <: AbstractReductionAlgorithm} <: AbstractOUQSystem
+struct OUQSystem{A <: ObjectiveType, B <: AbstractReductionAlgorithm, P} <: AbstractOUQSystem
     objective::A
     admissible_set::AdmissibleSet
     reduction_data::B
-    function OUQSystem(; objective, admissible_set, reduction_alg::B) where {B}
+    parameters::P
+    function OUQSystem(; objective, admissible_set, reduction_alg::B, parameters = SciMLBase.NullParameters()) where {B}
         reduction_data = ReductionData(admissible_set, reduction_alg) # Note: reduction_data is the populated reduction_alg. 
         objective = process_objective(objective)
-        new{typeof(objective), B}(objective, admissible_set, reduction_data)
+        new{typeof(objective), B, P}(objective, admissible_set, reduction_data, parameters)
     end
 end
 
