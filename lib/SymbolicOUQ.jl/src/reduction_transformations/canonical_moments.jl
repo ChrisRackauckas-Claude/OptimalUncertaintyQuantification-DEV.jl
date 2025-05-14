@@ -152,7 +152,7 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityOb
         error("Objective is not a ProbabilityObjective or ExpectationObjective")
     end
 
-    Main._deb_1 = (; obj_expression, parammap)
+    #Main._deb_1 = (; obj_expression, parammap)
 
     group_names = get_group_names(obj_expression, ouq_sys; ensure_singleton = false)
     constituent_random_variables = reduce(vcat, ouq_sys.admissible_set.random_variable_map[group_name] for group_name in group_names)
