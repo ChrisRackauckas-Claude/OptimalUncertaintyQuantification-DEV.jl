@@ -135,7 +135,7 @@ function get_group_name(var, ouq_sys::OUQSystem)
     return get_group_name(var, ouq_sys.admissible_set)
 end
 
-function get_group_names(expression, admissible_set::AdmissibleSet; ensure_singleton=true)
+function get_ordered_group_names(expression, admissible_set::AdmissibleSet; ensure_singleton=true, ensure_all = false)
     if ensure_singleton
         vars = get_variables(expression)
         @assert length(vars) == 1 "Expression $expression has multiple random variables $vars. Disable `ensure_singleton` if this is intended."
@@ -143,12 +143,24 @@ function get_group_names(expression, admissible_set::AdmissibleSet; ensure_singl
     else
         vars = get_variables(expression)
         @debug "Expression $expression has multiple random variables $vars"
-        return unique([get_group_name(var, admissible_set) for var in vars])
+        unordered_group_names = Set([get_group_name(var, admissible_set) for var in vars])
+        if ensure_all
+            @assert isequal(unordered_group_names, Set(keys(admissible_set.random_variable_map))) "Expression $expression does not depend on all random variables in the admissible set."
+            return keys(admissible_set.random_variable_map)
+        else
+            return [_group_name for _group_name in keys(admissible_set.random_variable_map) if _group_name in unordered_group_names]
+        end
     end
 end
-# Given an expression (function or equation involving random variables), get the names of all the groups of random variables it depends on:
-function get_group_names(expression, ouq_sys::OUQSystem; ensure_singleton=true)
-    return get_group_names(expression, ouq_sys.admissible_set; ensure_singleton)
+"""
+    get_ordered_group_names(expression, ouq_sys::OUQSystem; ensure_singleton=true)
+Given an expression (function or equation involving random variables), get the names of all the groups of random variables it depends on. 
+The order should be the same as that of `ouq_sys.admissible_set.random_variable_map`
+- `ensure_singleton`: If true, the expression is expected to depend on a single random variable and the output is a vector of length 1. 
+- `ensure_all`: If true, the expression is expected to depend on all the random variables in the admissible set and the output is a vector of the same length as `ouq_sys.admissible_set.random_variable_map`. 
+"""
+function get_ordered_group_names(expression, ouq_sys::OUQSystem; ensure_singleton=true, ensure_all = false)
+    return get_ordered_group_names(expression, ouq_sys.admissible_set; ensure_singleton, ensure_all)
 end
 
 # Contains the reduced OUQ Problem
@@ -172,26 +184,28 @@ function OUQProblem(ouq_sys::OUQSystem, optimization_language::AbstractOptimizat
 end
 
 """
-    process_expression(expression, ouq_sys::OUQSystem, discrete_measure_map::OrderedDict{Symbol, DiscreteMeasure}; ensure_singleton=true)
+    process_expression(expression, ouq_sys::OUQSystem, discrete_measure_map::OrderedDict{Symbol, DiscreteMeasure}; ensure_singleton=true, ensure_all = false)
 
 Given an expression involving one or more random variables, return the following: 
 - `group_names`: The names of all the random variable groups the expression is composed of.
 - `constituent_random_variables`: A vector of all the random variables the expression is composed of.
-- `induced_discrete_measure`: This is the discrete measure induced by the `constituent_random_variables`. 
+- `induced_discrete_measure`: This is the discrete measure induced by the `constituent_random_variables`.
 If the expression is composed of a single random variable, a `DiscreteMeasure` is returned. 
-If the expression is composed of multiple random variables, a `ProductDiscreteMeasure` is returned.
+If the expression is composed of multiple random variables, this is the joint law and due to mutual independence of groups, a `ProductDiscreteMeasure` is returned.
+- `ensure_singleton`: If true, the expression is expected to depend on a single random variable and the output is a vector of length 1. 
+- `ensure_all`: If true, the expression is expected to depend on all the random variables in the admissible set and the output is a vector of the same length as `ouq_sys.admissible_set.random_variable_map`. 
 The Lebesgue integral of the expression is taken with respect to this `induced_discrete_measure`.
 """ # Only symbolic because oracle form needs more performant version. 
-function process_expression(expression, ouq_sys::OUQSystem, discrete_measure_map::OrderedDict{Symbol, DiscreteMeasure}, ::Symbolic; ensure_singleton = false)
+function process_expression(expression, ouq_sys::OUQSystem, discrete_measure_map::OrderedDict{Symbol, DiscreteMeasure}, ::Symbolic; ensure_singleton = false, ensure_all = false)
     @debug "Processing expression: $expression"
-    group_names = get_group_names(expression, ouq_sys; ensure_singleton)
+    group_names = get_ordered_group_names(expression, ouq_sys; ensure_singleton, ensure_all)
+    # Since group_names is ordered constituent random variables is also ordered. 
     constituent_random_variables = reduce(vcat, ouq_sys.admissible_set.random_variable_map[group_name] for group_name in group_names)
     @debug "Constituent random variables: $constituent_random_variables"
     if length(group_names) == 1 # Single random variable
         induced_discrete_measure = discrete_measure_map[only(group_names)]
     else # Multiple random variables
         induced_discrete_measure = ProductDiscreteMeasure([discrete_measure_map[_group_name] for _group_name in group_names])
-        #@warn "Multiple random variables not well tested yet"
     end  
     return group_names, constituent_random_variables, induced_discrete_measure
 end

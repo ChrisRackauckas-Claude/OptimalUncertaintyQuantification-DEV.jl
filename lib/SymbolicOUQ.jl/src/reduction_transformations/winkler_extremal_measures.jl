@@ -91,7 +91,7 @@ function convert_objective!(optim_model, ouq_sys, objective::ProbabilityObjectiv
 
     _discrete_measure_map = discrete_measure_map(ouq_sys, ouq_sys.reduction_data, oracle_or_symbolic)
 
-    group_names, constituent_random_variables, induced_discrete_measure = process_expression(condition, ouq_sys, _discrete_measure_map, oracle_or_symbolic; ensure_singleton = false)
+    group_names, constituent_random_variables, induced_discrete_measure = process_expression(condition, ouq_sys, _discrete_measure_map, oracle_or_symbolic; ensure_singleton = false, ensure_all = true)
     @debug "Group names: $group_names"
     @debug "Constituent variable group: $constituent_random_variables"
     
@@ -182,7 +182,7 @@ function convert_objective!(optim_model, ouq_sys, objective::ExpectationObjectiv
     
     _discrete_measure_map = discrete_measure_map(ouq_sys, ouq_sys.reduction_data, oracle_or_symbolic)
 
-    group_names, constituent_random_variables, induced_discrete_measure = process_expression(objective._obj, ouq_sys, _discrete_measure_map, oracle_or_symbolic; ensure_singleton = false)
+    group_names, constituent_random_variables, induced_discrete_measure = process_expression(objective._obj, ouq_sys, _discrete_measure_map, oracle_or_symbolic; ensure_singleton = false, ensure_all = true)
     
     @debug "Group names: $group_names"
     @debug "Constituent variable group: $constituent_random_variables"
@@ -251,7 +251,7 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:ProbabilityObjectiv
     extract_condition_rule = @rule ℙ(~condition) => ~condition
     condition = simplify(objective._obj; rewriter = extract_condition_rule)  
     _discrete_measure_map = discrete_measure_map(ouq_sys, ouq_sys.reduction_data, oracle_or_symbolic)
-    group_names, constituent_random_variables, induced_discrete_measure = process_expression(condition, ouq_sys, _discrete_measure_map, oracle_or_symbolic; ensure_singleton = false)
+    group_names, constituent_random_variables, induced_discrete_measure = process_expression(condition, ouq_sys, _discrete_measure_map, oracle_or_symbolic; ensure_singleton = false, ensure_all = true)
 
     ## In the exact case, we are using the Symbolic.evaluate function 
     # TODO: Dispatch on Probability Function approximation here. 

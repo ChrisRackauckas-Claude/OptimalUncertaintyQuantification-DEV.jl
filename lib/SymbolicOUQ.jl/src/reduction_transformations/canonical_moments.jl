@@ -75,6 +75,7 @@ function create_canonical_moment_maps(admissible_set::AbstractAdmissibleSet, red
         p_free = create_free_variable_vec(k, n_supports)
         p_free_map[k] = p_free
     end
+    # TODO: Check that the order of keys of all these maps is the same as random_variable_map
     return constraints_map, raw_moments_map, p_free_map
 end
 
@@ -97,7 +98,7 @@ function construct_optimization_problem(ouq_sys::OUQSystem{ExpectationObjective,
 
     _discrete_measure_map = discrete_measure_map(ouq_sys, ouq_sys.reduction_data, oracle_or_symbolic)
     
-    group_names, constituent_random_variables, induced_discrete_measure = process_expression(objective._obj, ouq_sys, _discrete_measure_map, oracle_or_symbolic; ensure_singleton = false)
+    group_names, constituent_random_variables, induced_discrete_measure = process_expression(objective._obj, ouq_sys, _discrete_measure_map, oracle_or_symbolic; ensure_singleton = false, ensure_all = true)
     group_name = Symbol(group_names...)
     @debug "Group names: $group_names"
     @debug "Constituent random variables: $constituent_random_variables"
@@ -152,9 +153,7 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityOb
         error("Objective is not a ProbabilityObjective or ExpectationObjective")
     end
 
-    #Main._deb_1 = (; obj_expression, parammap)
-
-    group_names = get_group_names(obj_expression, ouq_sys; ensure_singleton = false)
+    group_names = get_ordered_group_names(obj_expression, ouq_sys; ensure_singleton = false, ensure_all = true)
     constituent_random_variables = reduce(vcat, ouq_sys.admissible_set.random_variable_map[group_name] for group_name in group_names)
     num_groups = length(group_names)
     num_groups == length(keys(_raw_moments_map)) || error("Objective is not composed of every independent random variable group.")
@@ -170,6 +169,7 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityOb
     if all(x -> x == group_num_decision_vars[1], group_num_decision_vars) # All groups have the same number of constraints and decision variables, formulate a matrix
         partition = (p_frees_cand) -> reshape(p_frees_cand, length(group_num_decision_vars),group_num_decision_vars[1])
     else
+        error("This is most likely implemented incorrectly")
         partition = (p_frees_cand) -> [view(p_frees_cand, 1:cumsum(group_num_decision_vars)[i]) for i in 1:length(group_num_decision_vars)] # else, formulate a vector of vectors
         @warn "Not well tested"
     end
@@ -201,7 +201,9 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityOb
     debug_info = Dict{Symbol, Any}(
         :objective_f => objective_f, 
         :decision_vars => _p_frees_vec,
-        :decision_vars_cand => _p_frees_cand
+        :decision_vars_cand => _p_frees_cand,
+        :parammap => parammap, 
+        :obj_expression => obj_expression
     )
     return opt_prob, debug_info
 end

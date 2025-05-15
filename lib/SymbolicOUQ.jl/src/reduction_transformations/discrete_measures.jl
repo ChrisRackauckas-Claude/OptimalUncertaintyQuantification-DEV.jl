@@ -39,7 +39,7 @@ end
 function create_constraints_map(admissible_set::AbstractAdmissibleSet) # TODO: rite in terms of map_vars_to_group
     constraints_map = OrderedDict(var => Union{Equation, Inequality}[] for var in keys(admissible_set.random_variable_map))
     for c in admissible_set.constraints
-        group_names = get_group_names(c, admissible_set)
+        group_names = get_ordered_group_names(c, admissible_set; ensure_singleton = true, ensure_all = false)
         push!(constraints_map[only(group_names)], c)
     end
     return constraints_map
