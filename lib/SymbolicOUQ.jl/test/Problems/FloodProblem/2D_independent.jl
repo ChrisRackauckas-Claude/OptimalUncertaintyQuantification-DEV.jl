@@ -32,7 +32,7 @@ objective_expectation = 𝔼(H)
 
 # Design parameter: 
 pars = @parameters begin 
-    h = 2.0 
+    h = 2.0, [bounds = (2.0, 9.0)] 
 end
 
 objective_probability = ℙ(H ≳ h)

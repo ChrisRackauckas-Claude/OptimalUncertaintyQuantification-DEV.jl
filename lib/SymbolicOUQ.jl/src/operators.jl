@@ -36,7 +36,7 @@ Base.nameof(::ℙ_) = :ℙ
 SymbolicUtils.isbinop(::ℙ_) = false
 
 # Indicator function
-struct 𝟙_ <: Operator end
+#= struct 𝟙_ <: Operator end
 
 const 𝟙 = 𝟙_() # To get same object
 
@@ -46,4 +46,4 @@ const 𝟙 = 𝟙_() # To get same object
 SymbolicUtils.promote_symtype(::𝟙_, x) = x
 Base.nameof(::𝟙_) = :𝟙
 SymbolicUtils.isbinop(::𝟙_) = false
-
+ =#
