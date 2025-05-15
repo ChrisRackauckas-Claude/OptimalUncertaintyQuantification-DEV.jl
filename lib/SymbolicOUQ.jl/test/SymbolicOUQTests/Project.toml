@@ -4,6 +4,7 @@ authors = ["avinashresearch1 <avinash.subramanian.research@gmail.com>"]
 version = "0.1.0"
 
 [deps]
+CanonicalMoments = "58d2c334-1a3c-4862-bb37-9012b9e58a38"
 DiscreteMeasures = "7766d772-2108-41ee-a4bd-11c51440a39b"
 DomainSets = "5b8099bc-c8ec-5219-889f-1d9e522a28bf"
 FileIO = "5789e2e9-d7fb-5bc7-8068-2c6fae9b9549"
@@ -21,6 +22,7 @@ Symbolics = "0c5d862f-8b57-4792-8d23-62f2024744c7"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [sources]
+CanonicalMoments = {path = "../../../CanonicalMoments.jl"}
 DiscreteMeasures = {path = "../../../DiscreteMeasures.jl"}
 SmoothApproximations = {url = "https://github.com/joshday/SmoothApproximations.jl"}
 SymbolicOUQ = {path = "../../../SymbolicOUQ.jl"}
