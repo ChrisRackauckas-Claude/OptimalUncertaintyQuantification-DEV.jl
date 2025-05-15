@@ -2,15 +2,15 @@ using Distributed, QuasiMonteCarlo, ModelingToolkit
 using Distributions
 using Plots
 
-addprocs(10)
+#addprocs(10)
 nprocs()
 @everywhere using SymbolicOUQ, OptimizationBBO, Test, SciMLBase
 
 # Load problems: 
 include(joinpath(@__DIR__, "../../../../Problems/all_problems.jl"))
 
-#name = "Flood Q only"
-name = "Flood full independent"
+name = "Flood Q only"
+#name = "Flood full independent"
 ouq_sys_base = probability_canonical_moments_problems[name]
 
 # ouq_sys_base is the one in the 1st process. 
@@ -19,7 +19,7 @@ ouq_sys_base = probability_canonical_moments_problems[name]
 # Closure captures ouq_sys
 @everywhere function create_and_solve_ouq_prob(parammap)
     ouq_prob = OUQProblem(ouq_sys, OptimizationModel(), Oracle(); parammap)
-    sol = solve(ouq_prob.optim_model, BBO_adaptive_de_rand_1_bin_radiuslimited(); maxiters = 100000, maxtime = 10.0, verbose = true)
+    sol = solve(ouq_prob.optim_model, BBO_adaptive_de_rand_1_bin_radiuslimited(); maxiters = 100000, maxtime = 200.0, verbose = true)
     return sol 
 end
 
@@ -30,11 +30,11 @@ param_samples_vec = QuasiMonteCarlo.sample(num_samples, lb, ub, SobolSample())
 param_dict_vec = [Dict(ouq_sys.parameters .=> param_samples_vec[:, i]) for i in 1:num_samples]
 
 
-parammap = param_dict_vec[1]
+#= parammap = param_dict_vec[1]
 
 ouq_prob = OUQProblem(ouq_sys, OptimizationModel(), Oracle(); parammap)
 objective_f = ouq_prob.debug_info[:objective_f]
-objective_f(sol.u, [])
+objective_f(sol.u, []) =#
 
 # sol.u 
 #= 
