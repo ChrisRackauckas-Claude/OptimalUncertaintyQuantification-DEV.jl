@@ -1,11 +1,8 @@
 using CanonicalMoments, ModelingToolkit
 using SymbolicOUQ
-import SymbolicOUQ: get_group_names
+import SymbolicOUQ: get_ordered_group_names
 
 include(joinpath(@__DIR__, "../../../Problems/all_problems.jl" ))
-
-name = "Flood full independent"
-ouq_sys = probability_canonical_moments_problems[name]
 
 _raw_moments_map = raw_moments_map(ouq_sys)
 _p_free_map = p_free_map(ouq_sys)
@@ -49,7 +46,7 @@ extract_condition_rule = @rule ℙ(~condition) => ~condition
 condition = substitute(simplify(ouq_sys.objective._obj; rewriter = extract_condition_rule), parammap)  
 obj_expression = condition
 
-group_names = get_group_names(obj_expression, ouq_sys; ensure_singleton = false)
+group_names = get_ordered_group_names(obj_expression, ouq_sys; ensure_singleton = false)
 constituent_random_variables = reduce(vcat, ouq_sys.admissible_set.random_variable_map[group_name] for group_name in group_names)
 num_groups = length(group_names)
 
@@ -65,8 +62,6 @@ transform_functors_vec = map(DiscreteMeasureTransform1, values(_raw_moments_map)
 _partitioned_p_frees = partition(_p_frees_cand)
 _discrete_measure_vec = [f(row) for (f, row) in zip(transform_functors_vec, eachrow(_partitioned_p_frees))]
 _joint_law_pdm = joint_law_pdm(_discrete_measure_vec)
-
-_joint_law_pdm.x[1] 
 
 ouq_obj_f = (rand_var_vec) -> Symbolics.evaluate(condition, Dict(constituent_random_variables .=> rand_var_vec))
 expectation(ouq_obj_f, _joint_law_pdm)
@@ -191,3 +186,27 @@ independent_μs = map(enumerate(params.transforms)) do (i, t)
     t(p_free; support_alg, weight_alg)
 end
 μ = ProductDiscreteMeasure(independent_μs)
+
+
+
+name = "Flood full independent"
+ouq_sys = probability_canonical_moments_problems[name]
+ouq_prob = OUQProblem(ouq_sys, OptimizationModel(), Oracle())
+
+objective_f = ouq_prob.debug_info[:objective_f]
+obj_val = objective_f([
+    0.1
+    0.1
+    0.1
+    0.2
+    0.2
+    0.2
+    0.3
+    0.3
+    0.3
+    0.4
+    0.4
+    0.4
+], [])
+
+@test isapprox(obj_val, 0.6897, atol = 0.01)

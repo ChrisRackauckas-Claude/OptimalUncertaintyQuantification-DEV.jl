@@ -9,7 +9,6 @@ import CanonicalMoments: RawMomentSequence
 using SciMLBase
 
 
-
 function get_raw_moment_order(equation::Union{Equation, Inequality}, random_var::Num)
     remove_expectation_rule = @rule 𝔼(~f) => ~f
     extract_moment_rule = @rule ^(~base, ~exponent) => ~exponent
@@ -167,7 +166,7 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityOb
     group_num_decision_vars = map(length, values(_p_free_map))
     total_num_decision_vars = sum(group_num_decision_vars)
     if all(x -> x == group_num_decision_vars[1], group_num_decision_vars) # All groups have the same number of constraints and decision variables, formulate a matrix
-        partition = (p_frees_cand) -> reshape(p_frees_cand, length(group_num_decision_vars),group_num_decision_vars[1])
+        partition = (p_frees_cand) -> transpose(reshape(p_frees_cand, group_num_decision_vars[1], length(group_num_decision_vars)))
     else
         error("This is most likely implemented incorrectly")
         partition = (p_frees_cand) -> [view(p_frees_cand, 1:cumsum(group_num_decision_vars)[i]) for i in 1:length(group_num_decision_vars)] # else, formulate a vector of vectors
@@ -193,7 +192,8 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityOb
     function objective_f(p_frees_cand, ps) # Functions may be faster than higher order functions    
         _partitioned_p_frees = partition(p_frees_cand)
         _discrete_measure_vec = [f(row) for (f, row) in zip(transform_functors_vec, eachrow(_partitioned_p_frees))]
-        expectation(ouq_obj_f, induced_discrete_measure_func(_discrete_measure_vec))
+        _joint_law_pdm = induced_discrete_measure_func(_discrete_measure_vec)
+        expectation(ouq_obj_f, _joint_law_pdm)
     end
 
     opt_f = OptimizationFunction(objective_f, adtype; kwargs...)
