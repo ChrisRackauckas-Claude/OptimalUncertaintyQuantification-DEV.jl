@@ -120,7 +120,7 @@ solution_summary(optim_model)
 
 
 
-function construct_optimization_problem(ouq_sys::OUQSystem{ExpectationObjective, StengerCanonicalMoments}, ::JuMPModel, oracle_or_symbolic::Symbolic; kwargs...)
+function construct_optimization_problem(ouq_sys::OUQSystem{ExpectationObjective, StengerCanonicalMoments}, parammap, ::JuMPModel, oracle_or_symbolic::Symbolic; kwargs...)
     objective = ouq_sys.objective
     p_frees_vec = reduce(vcat, values(p_free_map(ouq_sys)))
     # Somewhat repetitive code: 

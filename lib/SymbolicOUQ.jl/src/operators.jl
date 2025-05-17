@@ -35,3 +35,15 @@ SymbolicUtils.promote_symtype(::ℙ_, x) = x
 Base.nameof(::ℙ_) = :ℙ
 SymbolicUtils.isbinop(::ℙ_) = false
 
+# Indicator function
+#= struct 𝟙_ <: Operator end
+
+const 𝟙 = 𝟙_() # To get same object
+
+(::𝟙_)(x) = Term{symtype(x)}(𝟙, Any[x])
+(::𝟙_)(x::Num) = Num(𝟙(value(x)))
+
+SymbolicUtils.promote_symtype(::𝟙_, x) = x
+Base.nameof(::𝟙_) = :𝟙
+SymbolicUtils.isbinop(::𝟙_) = false
+ =#

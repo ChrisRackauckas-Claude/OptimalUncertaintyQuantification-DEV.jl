@@ -68,3 +68,7 @@ for name in keys(expectation_canonical_moments_problems_analytic)
     end
     println("\n")
 end
+
+@testset "Canonical moments multivariate" begin 
+    include("canonical_moments/test_canonical_moments.jl")
+end

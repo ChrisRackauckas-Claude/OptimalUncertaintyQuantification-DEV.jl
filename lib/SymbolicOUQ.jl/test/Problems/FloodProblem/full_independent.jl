@@ -1,6 +1,7 @@
 using Symbolics, ModelingToolkit
 using SymbolicOUQ
 using Test
+using NaNMath
 
 rand_vars = @random_variables begin
     Independent(Q, bounds = (160.0, 3580.0))
@@ -27,24 +28,27 @@ constraints = [
 
 admissible_set = AdmissibleSet(rand_vars, constraints)
 
-H = (Q/(300*Kₛ*((Zₘ - Zᵥ)/5000)^(0.5)))^(3/5)
+# NaNMMath: 
+H = (Q/(300*Kₛ*NaNMath.sqrt((Zₘ - Zᵥ)/5000)))^(3/5)
+#H = (Q/(300*Kₛ*((Zₘ - Zᵥ)/5000)^(0.5)))^(3/5)
 
 objective_expectation = 𝔼(H)
 
-
 # Design parameter: 
-h = 2.0
+pars = @parameters begin 
+    h = 2.0, [bounds = (2.0, 4.0)]  
+end
 
 objective_probability = ℙ(H ≳ h)
 
 #ENV["JULIA_DEBUG"] = "SymbolicOUQ"
-ouq_sys_expectation_winkler = OUQSystem(; objective = objective_expectation, admissible_set, reduction_alg = WinklerExtremalMeasures())
-ouq_sys_expectation_canonical_moments = OUQSystem(; objective = objective_expectation, admissible_set, reduction_alg = StengerCanonicalMoments())
-ouq_sys_expectation_canonical_moments_analytic = OUQSystem(; objective = objective_expectation, admissible_set, reduction_alg = StengerCanonicalMoments(; support_alg = PolyRootsSupportAlg(), weight_alg = PolyWeightAlg()))
+ouq_sys_expectation_winkler = OUQSystem(; objective = objective_expectation, admissible_set, reduction_alg = WinklerExtremalMeasures(), parameters = pars)
+ouq_sys_expectation_canonical_moments = OUQSystem(; objective = objective_expectation, admissible_set, reduction_alg = StengerCanonicalMoments(), parameters = pars)
+ouq_sys_expectation_canonical_moments_analytic = OUQSystem(; objective = objective_expectation, admissible_set, reduction_alg = StengerCanonicalMoments(; support_alg = PolyRootsSupportAlg(), weight_alg = PolyWeightAlg()), parameters = pars)
 
 ouq_sys_probability_winkler = OUQSystem(; objective = objective_probability, admissible_set, reduction_alg = WinklerExtremalMeasures())
-ouq_sys_probability_canonical_moments = OUQSystem(; objective = objective_probability, admissible_set, reduction_alg = StengerCanonicalMoments())
-ouq_sys_probability_canonical_moments_analytic = OUQSystem(; objective = objective_probability, admissible_set, reduction_alg = StengerCanonicalMoments(; support_alg = PolyRootsSupportAlg(), weight_alg = PolyWeightAlg()))
+ouq_sys_probability_canonical_moments = OUQSystem(; objective = objective_probability, admissible_set, reduction_alg = StengerCanonicalMoments(), parameters = pars)
+ouq_sys_probability_canonical_moments_analytic = OUQSystem(; objective = objective_probability, admissible_set, reduction_alg = StengerCanonicalMoments(; support_alg = PolyRootsSupportAlg(), weight_alg = PolyWeightAlg()), parameters = pars)
 
 isdefined(Main, :expectation_winkler_problems) && push!(expectation_winkler_problems, "Flood full independent" => ouq_sys_expectation_winkler)
 isdefined(Main, :expectation_canonical_moments_problems) && push!(expectation_canonical_moments_problems, "Flood full independent" => ouq_sys_expectation_canonical_moments)

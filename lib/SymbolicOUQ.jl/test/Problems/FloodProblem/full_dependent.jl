@@ -34,18 +34,19 @@ H = (Q/(300*Kₛ*((Zₘ - Zᵥ)/5000)^(0.5)))^(3/5)
 
 objective_expectation = 𝔼(H)
 
-
 # Design parameter: 
-h = 2.0
+pars = @parameters begin 
+    h = 2.0, [bounds = (2.0, 4.0)]  
+end
 
 objective_probability = ℙ(H ≳ h)
 
 #ENV["JULIA_DEBUG"] = "SymbolicOUQ"
-ouq_sys_expectation_winkler = OUQSystem(; objective = objective_expectation, admissible_set, reduction_alg = WinklerExtremalMeasures())
+ouq_sys_expectation_winkler = OUQSystem(; objective = objective_expectation, admissible_set, reduction_alg = WinklerExtremalMeasures(), parameters = pars)
 # NOTE: Cannot use canonical moments for dependent random_variables
 #ouq_sys_expectation_canonical_moments = OUQSystem(; objective = objective_expectation, admissible_set, reduction_alg = StengerCanonicalMoments())
 
-ouq_sys_probability_winkler = OUQSystem(; objective = objective_probability, admissible_set, reduction_alg = WinklerExtremalMeasures())
+ouq_sys_probability_winkler = OUQSystem(; objective = objective_probability, admissible_set, reduction_alg = WinklerExtremalMeasures(), parameters = pars)
 #ouq_sys_probability_canonical_moments = OUQSystem(; objective = objective_probability, admissible_set, reduction_alg = StengerCanonicalMoments())
 
 isdefined(Main, :expectation_winkler_problems) && push!(expectation_winkler_problems, "Flood full dependent" => ouq_sys_expectation_winkler)

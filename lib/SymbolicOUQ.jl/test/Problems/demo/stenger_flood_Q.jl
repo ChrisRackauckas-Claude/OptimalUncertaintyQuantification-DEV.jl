@@ -22,12 +22,14 @@ h = 2.0
 
 H = (Q/(300*Kₛ*((Zₘ - Zᵥ)/5000)^(0.5)))^(3/5)
 
-objective = ℙ(H ≳ h)
+objective_expectation = 𝔼(H)
+objective_probability = ℙ(H ≳ h)
 
-ouq_sys = OUQSystem(; objective, admissible_set, reduction_alg = WinklerExtremalMeasures())
+ouq_sys_expectation_winkler = OUQSystem(; objective = objective_expectation, admissible_set, reduction_alg = WinklerExtremalMeasures())
+ouq_sys_probability_winkler = OUQSystem(; objective = objective_probability, admissible_set, reduction_alg = WinklerExtremalMeasures())
 
 ENV["JULIA_DEBUG"] = "SymbolicOUQ"
-ouq_prob = OUQProblem(ouq_sys, JuMPModel(), Symbolic())
+ouq_prob = OUQProblem(ouq_sys_expectation_winkler, JuMPModel(), Symbolic())
 print(ouq_prob.optim_model)
 
 
