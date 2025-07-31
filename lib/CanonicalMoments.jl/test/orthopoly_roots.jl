@@ -11,12 +11,7 @@ const CM = CanonicalMoments
 end
 
 @testset "Cubic Eq" begin
-    test_roots = (
-        [-1, -2, -5],
-        [5, 0, -5],
-        [2, 1, 0],
-        [3, 2, 1]
-    )
+    test_roots = ([-1, -2, -5], [5, 0, -5], [2, 1, 0], [3, 2, 1])
 
     for r in test_roots
         C = coeffs(fromroots(r))
@@ -25,12 +20,7 @@ end
 end
 
 @testset "Quartic Eq" begin
-    test_roots = (
-        [-1.0, -2, -5, -6],
-        [5.0, 0, -5, -6],
-        [2.0, 1, 0, -pi],
-        [3.0, 2, 1, 0]
-    )
+    test_roots = ([-1.0, -2, -5, -6], [5.0, 0, -5, -6], [2.0, 1, 0, -pi], [3.0, 2, 1, 0])
 
     for r in test_roots
         C = coeffs(fromroots(r))

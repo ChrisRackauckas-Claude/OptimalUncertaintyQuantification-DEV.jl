@@ -13,7 +13,7 @@ This function calculates the ζ sequence [1, pg viii] from a vector of canonical
 function _ζ(p)
     ζ = similar(p)
     ζ[1] = p[1]
-    for k in 2:length(p)
+    for k = 2:length(p)
         ζ[k] = (1 - p[k-1]) * p[k] # Dette pg viii
     end
     return ζ
@@ -85,7 +85,7 @@ function _raw2normed(moments, lb, ub)
         s = mapreduce(+, 1:n, moments) do j, mj
             binomial(n, j) * (-lb)^(n - j) * mj
         end
-        (s + (-lb)^n) / (ub - lb)^n 
+        (s + (-lb)^n) / (ub - lb)^n
     end
 end
 
@@ -132,7 +132,7 @@ function _normed2canonical(nrms)
     if N == 1
         [first(nrms)]
     elseif N == 2
-        [first(nrms), _p2(nrms)] 
+        [first(nrms), _p2(nrms)]
     else
         QD(nrms)
     end
@@ -168,22 +168,34 @@ function QD(c)
     #TODO rewrite... ported from Stenger code.
     c̄ = vcat(1, c)
     rg = length(c)
-    Mat = [zeros(rg), [c̄[i+1] / c̄[i] for i in 1:(rg)]]
-    for i in 3:(rg+1)
+    Mat = [zeros(rg), [c̄[i+1] / c̄[i] for i = 1:(rg)]]
+    for i = 3:(rg+1)
         if i % 2 == 1
-            push!(Mat, [Mat[i-1][t+1] - Mat[i-1][t] + Mat[i-2][t+1] for t in 1:(length(Mat[i-1]) - 1)])
+            push!(
+                Mat,
+                [
+                    Mat[i-1][t+1] - Mat[i-1][t] + Mat[i-2][t+1] for
+                    t = 1:(length(Mat[i-1])-1)
+                ],
+            )
         else
-            push!(Mat, [Mat[i-1][t+1] / Mat[i-1][t] * Mat[i-2][t+1] for t in 1:(length(Mat[i-1]) - 1)])
+            push!(
+                Mat,
+                [
+                    Mat[i-1][t+1] / Mat[i-1][t] * Mat[i-2][t+1] for
+                    t = 1:(length(Mat[i-1])-1)
+                ],
+            )
         end
     end
     # for i in eachindex(Mat)
     #     println("$(Mat[i])\n")
     # end
-    ζ = [Mat[i][1] for i in 2:(length(Mat))]
+    ζ = [Mat[i][1] for i = 2:(length(Mat))]
     # @show ζ
     p = similar(ζ)
     p[1] = ζ[1]
-    for i in 2:(length(ζ))
+    for i = 2:(length(ζ))
         p[i] = ζ[i] / (1 - p[i-1])
     end
     return p

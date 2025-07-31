@@ -203,12 +203,12 @@ end
     rms = RawMomentSequence(moment_seq)
     (lb, ub) = getbounds(var)
     transform = DiscreteMeasureTransform(rms, lb, ub)
-    
+
     p = gensym("p")
     pis = [(@variables ($(Symbol(string(p) * string(i)))), [bounds=(0.0,1.0)])[1] for i=1:nm+1]
     μ = CanonicalDiracMeasure(transform, pis)
     mem = MemoizingCanonicalMeasure(μ)
-    
+
     return DiracMeasure(
         [mem(Symbolics.Arr(pis), Val{:Support}(), i)[1] for (i, s) ∈ enumerate(pis)], 
         [mem(Symbolics.Arr(pis), Val{:Weight}(), i)[1] for (i, s) ∈ enumerate(pis)]), [], Symbolics.scalarize(pis)

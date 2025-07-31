@@ -9,7 +9,7 @@ import DataStructures: popfirst!
 end
 
 @kwdef mutable struct BABTree{A,B,C} <: AbstractBABTree
-    node_list::PriorityQueue{BABNode{A,B}, B}
+    node_list::PriorityQueue{BABNode{A,B},B}
     global_lbd::B
     global_ubd::B
     global_sol::C
@@ -28,7 +28,15 @@ function initialize_bab_tree(prob::OptimizationProblem; abstol, max_iters)
     root_host_set = construct_root_host_set(prob)
     X_root = BABNode(root_host_set, -Inf, Inf)
     node_list = PriorityQueue(Base.Order.Reverse, X_root => -Inf)
-    BABTree(; node_list, global_lbd = -Inf, global_ubd = Inf, global_sol = fill(NaN, length(prob.u0)), abstol, num_iters = 0, max_iters)
+    BABTree(;
+        node_list,
+        global_lbd = -Inf,
+        global_ubd = Inf,
+        global_sol = fill(NaN, length(prob.u0)),
+        abstol,
+        num_iters = 0,
+        max_iters,
+    )
 end
 
 function fathom!(bab_tree)
@@ -50,15 +58,15 @@ function set_global_lbd!(bab_tree)
         bab_tree.global_lbd = global_lbd
         @show "New LBD: $(bab_tree.global_lbd)"
     end
-end   
+end
 
 function set_global_ubd!(bab_tree, bound, solution)
     if bound < bab_tree.global_ubd
         @show "New UBD: $(bound)"
         bab_tree.global_ubd = bound
-        bab_tree.global_sol = solution 
+        bab_tree.global_sol = solution
     end
-end   
+end
 
 function converged(bab_tree)
     if bab_tree.global_ubd - bab_tree.global_lbd < bab_tree.abstol
@@ -83,20 +91,24 @@ end
 end
 
 ## Structs to hold the subproblem solutions: 
-@kwdef struct SubProblemSolution{A, B}
+@kwdef struct SubProblemSolution{A,B}
     retcode::SubProbRetcodes
     bound::A
     solution::B
 end
-    
-DefaultSubProblemSolution() = SubProblemSolution(; retcode = UNDEFINED, bound = NaN, solution = NaN)
+
+DefaultSubProblemSolution() =
+    SubProblemSolution(; retcode = UNDEFINED, bound = NaN, solution = NaN)
 function test_feasibility(x, prob)
-    num_cons = isnothing(prob.lcons) ? 0 : length(prob.lcons) 
+    num_cons = isnothing(prob.lcons) ? 0 : length(prob.lcons)
     res = Vector{eltype(prob.u0)}(undef, num_cons)
     if num_cons == 0 # Potentially dispatch here.
         return all(x .<= prob.ub) && all(x .>= prob.lb)
     else
         prob.f.cons(res, x, prob.p)
-        return all(x .<= prob.ub) && all(x .>= prob.lb) && all(res .<= prob.ucons) && all(res .>= prob.lcons)
+        return all(x .<= prob.ub) &&
+               all(x .>= prob.lb) &&
+               all(res .<= prob.ucons) &&
+               all(res .>= prob.lcons)
     end
 end

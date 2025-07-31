@@ -2,21 +2,24 @@ using SymbolicOUQ
 using SpatialBranchAndBound
 using Test
 
-using OptimizationMOI, Ipopt 
+using OptimizationMOI, Ipopt
 
 # Load problems: 
-include(joinpath(@__DIR__, "../../../Problems/all_problems.jl" ))
+include(joinpath(@__DIR__, "../../../Problems/all_problems.jl"))
 
 ENV["JULIA_DEBUG"] = @__MODULE__
 
-alg = SpatialBABOptimizer(; 
+alg = SpatialBABOptimizer(;
     LBD_routine = IntervalLBD(),
-    UBD_routine = OptimizationMOI.MOI.OptimizerWithAttributes(Ipopt.Optimizer,"print_level" => 0),
+    UBD_routine = OptimizationMOI.MOI.OptimizerWithAttributes(
+        Ipopt.Optimizer,
+        "print_level" => 0,
+    ),
     branching_strategy = BreadthFirstSearch(),
     node_selection_strategy = HighestLBD(),
     termination_criterion = CompleteEpsilonTol(),
     max_iters = 20,
-    abstol =  1e-2
+    abstol = 1e-2,
 )
 
 @info "Solving expectation problems with reduction based on Canonical Moments - Oracle form"
@@ -24,7 +27,7 @@ for (name, ouq_sys) in expectation_canonical_moments_problems
     println()
     @info " Solving $name with SpatialBranchAndBound"
     ouq_prob = OUQProblem(ouq_sys, OptimizationModel(), Oracle())
-    try 
+    try
         global_sol, bab_tree = SpatialBranchAndBound.global_solve(ouq_prob.optim_model, alg)
         _objective_value = bab_tree.global_ubd
         @debug "global_ubd: $(_objective_value)"
@@ -50,7 +53,7 @@ for (name, ouq_sys) in expectation_canonical_moments_problems
         continue # Problem is too difficult FIXME: 
     end
     ouq_prob = OUQProblem(ouq_sys, OptimizationModel(), Symbolic())
-    try 
+    try
         global_sol, bab_tree = SpatialBranchAndBound.global_solve(ouq_prob.optim_model, alg)
         _objective_value = bab_tree.global_ubd
         @debug "global_ubd: $(_objective_value)"

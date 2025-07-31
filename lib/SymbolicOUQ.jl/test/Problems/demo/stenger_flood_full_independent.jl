@@ -14,14 +14,14 @@ constraints = [
     𝔼(Kₛ) ~ 30.0
     𝔼(Zᵥ) ~ 50.0
     𝔼(Zₘ) ~ 54.5
-#=     𝔼(Q^2) ~ 2.1632e6
-    𝔼(Kₛ^2) ~ 949.137
-    𝔼(Zᵥ^2) ~ 7501.0/3.0
-    𝔼(Zₘ^2) ~ 8911.0/3.0 =#
-#=     𝔼(Q^3) ~ 4.18e9
-    𝔼(Kₛ^3) ~ 31422.3
-    𝔼(Zᵥ^3) ~ 125050.0
-    𝔼(Zₘ^3) ~ 647569.0/4.0 =#
+    #=     𝔼(Q^2) ~ 2.1632e6
+        𝔼(Kₛ^2) ~ 949.137
+        𝔼(Zᵥ^2) ~ 7501.0/3.0
+        𝔼(Zₘ^2) ~ 8911.0/3.0 =#
+    #=     𝔼(Q^3) ~ 4.18e9
+        𝔼(Kₛ^3) ~ 31422.3
+        𝔼(Zᵥ^3) ~ 125050.0
+        𝔼(Zₘ^3) ~ 647569.0/4.0 =#
 ]
 
 admissible_set = AdmissibleSet(rand_vars, constraints)
@@ -41,7 +41,7 @@ ouq_sys = OUQSystem(; objective, admissible_set, reduction_alg = WinklerExtremal
 ENV["JULIA_DEBUG"] = "SymbolicOUQ"
 ouq_prob = OUQProblem(ouq_sys, JuMPModel(), Symbolic())
 print(ouq_prob.optim_model)
- 
+
 
 using Gurobi, JuMP
 
@@ -50,7 +50,3 @@ set_optimizer(ouq_prob.optim_model, solver)
 optimize!(ouq_prob.optim_model)
 
 solution_summary(ouq_prob.optim_model)
-
-
-
-

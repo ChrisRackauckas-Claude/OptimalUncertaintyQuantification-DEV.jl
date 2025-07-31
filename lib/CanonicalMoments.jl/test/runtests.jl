@@ -21,7 +21,7 @@ using Test
 #     @test clamp_domain([-1, 2, lb, ub, 0.5], lb, ub) == [lb, ub, 0.5]
 
 #     lb = Interval(lb); ub = Interval(ub)
-    
+
 #     @test clamp_domain([Interval(.1, .9)], lb, ub) == [Interval(.1, .9)]
 #     @test clamp_domain([Interval(-.1, .1)], lb, ub) == [Interval(lb.lo, .1)]
 #     @test clamp_domain([Interval(lb.lo, .1)], lb, ub) == [Interval(lb.lo, .1)]
@@ -44,7 +44,7 @@ using Test
 #         Interval(.1, ub.hi),
 #         Interval(.1, ub.hi),
 #     ]
-    
+
 
 # end
 
@@ -74,18 +74,18 @@ using Test
 #                     end
 #                 end
 #             end
-            
+
 
 #             @test expectation(ql, qu, c, g_h(threshold), p) ≈ _setup.res# atol = 1e-4
 #             if c in (c1, c2) # TODO: extend to include c3
 #                 _c = map(c) do x
 #                     Interval.(x)
 #                 end
-                
+
 #                 _p = map(p) do x
 #                     Interval.(x)
 #                 end
-                
+
 #                 @test _setup.res ∈ expectation(Interval.(ql), Interval.(qu), _c, g_h(interval(threshold)), _p) + 1e-10*Interval(-1, 1)
 #             end
 #         end

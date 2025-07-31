@@ -13,7 +13,8 @@ objective = 𝟙(H > 1000.0)
 obj_vars = get_variables(objective)
 obj_args = only(arguments(unwrap(objective)))
 
-condition_f = (x) -> substitute(only(arguments(unwrap(objective))), Dict(only(obj_vars) => x))
+condition_f =
+    (x) -> substitute(only(arguments(unwrap(objective))), Dict(only(obj_vars) => x))
 domain_obj = IndicatorFunction{Float64}(condition_f)
 
 _is_in_domain(val, domain) = val ∈ domain
@@ -68,12 +69,10 @@ using DomainSets
 import Symbolics: unwrap
 
 @variables x
-D = UnitBall(2) 
+D = UnitBall(2)
 
 _is_in_domain(val, domain::Domain) = Int(val ∈ domain)# ? 1.0 : 0.0
 @register_symbolic _is_in_domain(x, domain::Domain)
 substitute(_is_in_domain(x, D), Dict(x => [0.5, 0.5]))
 
 indicator_function = IndicatorFunction{Float64}(condition)
-
-

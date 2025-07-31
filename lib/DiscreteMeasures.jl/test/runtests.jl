@@ -1,15 +1,9 @@
 using DiscreteMeasures, IntervalArithmetic
 using Test
 
-x = [
-    [1.0, 2.0, 2.5],
-    [3.0, 4.0, 5.0]
-]
+x = [[1.0, 2.0, 2.5], [3.0, 4.0, 5.0]]
 
-w = [
-    [10.0, 20.0, 25],
-    [30.0, 40.0, 6.0]
-]
+w = [[10.0, 20.0, 25], [30.0, 40.0, 6.0]]
 
 w3d = [1.0, 2.0]
 
@@ -20,7 +14,7 @@ w3d = [1.0, 2.0]
     @test order(dm) == 3
     @test ndims(dm) == 1
 
-    
+
     dm3d = DiscreteMeasure(x, w3d)
     @test support(dm3d) == x
     @test weights(dm3d) == w3d
@@ -33,7 +27,7 @@ end
     pdms = ProductDiscreteMeasure(dms)
     @test marginals(pdms) == dms
     @test support(pdms) == vec([[a, b] for a in first(x), b in last(x)])
-    @test weights(pdms) == vec([ a*b for a in first(w), b in last(w)])
+    @test weights(pdms) == vec([a*b for a in first(w), b in last(w)])
 
     x2 = [-1.0, -2.0]
     w2 = [100.0, 200.0]
@@ -46,8 +40,10 @@ end
 
     pdms3 = ProductDiscreteMeasure(pdms, dms)
     @test marginals(pdms3) == [dms; dms]
-    @test support(pdms3) == vec([[a, b, c, d] for a in first(x), b in last(x), c in first(x), d in last(x)])
-    @test weights(pdms3) == vec([a*b*c*d for a in first(w), b in last(w), c in first(w), d in last(w)])
+    @test support(pdms3) ==
+          vec([[a, b, c, d] for a in first(x), b in last(x), c in first(x), d in last(x)])
+    @test weights(pdms3) ==
+          vec([a*b*c*d for a in first(w), b in last(w), c in first(w), d in last(w)])
 
     dm1d = DiscreteMeasure(first(x), first(w))
     dm3d = DiscreteMeasure(x, w3d)
@@ -78,7 +74,7 @@ end
     f(x) = sin(first(x))
 
     for μ in (dm, pdms, pdms4d)
-        @test expectation(f, μ) ≈ weights(μ)'* f.(support(μ))
+        @test expectation(f, μ) ≈ weights(μ)' * f.(support(μ))
     end
 end
 
@@ -97,8 +93,8 @@ end
     @testset "Interval Ext" begin
         @test clamp_domain(Interval(-2, -1), 0, 2) == ∅
         @test clamp_domain(Interval(-2, 1), 0, 2) == Interval(0, 1)
-        @test clamp_domain(Interval(.1, .5), 0, 2) == Interval(.1, .5)
-        @test clamp_domain(Interval(.5, 5), 0, 2) == Interval(.5, 2)
+        @test clamp_domain(Interval(0.1, 0.5), 0, 2) == Interval(0.1, 0.5)
+        @test clamp_domain(Interval(0.5, 5), 0, 2) == Interval(0.5, 2)
         @test clamp_domain(Interval(3, 4), 0, 2) == ∅
     end
 

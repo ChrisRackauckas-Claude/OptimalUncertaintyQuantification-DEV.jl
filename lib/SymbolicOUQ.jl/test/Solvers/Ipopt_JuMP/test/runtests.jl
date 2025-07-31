@@ -3,7 +3,7 @@ using SymbolicOUQ
 using Test
 
 # Load problems: 
-include(joinpath(@__DIR__, "../../../Problems/all_problems.jl" ))
+include(joinpath(@__DIR__, "../../../Problems/all_problems.jl"))
 
 
 solver = optimizer_with_attributes(Ipopt.Optimizer)#, "print_level" => 0)
@@ -15,7 +15,7 @@ for (name, ouq_sys) in expectation_winkler_problems
     @info "Solving $name with Ipopt"
     ouq_prob = OUQProblem(ouq_sys, JuMPModel(), Symbolic())
     set_optimizer(ouq_prob.optim_model, solver)
-    try 
+    try
         set_attribute(ouq_prob.optim_model, "max_cpu_time", 60.0)
         optimize!(ouq_prob.optim_model)
         solution_summary(ouq_prob.optim_model)
@@ -63,7 +63,7 @@ for (name, ouq_sys) in expectation_canonical_moments_problems_analytic
     @info "Solving $name with Ipopt"
     ouq_prob = OUQProblem(ouq_sys, JuMPModel(), Symbolic())
     set_optimizer(ouq_prob.optim_model, solver)
-    try 
+    try
         set_attribute(ouq_prob.optim_model, "max_cpu_time", 60.0)
         optimize!(ouq_prob.optim_model)
         solution_summary(ouq_prob.optim_model)
@@ -103,4 +103,3 @@ for (name, ouq_sys) in probability_canonical_moments_problems_analytic
         continue
     end
 end =#
-    

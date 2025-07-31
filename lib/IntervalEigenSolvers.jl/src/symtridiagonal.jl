@@ -1,7 +1,7 @@
 # [1]  Hladík, M., “Eigenvalues of Symmetric Tridiagonal Interval Matrices Revisited.” https://doi.org/10.48550/arXiv.1704.03670
 
-function eigvals(A::SymTridiagonal{𝕋}) where {𝕋 <: Interval}
-    ub = _eigvals_ubound(A) 
+function eigvals(A::SymTridiagonal{𝕋}) where {𝕋<:Interval}
+    ub = _eigvals_ubound(A)
     lb = -_eigvals_ubound(-A) |> reverse
     interval.(lb, ub)
 end
@@ -50,7 +50,7 @@ function sign_changes(v::AbstractVector)
     # end
     # c
 
-    map(firstindex(v):lastindex(v)-1) do i
+    map(firstindex(v):(lastindex(v)-1)) do i
         sign(v[i]) != sign(v[i+1])
     end
 end

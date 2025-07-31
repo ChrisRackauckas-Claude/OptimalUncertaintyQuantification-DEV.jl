@@ -17,10 +17,10 @@ u0_lb = [0.8, 0.8]
 u0_high=[1.2, 1.2]
 
 T = 5.0 # Total time horizon
-dom = Hyperrectangle(; low=u0_lb, high=u0_high)  #define from LazySets.jl
+dom = Hyperrectangle(; low = u0_lb, high = u0_high)  #define from LazySets.jl
 sys = @system(x' = mg!(x), dim:2)
 prob = IVP(sys, dom)
-alg = TMJets(abstol=1e-15, orderT=8, orderQ=3, adaptive=true)
+alg = TMJets(abstol = 1e-15, orderT = 8, orderQ = 3, adaptive = true)
 
 # Solve for flowmap
 @time sol = solve(prob; T, alg);
@@ -29,7 +29,7 @@ alg = TMJets(abstol=1e-15, orderT=8, orderQ=3, adaptive=true)
 # Compute set of Kooman pullbacks for given time. 
 function Kg(S::RA.ReachSolution, t) # Computes the f[2]
     Sₜ = evaluate(S(t), interval(t))
-    Sₜ[2]  
+    Sₜ[2]
 end
 
 G_low(x, t; sol = sol) = Kg(sol, t).pol(x) + low(Kg(sol, t).rem) # Vector{Float64} to Float64, IntervalBox to Interval
@@ -37,7 +37,7 @@ G_high(x, t; sol = sol) = Kg(sol, t).pol(x) + high(Kg(sol, t).rem)  # Float64 to
 
 
 
-function G_grad(dx, x, t; sol = sol) 
+function G_grad(dx, x, t; sol = sol)
     # Symbolic gradient due to Taylor polynomial
     # NOTE: becasue a TaylorModel is of the form pₘ(x-x₀) + [I] (polynomial + interval), the derivative of the upper and lower bounds is equal to the derivative of the pₘ
     dx[1] = derivative(polynomial(Kg(sol, t)), (1, 0))(x)
@@ -47,6 +47,4 @@ end
 
 unnormalize(x; dom = dom) = x .* RA.radius_hyperrectangle(dom) + RA.center(dom)
 unnormalize_x1(x1; dom = dom) = x1 * RA.radius_hyperrectangle(dom)[1] + RA.center(dom)[1]
-unnormalize_x2(x2; dom = dom) = x2 * RA.radius_hyperrectangle(dom)[2] + RA.center(dom)[2] 
-
-
+unnormalize_x2(x2; dom = dom) = x2 * RA.radius_hyperrectangle(dom)[2] + RA.center(dom)[2]

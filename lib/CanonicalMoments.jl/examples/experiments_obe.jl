@@ -25,11 +25,11 @@ support_points, weights = transform(p_free; support_alg, weight_alg)
 support_points = support_points .∩ Interval(lb, ub)
 
 for pt in support_points
-    band!([inf(pt), sup(pt)], fill(-.2, n+1), fill(.2, n+1))
+    band!([inf(pt), sup(pt)], fill(-0.2, n+1), fill(0.2, n+1))
 end
 
 raw_reconstructed2 = map(1:n) do i
-    gx = support_points.^i
+    gx = support_points .^ i
     weights' * gx ∩ mean_value_theorem(gx)
 end
 
@@ -70,14 +70,14 @@ hist(xsv; normalization = :pdf, bins = 100)
 
 
 f = hist(getindex.(xs, 1); normalization = :probability, bins = 100)
-for i = 2:n+1
+for i = 2:(n+1)
     hist!(getindex.(xs, i); normalization = :probability, bins = 100)
 end
 f
 
 cms = transform.cm_seq
 
-pfrees = [rand(n+1) for _ in 1:1000]
+pfrees = [rand(n+1) for _ = 1:1000]
 SRs = map(p->StieltjesTransform(cms, p), pfrees)
 Bs = getfield.(SRs, :B)
 Cs = getfield.(SRs, :C)
@@ -92,20 +92,20 @@ end
 
 begin
     f = lines(0..1, npolys[1]//polys[1])
-    
+
     for (p, n) in zip(polys, npolys)
-        lines!(0..1, n/p, color = (:red, .008))
+        lines!(0..1, n/p, color = (:red, 0.008))
     end
 end
 
 begin
-f = lines(polys[1])
+    f = lines(polys[1])
 
-for p in polys
-    lines!(p, color = (:red, .008))
-end
+    for p in polys
+        lines!(p, color = (:red, 0.008))
+    end
 
-f
+    f
 end
 
 
@@ -118,8 +118,6 @@ f = hist(xsv; normalization, bins = 100)
 
 # f = lines(poly, color = (:red, .008))
 for p in polys
-    lines!(p, color = (:red, .008))
+    lines!(p, color = (:red, 0.008))
 end
 f
-
-

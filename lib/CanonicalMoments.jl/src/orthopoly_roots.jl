@@ -8,7 +8,7 @@ This is used for dispatch for AD with respect to the polynomial coefficients.
 - `C`: polynomial coefficients, in order of ascending monomial order.
 - `root_solver`: function to call for finding the roots
 """
-function simple_real_roots(C, root_solver, args...; kwargs...) 
+function simple_real_roots(C, root_solver, args...; kwargs...)
     Real.(root_solver(C, args...; kwargs...))
 end
 
@@ -91,7 +91,7 @@ which simplifies the process of finding the roots. It assumes that `a` is implic
 """
 function _depressed_cubic(coeffs)
     d, c, b, _ = coeffs
-    p = -b^2/3 + c 
+    p = -b^2/3 + c
     q = 2*b^3/27 - b*c/3 + d
     p, q
 end
@@ -114,7 +114,7 @@ function simple_real_cubic_eq(coeffs)
     _, _, b, _ = coeffs
     p, q = _depressed_cubic(coeffs)
 
-    s= map(0:2) do k
+    s = map(0:2) do k
         θ = acos(-3*sqrt(3)*q / (2*sqrt(-p^3)))/3
         2*sqrt(-p/3)*cos(θ - 2*k*π/3) - b/3
     end

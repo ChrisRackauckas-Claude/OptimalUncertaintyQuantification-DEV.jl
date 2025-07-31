@@ -1,27 +1,27 @@
 # [1]  Singh, S., and Panda, G., “SVD Enclosure of a Class of Interval Matrices,” Information Sciences, Vol. 666, 2024, p. 120386. https://doi.org/10.1016/j.ins.2024.120386
 
-function isregular(A::SymMatrixUnion{𝕋}) where {𝕋 <: Interval}
+function isregular(A::SymMatrixUnion{𝕋}) where {𝕋<:Interval}
     ΔA = radius.(A)
     Ainf = inf.(A)
     Asup = sup.(A)
-    
+
     α = 2 / (opnorm(Ainf, 1) + 2*(opnorm(ΔA, 1) + 1))
     Cstar = max.(abs.(I + α*Ainf), abs.(I + α*Asup))
-    
+
     spectral_radius(Cstar) < 1 ? true : false
 end
 
 # thm 3.3
-function isregular(A::SymMatrixUnion{𝕋}, a) where {𝕋 <: Interval}
+function isregular(A::SymMatrixUnion{𝕋}, a) where {𝕋<:Interval}
     N = maximum(size(A))
 
     K = A - a*I
     Kc = mid.(K)
     ΔK = radius.(K)
     KcTKc = transpose(Kc)*Kc
-    
+
     # condition a
-    if isposdef(KcTKc - opnorm(ΔK, 2)^2*I) 
+    if isposdef(KcTKc - opnorm(ΔK, 2)^2*I)
         # println("cond a")
         return true
     end
@@ -32,13 +32,13 @@ function isregular(A::SymMatrixUnion{𝕋}, a) where {𝕋 <: Interval}
         return true
     end
 
-    if rank(Kc) == N 
+    if rank(Kc) == N
         ΔKTΔK = transpose(ΔK)*ΔK
 
         #condition b & condition c2
         B = abs.(inv(KcTKc)) * ΔKTΔK
         if spectral_radius(B) < 1
-        #    println("cond c2")
+            #    println("cond c2")
             return true
         end
 
@@ -51,7 +51,7 @@ function isregular(A::SymMatrixUnion{𝕋}, a) where {𝕋 <: Interval}
 
         #condition c3
         _, SΔ, _ = svd(ΔK)
-        _, SKc, _= svd(Kc)
+        _, SKc, _ = svd(Kc)
         if maximum(SΔ) / minimum(SKc) < 1
             # println("cond c3")
             return true
@@ -61,7 +61,13 @@ function isregular(A::SymMatrixUnion{𝕋}, a) where {𝕋 <: Interval}
     return false
 end
 
-function eigvals(::Singh2024, A::SymMatrixUnion{𝕋}; α0 = 0.99, ζ = 0.5, kwargs...) where {𝕋 <: Interval}
+function eigvals(
+    ::Singh2024,
+    A::SymMatrixUnion{𝕋};
+    α0 = 0.99,
+    ζ = 0.5,
+    kwargs...,
+) where {𝕋<:Interval}
     @assert 0 < ζ < 1
     @assert α0 > 0
 
@@ -74,7 +80,7 @@ function eigvals(::Singh2024, A::SymMatrixUnion{𝕋}; α0 = 0.99, ζ = 0.5, kwa
     map(λc) do λ
         _sym_eigvals(A, λ, ρ, α0, ζ; kwargs...)
     end
-    
+
 end
 
 function _sym_eigvals(A, λc, ρ, α0, ζ; maxiters = 500)
@@ -84,11 +90,11 @@ function _sym_eigvals(A, λc, ρ, α0, ζ; maxiters = 500)
     μ = NaN
     η = NaN
 
-    α = α0 
+    α = α0
     p=0
     step0 = 0
-    while isnan(μ) 
-        
+    while isnan(μ)
+
         # step = α
         step = (1-α)*(λc - λ_inf)
         # @show λ_inf, λ_sup, step
@@ -110,7 +116,7 @@ function _sym_eigvals(A, λc, ρ, α0, ζ; maxiters = 500)
     p=0
     step0 = 0
     while isnan(η)
-        
+
         step = (1-α)*(λ_sup - λc)
         # @show λ_inf, λ_sup, step
         if isregular(A, λ_sup - Interval(0, step))
@@ -126,7 +132,7 @@ function _sym_eigvals(A, λc, ρ, α0, ζ; maxiters = 500)
         if p == maxiters
             error("Iteration limit exceeded")
         end
-        
+
         # α = ζ * α
     end
 
@@ -134,7 +140,11 @@ function _sym_eigvals(A, λc, ρ, α0, ζ; maxiters = 500)
 end
 
 
-function eigvecs(::Singh2024, A::SymMatrixUnion{𝕋}, λ = eigvals(Singh2024(), A)) where {𝕋 <: Interval}
+function eigvecs(
+    ::Singh2024,
+    A::SymMatrixUnion{𝕋},
+    λ = eigvals(Singh2024(), A),
+) where {𝕋<:Interval}
     Q = Matrix(similar(A))
 
     for (k, q) in enumerate(eachcol(Q))
@@ -175,4 +185,3 @@ function _singh_eigenvecs(A, λ)
     insert!(z, j, interval(1))
     z
 end
-
