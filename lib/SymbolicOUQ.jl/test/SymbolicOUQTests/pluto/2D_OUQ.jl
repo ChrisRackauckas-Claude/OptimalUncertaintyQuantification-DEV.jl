@@ -6,16 +6,16 @@ using InteractiveUtils
 
 # ╔═╡ 5d5ebe2d-48f2-40a2-85ec-bf9e4f31d032
 begin
-	using Pkg
-	Pkg.activate(Base.current_project())
+    using Pkg
+    Pkg.activate(Base.current_project())
 end
 
 # ╔═╡ 7bc43dee-d487-4b8d-8414-0b7959ce287c
-begin 
-	using FileIO: load
-	using Images: Images
-	measure_intuition_path = "measure_intuition.png"
-	load(measure_intuition_path)
+begin
+    using FileIO: load
+    using Images: Images
+    measure_intuition_path = "measure_intuition.png"
+    load(measure_intuition_path)
 end
 
 # ╔═╡ b380d343-6206-4eff-9516-9c7303f6aa0b
@@ -95,9 +95,9 @@ The figure below from [1] provides the intuition for integration over a product 
 "
 
 # ╔═╡ 25cabb98-e179-4f42-90b1-8a6448c909d2
-begin 
-	product_measure_integration_path = "product_measure_integration.png"
-	load(product_measure_integration_path)
+begin
+    product_measure_integration_path = "product_measure_integration.png"
+    load(product_measure_integration_path)
 end
 
 # ╔═╡ 9b02577a-60ce-41ba-b5e0-7c6d27ec12b1
@@ -111,7 +111,7 @@ We can represent this in `SymbolicOUQ` as follows:
 # ╔═╡ f073deb6-7f03-4f0d-aa78-5de27b866a6a
 rand_vars = @random_variables begin
     Independent(h, bounds = (1.5, 1.9))
-	Independent(m, bounds = (60.0, 100.0))
+    Independent(m, bounds = (60.0, 100.0))
 end
 
 # ╔═╡ 7d85acc9-1e1b-4405-be50-1b57a9893dfa
@@ -142,7 +142,7 @@ $\max_{\mu_{mh} \in \mathcal{A}} \mathbb{E}[BMI]$
 $\max_{\mu_{mh} \in \mathcal{A}} \mathbb{P}[BMI >= 23.0]$
 
 In both these cases, the computed extremal (joint) measure $\mu_{mh}$ should be consistent with the information we already have on the bounds and raw moments. This is encoded in the admissible set $\mathcal{A}$ which is defined as the set of all consistent measures (see [2] Eq. 6). 
-" 
+"
 
 
 
@@ -153,7 +153,11 @@ BMI = m/h^2 # Specify the quantity of interest
 problem_1_objective = 𝔼(BMI)
 
 # ╔═╡ 9ac07742-035c-45aa-abd5-31d1bd8b3345
-ouq_sys_problem_1 = OUQSystem(; objective = problem_1_objective, admissible_set, reduction_alg = WinklerExtremalMeasures())
+ouq_sys_problem_1 = OUQSystem(;
+    objective = problem_1_objective,
+    admissible_set,
+    reduction_alg = WinklerExtremalMeasures(),
+)
 
 # ╔═╡ 4a6ea727-61ca-4a3d-baa8-a922ada9a862
 #ouq_prob_1 = OUQProblem(ouq_sys_problem_1, OptimizationModel(), Oracle())
@@ -162,7 +166,7 @@ ouq_sys_problem_1 = OUQSystem(; objective = problem_1_objective, admissible_set,
 
 
 # ╔═╡ 1cf8cb41-893a-4f9b-8701-2b55b419e983
-md"Product measure of pair composed of random variables each with a law that is a discrete/Dirac measure with a known number of support points. [TODO]" 
+md"Product measure of pair composed of random variables each with a law that is a discrete/Dirac measure with a known number of support points. [TODO]"
 
 # ╔═╡ eb4ade2e-37ba-46bf-85f1-b997d843bf85
 md"- ###### Under The Hood: 
@@ -172,15 +176,19 @@ We use Problem 2 as an opportunity to look under the hood of `SymbolicOUQ.jl`
 
 # ╔═╡ ee679df8-677c-46b9-b709-e7c2658465b2
 begin
-	BMI_upper_condition = 23.0
-	problem_2_objective = ℙ(BMI ≳ BMI_upper_condition)
-	nothing
+    BMI_upper_condition = 23.0
+    problem_2_objective = ℙ(BMI ≳ BMI_upper_condition)
+    nothing
 end
 
 # ╔═╡ 43917ce3-8ca4-4727-bffa-72f5be07f8e5
 begin
-	ouq_sys_problem_2 = OUQSystem(; objective = problem_2_objective, admissible_set, reduction_alg = WinklerExtremalMeasures())
-	nothing
+    ouq_sys_problem_2 = OUQSystem(;
+        objective = problem_2_objective,
+        admissible_set,
+        reduction_alg = WinklerExtremalMeasures(),
+    )
+    nothing
 end
 
 # ╔═╡ 103d999d-bcf0-4584-b97d-c2fd2b7d61a7

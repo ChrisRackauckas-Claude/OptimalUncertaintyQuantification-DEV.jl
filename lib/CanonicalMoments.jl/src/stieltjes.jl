@@ -13,7 +13,7 @@ This follows the 1st form recurrence relations defined in defined in [NIST digit
 - `B`: A vector representing the ``B`` coefficients in the recurrence relation.
 - `C`: A vector representing the ``C`` coefficients in the recurrence relation.
 """
-struct StieltjesTransform{𝕋, 𝔹<:AbstractVector{𝕋}, ℂ<:AbstractVector{𝕋}}
+struct StieltjesTransform{𝕋,𝔹<:AbstractVector{𝕋},ℂ<:AbstractVector{𝕋}}
     B::𝔹
     C::ℂ
 end
@@ -39,7 +39,7 @@ function _stieltjes_transform(cms, p_free, lb, ub)
     _stieltjes_transform(p, lb, ub)
 end
 
-function _stieltjes_transform(p::AbstractVector{T}, lb, ub) where T
+function _stieltjes_transform(p::AbstractVector{T}, lb, ub) where {T}
     N = _base_length(p)  # num raw moment constraints
     ζ = _ζ(p)
     Δ = ub - lb
@@ -53,7 +53,7 @@ function _stieltjes_transform(p::AbstractVector{T}, lb, ub) where T
 
     C = Vector{T}(undef, N+1)
     C[1] = one(T)
-    for (i, k) in enumerate(1:2:length(p)-1)
+    for (i, k) in enumerate(1:2:(length(p)-1))
         C[i+1] = Δ2*ζ[k]*ζ[k+1]
     end
 
@@ -75,15 +75,13 @@ end
 
 Computes the denominator polynomial of the Stieltjes transform's rational function representation.
 """
-function denominator(S::StieltjesTransform{𝕋}) where 𝕋
-    last(
-        forwardrecurrence(
-            ones(length(S.B)),      #A
-            S.B, 
-            S.C, 
-            Polynomial{𝕋}([0,1])
-        )
-    )
+function denominator(S::StieltjesTransform{𝕋}) where {𝕋}
+    last(forwardrecurrence(
+        ones(length(S.B)),      #A
+        S.B,
+        S.C,
+        Polynomial{𝕋}([0, 1]),
+    ))
 end
 
 """
@@ -91,14 +89,12 @@ end
 
 Computes the numerator polynomial of the Stieltjes transform's rational function representation.
 """
-function numerator(S::StieltjesTransform{𝕋}) where 𝕋
+function numerator(S::StieltjesTransform{𝕋}) where {𝕋}
     A = ones(length(S.B))
-    @views last(
-        forwardrecurrence(
-            A[2:end],      #A
-            S.B[2:end], 
-            S.C[2:end], 
-            Polynomial{𝕋}([0,1])
-        )
-    )
+    @views last(forwardrecurrence(
+        A[2:end],      #A
+        S.B[2:end],
+        S.C[2:end],
+        Polynomial{𝕋}([0, 1]),
+    ))
 end

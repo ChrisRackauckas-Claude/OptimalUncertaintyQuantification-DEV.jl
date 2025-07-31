@@ -25,13 +25,22 @@ eqns = [
 @named opt_sys = OptimizationSystem(obj, vars, []; constraints = eqns)
 sysRed = structural_simplify(opt_sys)
 
-prob = OptimizationProblem(sysRed, unknowns(sysRed) .=> 0.01, [], cons_j=true, cons_h=true, grad = true, hess = true)
+prob = OptimizationProblem(
+    sysRed,
+    unknowns(sysRed) .=> 0.01,
+    [],
+    cons_j = true,
+    cons_h = true,
+    grad = true,
+    hess = true,
+)
 
 sol_local = solve(prob, Ipopt.Optimizer())
 
 using OptimalUncertaintyQuantification
 
-ipopt_silent = OptimizationMOI.MOI.OptimizerWithAttributes(Ipopt.Optimizer,"print_level" => 0)
+ipopt_silent =
+    OptimizationMOI.MOI.OptimizerWithAttributes(Ipopt.Optimizer, "print_level" => 0)
 alg = SpatialBABOptimizer(;
     LBD_routine = McCormickLP(ipopt_silent, 5),
     UBD_routine = ipopt_silent,
@@ -39,7 +48,7 @@ alg = SpatialBABOptimizer(;
     node_selection_strategy = HighestLBD(),
     termination_criterion = CompleteEpsilonTol(),
     max_iters = 200,
-    abstol =  1e-2
+    abstol = 1e-2,
 )
 
 #ENV["JULIA_DEBUG"] = "SpatialBranchAndBound"

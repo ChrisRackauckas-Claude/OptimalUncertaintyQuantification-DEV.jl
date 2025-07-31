@@ -1,6 +1,6 @@
 using Symbolics, ModelingToolkit
 using SymbolicOUQ
-using Test 
+using Test
 using SmoothApproximations
 using ForwardDiff
 using Plots
@@ -22,12 +22,3 @@ x_val_vec = collect.(x_val_range)
 
 plot(x_val_range, condition_f_exact_vec.(x_val_vec), label = "exact")
 plot(x_val_range, grad_f_exact_vec.(x_val_vec)[1], label = "gradient")
-
-
-
-
-
-
-
-
-

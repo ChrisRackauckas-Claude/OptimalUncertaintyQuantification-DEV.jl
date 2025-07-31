@@ -1,5 +1,11 @@
-using CanonicalMoments, InteractiveUtils, Statistics, SpecialFunctions, LinearAlgebra, PolynomialRoots, StaticArrays
-function beta_canonical_moment(α, β, n) 
+using CanonicalMoments,
+    InteractiveUtils,
+    Statistics,
+    SpecialFunctions,
+    LinearAlgebra,
+    PolynomialRoots,
+    StaticArrays
+function beta_canonical_moment(α, β, n)
     if isodd(n)
         j = (n + 1)/2
         (β + j) / (2j + α + β)
@@ -34,12 +40,9 @@ m = 2n+1 # Number of support points?
 as = (1, 0)
 bs = (10, 1)
 
-uniform_raw_moment(a, b, n) =  (b^(n+1) - a^(n+1)) / ((n+1)*(b-a))
+uniform_raw_moment(a, b, n) = (b^(n+1) - a^(n+1)) / ((n+1)*(b-a))
 
-raws_truth = (
-    uniform_raw_moment.(as[1], bs[1], 1:m),
-    beta_raw_moment.(5, 7, 1:m)
-)
+raws_truth = (uniform_raw_moment.(as[1], bs[1], 1:m), beta_raw_moment.(5, 7, 1:m))
 
 i = 1
 rms = RawMomentSequence(raws_truth[i], as[i], bs[i])
@@ -49,12 +52,12 @@ rms_part = RawMomentSequence(raws_truth[i][1:n], as[i], bs[i])
 dmt = DiscreteMeasureTransform1(rms_part)
 
 
-μ = dmt(moments(cms)[n+1:end]; support_alg, weight_alg)
+μ = dmt(moments(cms)[(n+1):end]; support_alg, weight_alg)
 
 x = support(dm)
 w = weights(dm)
 
-for (k, truth) = enumerate(raws_truth[i])
+for (k, truth) in enumerate(raws_truth[i])
     @show "k: $k, truth: $truth"
     @show "expectation: $(expectation(x->x^k, μ))"
     expectation(x->x^k, μ) ≈ truth

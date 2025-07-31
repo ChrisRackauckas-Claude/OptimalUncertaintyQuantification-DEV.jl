@@ -3,7 +3,7 @@ using ForwardDiff
 
 using IntervalArithmetic
 
-f(x, p = nothing) = x[1] 
+f(x, p = nothing) = x[1]
 
 xL = [-4.0]
 xU = [4.0]
@@ -22,7 +22,8 @@ prob = OptimizationProblem(optprob, x0, [], lb = xL, ub = xU, lcons = [-Inf], uc
 using OptimalUncertaintyQuantification
 #exportall(SpatialBranchAndBound)
 
-ipopt_silent = OptimizationMOI.MOI.OptimizerWithAttributes(Ipopt.Optimizer,"print_level" => 0)
+ipopt_silent =
+    OptimizationMOI.MOI.OptimizerWithAttributes(Ipopt.Optimizer, "print_level" => 0)
 alg = SpatialBABOptimizer(;
     LBD_routine = McCormickLP(ipopt_silent, 3),
     UBD_routine = ipopt_silent,
@@ -30,7 +31,7 @@ alg = SpatialBABOptimizer(;
     node_selection_strategy = HighestLBD(),
     termination_criterion = CompleteEpsilonTol(),
     max_iters = 1000,
-    abstol =  1e-6
+    abstol = 1e-6,
 )
 
 #ENV["JULIA_DEBUG"] = "SpatialBranchAndBound"

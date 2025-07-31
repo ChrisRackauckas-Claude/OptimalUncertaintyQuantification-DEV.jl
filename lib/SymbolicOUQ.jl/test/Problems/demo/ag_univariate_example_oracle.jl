@@ -2,7 +2,7 @@ using CanonicalMoments, OptimizationBBO
 using SciMLBase
 
 # generate example data. first n raw moments of uniform distribution that would define the admissible set. 
-uniform_raw_moment(a, b, n) =  (b^(n+1) - a^(n+1)) / ((n+1)*(b-a))
+uniform_raw_moment(a, b, n) = (b^(n+1) - a^(n+1)) / ((n+1)*(b-a))
 
 lb = 0
 ub = 2
@@ -25,7 +25,7 @@ weight_alg = PolyWeightAlg()
 all(lb .≤ support(μ) .≤ ub)
 
 # Check weights
-all(0 .≤ weights(μ) .≤ 1 )
+all(0 .≤ weights(μ) .≤ 1)
 sum(weights(μ)) ≈ 1
 
 # Check raw moments match constraints
@@ -37,7 +37,11 @@ end |> all
 g(x) = sin(x)
 
 function objective(x, params)
-    μ = params.transform(x; support_alg = params.support_alg, weight_alg = params.weight_alg)
+    μ = params.transform(
+        x;
+        support_alg = params.support_alg,
+        weight_alg = params.weight_alg,
+    )
     expectation(g, μ)
 end
 
@@ -50,7 +54,4 @@ params = (; transform, support_alg, weight_alg)
 prob = OptimizationProblem(F, u0, params, lb = zeros(n+1), ub = ones(n+1))
 sol = solve(prob, BBO_adaptive_de_rand_1_bin_radiuslimited())
 sol.objective
-μ_opt =  transform(sol.u)
-
-
-
+μ_opt = transform(sol.u)

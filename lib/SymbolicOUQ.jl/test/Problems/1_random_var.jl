@@ -2,7 +2,7 @@ using SymbolicOUQ
 using Test
 using Symbolics, ModelingToolkit
 
-rand_vars = @random_variables begin 
+rand_vars = @random_variables begin
     Independent(θ, bounds = (-10.0, 10.0))
 end
 
@@ -16,12 +16,25 @@ constraints = [
 admissible_set = AdmissibleSet(rand_vars, constraints)
 
 #ENV["JULIA_DEBUG"] = "SymbolicOUQ"
-ouq_sys_expectation_winkler = OUQSystem(; objective = 𝔼(θ^2), admissible_set, reduction_alg = WinklerExtremalMeasures()) # JuMP can't handle abs
-ouq_sys_expectation_canonical_moments = OUQSystem(; objective = 𝔼(θ^2), admissible_set, reduction_alg = StengerCanonicalMoments()) # JuMP can't handle abs
+ouq_sys_expectation_winkler = OUQSystem(;
+    objective = 𝔼(θ^2),
+    admissible_set,
+    reduction_alg = WinklerExtremalMeasures(),
+) # JuMP can't handle abs
+ouq_sys_expectation_canonical_moments = OUQSystem(;
+    objective = 𝔼(θ^2),
+    admissible_set,
+    reduction_alg = StengerCanonicalMoments(),
+) # JuMP can't handle abs
 
-isdefined(Main, :expectation_winkler_problems) && push!(expectation_winkler_problems, "1 random var" => ouq_sys_expectation_winkler)
-isdefined(Main, :expectation_canonical_moments_problems) && push!(expectation_canonical_moments_problems, "1 random var" => ouq_sys_expectation_canonical_moments)
-isdefined(Main, :expectation_solutions) && push!(expectation_solutions, "1 random var" => 1.0)
+isdefined(Main, :expectation_winkler_problems) &&
+    push!(expectation_winkler_problems, "1 random var" => ouq_sys_expectation_winkler)
+isdefined(Main, :expectation_canonical_moments_problems) && push!(
+    expectation_canonical_moments_problems,
+    "1 random var" => ouq_sys_expectation_canonical_moments,
+)
+isdefined(Main, :expectation_solutions) &&
+    push!(expectation_solutions, "1 random var" => 1.0)
 
 #= ouq_prob = OUQProblem(ouq_sys, JuMPModel(), Symbolic())
 print(ouq_prob.optim_model) =#

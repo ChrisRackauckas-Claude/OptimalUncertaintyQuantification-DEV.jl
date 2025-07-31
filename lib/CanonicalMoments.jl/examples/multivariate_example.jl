@@ -1,27 +1,30 @@
-cd(@__DIR__); using Pkg; Pkg.activate(".")
+cd(@__DIR__);
+using Pkg;
+Pkg.activate(".")
 
-using CanonicalMoments, ForwardDiff, Polynomials, IntervalArithmetic, Optimization, OptimizationOptimJL
+using CanonicalMoments,
+    ForwardDiff, Polynomials, IntervalArithmetic, Optimization, OptimizationOptimJL
 
 function H(Q, Ks, Zv, Zm)
-    return (Q / (300. * Ks * √((Zm - Zv) / 5000.)))^(3. / 5.)
+    return (Q / (300.0 * Ks * √((Zm - Zv) / 5000.0)))^(3.0 / 5.0)
 end
 
 H(X) = H(X...)
 
-lb = [160, 12.55, 49., 54.]    # lower bounds on random variables
-ub = [3580., 47.45, 51., 55.]  # upper bounds on random variables
+lb = [160, 12.55, 49.0, 54.0]    # lower bounds on random variables
+ub = [3580.0, 47.45, 51.0, 55.0]  # upper bounds on random variables
 
 raws = [
     [1320.42, 2.1632e6, 4.18e9], # Q, 1,2, 3 raw moments
-    [30., 949.137, 31422.3], #Ks
-    [50., 7501/3., 125050.], #Zv
-    [54.5, 8911/3., 647569/4.] #Zm
+    [30.0, 949.137, 31422.3], #Ks
+    [50.0, 7501/3.0, 125050.0], #Zv
+    [54.5, 8911/3.0, 647569/4.0], #Zm
 ]
 
 raw_seqences = RawMomentSequence.(raws, lb, ub)
 transforms = DiscreteMeasureTransform1.(raw_seqences)
 
-p_frees = fill.([.1, .2, .3, .4], length.(raws).+1)
+p_frees = fill.([0.1, 0.2, 0.3, 0.4], length.(raws) .+ 1)
 
 support_alg = EigvalSupportAlg()
 weight_alg = PolyWeightAlg()
@@ -51,7 +54,7 @@ function objective(x, params)
     independent_μs = map(enumerate(params.transforms)) do (i, t)
         p_free = eltype(x)[]
 
-        for _ in 1:nvars[i]
+        for _ = 1:nvars[i]
             push!(p_free, popfirst!(_x))
         end
         t(p_free; support_alg, weight_alg)
@@ -75,7 +78,7 @@ _x = copy(sol.u)
 independent_μs = map(enumerate(params.transforms)) do (i, t)
     p_free = eltype(_x)[]
 
-    for _ in 1:nvars_part[i]
+    for _ = 1:nvars_part[i]
         push!(p_free, popfirst!(_x))
     end
     t(p_free; support_alg, weight_alg)

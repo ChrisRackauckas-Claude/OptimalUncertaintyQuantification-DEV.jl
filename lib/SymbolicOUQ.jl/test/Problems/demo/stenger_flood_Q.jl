@@ -7,9 +7,7 @@ rand_vars = @random_variables begin
     Independent(Q, bounds = (160.0, 3580.0))
 end
 
-constraints = [
-    𝔼(Q) ~ 1320.42
-]
+constraints = [𝔼(Q) ~ 1320.42]
 
 admissible_set = AdmissibleSet(rand_vars, constraints)
 
@@ -25,8 +23,16 @@ H = (Q/(300*Kₛ*((Zₘ - Zᵥ)/5000)^(0.5)))^(3/5)
 objective_expectation = 𝔼(H)
 objective_probability = ℙ(H ≳ h)
 
-ouq_sys_expectation_winkler = OUQSystem(; objective = objective_expectation, admissible_set, reduction_alg = WinklerExtremalMeasures())
-ouq_sys_probability_winkler = OUQSystem(; objective = objective_probability, admissible_set, reduction_alg = WinklerExtremalMeasures())
+ouq_sys_expectation_winkler = OUQSystem(;
+    objective = objective_expectation,
+    admissible_set,
+    reduction_alg = WinklerExtremalMeasures(),
+)
+ouq_sys_probability_winkler = OUQSystem(;
+    objective = objective_probability,
+    admissible_set,
+    reduction_alg = WinklerExtremalMeasures(),
+)
 
 ENV["JULIA_DEBUG"] = "SymbolicOUQ"
 ouq_prob = OUQProblem(ouq_sys_expectation_winkler, JuMPModel(), Symbolic())
@@ -72,7 +78,3 @@ Subject to
  on1 binary
  on2 binary
 =#
- 
-
-
-

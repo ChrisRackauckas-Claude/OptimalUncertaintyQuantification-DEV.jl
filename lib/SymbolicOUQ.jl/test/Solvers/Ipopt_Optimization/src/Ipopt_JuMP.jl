@@ -1,2 +1,1 @@
-module Ipopt_JuMP
-end # module Ipopt_JuMP
+module Ipopt_JuMP end # module Ipopt_JuMP

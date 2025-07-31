@@ -10,10 +10,14 @@ const GROUP = get(ENV, "GROUP", "All")
     if GROUP == "All"
         # OVERALL TESTS: 
         @info "Testing top level package"
-        @safetestset "Moore Greitzer" begin include("ODESystems/Moore_Greitzer/OptimizationProblem.jl") end
+        @safetestset "Moore Greitzer" begin
+            include("ODESystems/Moore_Greitzer/OptimizationProblem.jl")
+        end
 
         @info "Testing SpatialBranchAndBound.jl"
-        include(joinpath(dirname(@__DIR__), "lib/SpatialBranchAndBound.jl/test/runtests.jl"))
+        include(
+            joinpath(dirname(@__DIR__), "lib/SpatialBranchAndBound.jl/test/runtests.jl"),
+        )
 
         @info "Testing DiscreteMeasures.jl"
         Pkg.test("DiscreteMeasures")

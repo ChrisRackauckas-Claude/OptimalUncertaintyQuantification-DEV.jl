@@ -1,2 +1,1 @@
-module SBAB_Solver
-end # module SBAB_Solver
+module SBAB_Solver end # module SBAB_Solver

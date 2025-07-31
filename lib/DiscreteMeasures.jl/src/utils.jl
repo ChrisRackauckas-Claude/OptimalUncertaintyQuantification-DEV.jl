@@ -3,17 +3,8 @@
 
 Restrict, or clamp the value of `x` to the specified upper and lower bounds `lb` and `ub`, respectively.
 """
-function clamp_domain(x::T, lb, ub) where T
-    ifelse( lb ≤ x ≤ ub, 
-        x,
-        ifelse(x < lb,
-            T(lb),
-            ifelse(x > ub,
-                T(ub),
-                x
-            )
-        )
-    )
+function clamp_domain(x::T, lb, ub) where {T}
+    ifelse(lb ≤ x ≤ ub, x, ifelse(x < lb, T(lb), ifelse(x > ub, T(ub), x)))
 end
 
 
@@ -22,7 +13,7 @@ end
 
 Clamp the value of the weight `w` between `0` and `maxw`
 """
-function clamp_weight(w::T, maxw::T = one(T)) where T
+function clamp_weight(w::T, maxw::T = one(T)) where {T}
     @assert maxw > 0
     clamp_domain(w, zero(T), maxw)
 end
@@ -58,7 +49,7 @@ Utility for combining the support points and weights of independent discrete mea
 - `w`: Iterable of iterables representing the weights for each marginal
 """
 function _product_measure(x, w)
-    X = vec(map(x->vcat(x...), Iterators.product(x...))) 
+    X = vec(map(x->vcat(x...), Iterators.product(x...)))
     W = vec(map(prod, Iterators.product(w...)))
 
     X, W

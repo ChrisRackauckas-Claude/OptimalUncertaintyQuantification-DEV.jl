@@ -10,7 +10,7 @@ import LinearAlgebra: issymmetric
 import DiscreteMeasures: support, weights
 import Polynomials: denominator, numerator
 
-function DEFAULT_ROOT_SOLVER(C, args...; kwargs...) 
+function DEFAULT_ROOT_SOLVER(C, args...; kwargs...)
     if length(C) == 3      # 2nd order
         quadratic_eq_sridhare(C, args...; kwargs...)
     elseif length(C) == 4  # 3rd order
@@ -28,10 +28,15 @@ const DEFAULT_LINEARSOLVE_SOLVER = \
 include("utils.jl")
 
 include("orthopoly_roots.jl")
-export quadratic_eq_sridhare, quadratic_eq_fagnano, quadratic_eq_fagnano_mod, simple_real_cubic_eq, simple_real_quartic_eq
+export quadratic_eq_sridhare,
+    quadratic_eq_fagnano,
+    quadratic_eq_fagnano_mod,
+    simple_real_cubic_eq,
+    simple_real_quartic_eq
 
 include("moment_sequences.jl")
-export RawMomentSequence, CentralMomentSequence, UnitIntervalRawMomentSequence, CanonicalMomentSequence
+export RawMomentSequence,
+    CentralMomentSequence, UnitIntervalRawMomentSequence, CanonicalMomentSequence
 export moments, order, lbound, ubound
 
 include("moment_conversion.jl")

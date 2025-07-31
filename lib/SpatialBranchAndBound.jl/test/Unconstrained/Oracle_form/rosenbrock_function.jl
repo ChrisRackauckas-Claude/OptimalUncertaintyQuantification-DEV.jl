@@ -1,7 +1,7 @@
 using Optimization, OptimalUncertaintyQuantification
 using Plots
 using Test
-using ForwardDiff 
+using ForwardDiff
 
 
 rosenbrock(x, p = [1.0, 100.0]) = (p[1] - x[1])^2 + p[2] * (x[2] - x[1]^2)^2
@@ -9,7 +9,7 @@ xL = [-1.0, -1.0]
 xU = [1.0, 1.0]
 x_range = LinRange(xL[1], xU[1], 100)
 y_range = LinRange(xL[2], xU[2], 100)
-z = [rosenbrock([u1_i, u2_i]) for u1_i in x_range, u2_i  in y_range]
+z = [rosenbrock([u1_i, u2_i]) for u1_i in x_range, u2_i in y_range]
 
 #surface(y_range, y_range, z, title="Rosenbrock Function")
 #p = heatmap(y_range, y_range, z, title="Rosenbrock Function")
@@ -26,14 +26,17 @@ using OptimizationMOI, Ipopt
 
 prob = OptimizationProblem(opt_f, u0, [1.0, 100.0]; lb = xL, ub = xU)
 
-alg = SpatialBABOptimizer(; 
+alg = SpatialBABOptimizer(;
     LBD_routine = IntervalLBD(),
-    UBD_routine = OptimizationMOI.MOI.OptimizerWithAttributes(Ipopt.Optimizer,"print_level" => 0),
+    UBD_routine = OptimizationMOI.MOI.OptimizerWithAttributes(
+        Ipopt.Optimizer,
+        "print_level" => 0,
+    ),
     branching_strategy = BreadthFirstSearch(),
     node_selection_strategy = HighestLBD(),
     termination_criterion = CompleteEpsilonTol(),
     max_iters = 1000,
-    abstol =  1e-6
+    abstol = 1e-6,
 )
 
 
@@ -41,7 +44,7 @@ global_sol, bab_tree = SpatialBranchAndBound.global_solve(prob, alg)
 
 
 
-@test all(isapprox.(global_sol, [1.0, 1.0], atol = 1e-2) )
+@test all(isapprox.(global_sol, [1.0, 1.0], atol = 1e-2))
 
 
 #= p = plot(;title = "Rosenbrock - sBAB - Ipopt")
@@ -50,7 +53,8 @@ for i in 1:length(my_ref.x)
 end =#
 
 # %% 3: McCormick Convex LBD routine:
-ipopt_silent = OptimizationMOI.MOI.OptimizerWithAttributes(Ipopt.Optimizer,"print_level" => 0)
+ipopt_silent =
+    OptimizationMOI.MOI.OptimizerWithAttributes(Ipopt.Optimizer, "print_level" => 0)
 alg = SpatialBABOptimizer(;
     LBD_routine = McCormickLP(ipopt_silent, 12),
     UBD_routine = ipopt_silent,
@@ -58,7 +62,7 @@ alg = SpatialBABOptimizer(;
     node_selection_strategy = HighestLBD(),
     termination_criterion = CompleteEpsilonTol(),
     max_iters = 1000,
-    abstol =  1e-6
+    abstol = 1e-6,
 )
 
 global_sol, bab_tree = SpatialBranchAndBound.global_solve(prob, alg)

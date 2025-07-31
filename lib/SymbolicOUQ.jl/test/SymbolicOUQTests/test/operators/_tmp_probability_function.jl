@@ -7,7 +7,7 @@ using DiscreteMeasures
 
 exportall(SymbolicOUQ)
 
-include(joinpath(@__DIR__, "../../../Problems/all_problems.jl" ))
+include(joinpath(@__DIR__, "../../../Problems/all_problems.jl"))
 
 name = "BMI"
 ouq_sys = probability_winkler_problems[name]
@@ -19,14 +19,21 @@ ENV["JULIA_DEBUG"] = "all"
 
 # First do symbolic form with probabilistic objective functions: 
 extract_condition_rule = @rule ℙ(~condition) => ~condition
-condition = simplify(objective._obj; rewriter = extract_condition_rule)  
+condition = simplify(objective._obj; rewriter = extract_condition_rule)
 
 # Symbolics.evaluate(condition, Dict(constituent_random_variables .=> <values>)
 # gives the result of the indicator function 
 
 oracle_or_symbolic = Symbolic()
-_discrete_measure_map = discrete_measure_map(ouq_sys, ouq_sys.reduction_data, oracle_or_symbolic)
-group_names, constituent_random_variables, induced_discrete_measure = process_expression(condition, ouq_sys, _discrete_measure_map, oracle_or_symbolic; ensure_singleton = false)
+_discrete_measure_map =
+    discrete_measure_map(ouq_sys, ouq_sys.reduction_data, oracle_or_symbolic)
+group_names, constituent_random_variables, induced_discrete_measure = process_expression(
+    condition,
+    ouq_sys,
+    _discrete_measure_map,
+    oracle_or_symbolic;
+    ensure_singleton = false,
+)
 
 
 
@@ -50,28 +57,53 @@ all_constraints = vcat(_reduced_constraints, _weight_constraints)
 
 @named opt_sys = OptimizationSystem(reduced_objective, p_frees_vec, []; kwargs...)
 sys = structural_simplify(opt_sys)
-u0_map = map(v -> 0.5*(ModelingToolkit.getbounds(v)[1] .+ ModelingToolkit.getbounds(v)[2]), unknowns(sys))
-debug_info = Dict(:induced_discrete_measure => induced_discrete_measure, 
-                    :reduced_objective => reduced_objective,
-                    :decision_vars => p_frees_vec,
-                    :_discrete_measure_map => _discrete_measure_map
-                    )
+u0_map = map(
+    v -> 0.5*(ModelingToolkit.getbounds(v)[1] .+ ModelingToolkit.getbounds(v)[2]),
+    unknowns(sys),
+)
+debug_info = Dict(
+    :induced_discrete_measure => induced_discrete_measure,
+    :reduced_objective => reduced_objective,
+    :decision_vars => p_frees_vec,
+    :_discrete_measure_map => _discrete_measure_map,
+)
 opt_prob = OptimizationProblem(sys, u0_map, []; kwargs...)
 return opt_prob, debug_info
 
 
-expectation_rule = @rule ~condition => expectation((single_support) -> Symbolics.substitute(~condition, Dict(constituent_random_variables .=> single_support)), induced_discrete_measure)
+expectation_rule = @rule ~condition => expectation(
+    (single_support) -> Symbolics.substitute(
+        ~condition,
+        Dict(constituent_random_variables .=> single_support),
+    ),
+    induced_discrete_measure,
+)
 
 
 x_supp_1 = induced_discrete_measure.x[1]
 
 single_support_test = [0.5, 0.5]
-expectation_rule = @rule ~condition => expectation((single_support) -> Symbolics.substitute(~condition, Dict(constituent_random_variables .=> single_support_test)), induced_discrete_measure)
+expectation_rule = @rule ~condition => expectation(
+    (single_support) -> Symbolics.substitute(
+        ~condition,
+        Dict(constituent_random_variables .=> single_support_test),
+    ),
+    induced_discrete_measure,
+)
 reduced_objective = simplify(condition; rewriter = expectation_rule)
 
-expectation((single_support) -> Symbolics.evaluate(condition, Dict(constituent_random_variables .=> single_support)), induced_discrete_measure)
+expectation(
+    (single_support) -> Symbolics.evaluate(
+        condition,
+        Dict(constituent_random_variables .=> single_support),
+    ),
+    induced_discrete_measure,
+)
 
-Symbolics.fast_substitute(condition, Dict(constituent_random_variables .=> single_support_test))
+Symbolics.fast_substitute(
+    condition,
+    Dict(constituent_random_variables .=> single_support_test),
+)
 
 
 
@@ -87,20 +119,28 @@ probability_rule = @rule ℙ(~f) => 𝔼(~𝟙(~f))
 
 # Exact rule: 
 probability_rule = @rule ℙ(~f) => 𝔼(~𝟙(~f))
-expectation_rule = @rule 𝟙(~f) => if_else((single_support) -> substitute(~f, Dict(constituent_random_variables .=> single_support)), induced_discrete_measure)
+expectation_rule = @rule 𝟙(~f) => if_else(
+    (single_support) ->
+        substitute(~f, Dict(constituent_random_variables .=> single_support)),
+    induced_discrete_measure,
+)
 
 # Mapping R(num_supports, num_weights) -> R 
 
 # Specify different rewriter rule based on method: 
-expectation_rule = @rule 𝔼(~f) => expectation((single_support) -> substitute(~f, Dict(constituent_random_variables .=> single_support)), induced_discrete_measure)
+expectation_rule = @rule 𝔼(~f) => expectation(
+    (single_support) ->
+        substitute(~f, Dict(constituent_random_variables .=> single_support)),
+    induced_discrete_measure,
+)
 reduced_objective = simplify(objective._obj; rewriter = expectation_rule)
 
 # Work with this: 
-indicator: R, 1D_set -> {0, 1} 
+indicator:R, 1D_set -> {0, 1}
 
 R² -> R # Smooth 
 
-indicator: R^2 -> {0, 1}
+indicator:(R^2->{0, 1})
 
 
 @debug "Group names: $group_names"
@@ -171,10 +211,17 @@ Int(res)
 
 
 @debug "Objective: $objective.objective"
-    
-_discrete_measure_map = discrete_measure_map(ouq_sys, ouq_sys.reduction_data, oracle_or_symbolic)
 
-group_names, constituent_random_variables, induced_discrete_measure = process_expression(objective._obj, ouq_sys, _discrete_measure_map, oracle_or_symbolic; ensure_singleton = false)
+_discrete_measure_map =
+    discrete_measure_map(ouq_sys, ouq_sys.reduction_data, oracle_or_symbolic)
+
+group_names, constituent_random_variables, induced_discrete_measure = process_expression(
+    objective._obj,
+    ouq_sys,
+    _discrete_measure_map,
+    oracle_or_symbolic;
+    ensure_singleton = false,
+)
 
 @debug "Group names: $group_names"
 @debug "Constituent variable group: $constituent_random_variables"
@@ -182,5 +229,9 @@ group_name = Symbol(group_names...)
 
 
 group_names = get_group_names(ouq_sys.objective._obj, ouq_sys; ensure_singleton = false)
-constituent_random_variables = reduce(vcat, ouq_sys.admissible_set.random_variable_map[group_name] for group_name in group_names)
-num_groups = length(get_group_names(ouq_sys.objective._obj, ouq_sys; ensure_singleton = false))
+constituent_random_variables = reduce(
+    vcat,
+    ouq_sys.admissible_set.random_variable_map[group_name] for group_name in group_names
+)
+num_groups =
+    length(get_group_names(ouq_sys.objective._obj, ouq_sys; ensure_singleton = false))

@@ -9,17 +9,20 @@ import Symbolics: BasicSymbolic
 using CanonicalMoments
 import CanonicalMoments: RawMomentSequence
 
-using Reexport 
+using Reexport
 # User should not have to depend on CanonicalMoments to use SymbolicOUQ. 
-@reexport using CanonicalMoments: PolyRootsSupportAlg, PolyWeightAlg, EigvalSupportAlg, EigvecWeightAlg
+@reexport using CanonicalMoments:
+    PolyRootsSupportAlg, PolyWeightAlg, EigvalSupportAlg, EigvecWeightAlg
 
 export 𝔼, ℙ#, 𝟙
 export 𝔼_, ℙ#_, 𝟙_ # for nicer printing 
 include("operators.jl")
 
 
-export @random_variables, AdmissibleSet, OUQSystem, OUQProblem, WinklerExtremalMeasures, StengerCanonicalMoments
-export random_variable_map, constraints_map, discrete_measure_map, raw_moments_map, p_free_map
+export @random_variables,
+    AdmissibleSet, OUQSystem, OUQProblem, WinklerExtremalMeasures, StengerCanonicalMoments
+export random_variable_map,
+    constraints_map, discrete_measure_map, raw_moments_map, p_free_map
 export JuMPModel, OptimizationModel, Oracle, Symbolic
 include("interface.jl")
 
