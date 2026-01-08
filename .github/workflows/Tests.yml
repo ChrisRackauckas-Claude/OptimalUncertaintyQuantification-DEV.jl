@@ -1,4 +1,4 @@
-name: "Tests and Uploads Manifest"
+name: "Tests"
 
 on:
   pull_request:
@@ -18,23 +18,17 @@ concurrency:
 
 jobs:
   test:
-    name: "Test ${{ matrix.subdirectory }} on Julia ${{ matrix.version }}"
+    name: "Test ${{ matrix.submodule }} on Julia ${{ matrix.version }}"
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        subdirectory:
-          - CanonicalMoments.jl
-          - DiscreteMeasures.jl
-          - IntervalEigenSolvers.jl
-          #- OUQBenchmarks.jl
-          - SymbolicOUQ.jl/test/SymbolicOUQTests
-          - SymbolicOUQ.jl/test/Solvers/OptimizationBBO_Solver # Include the one with the slash
-          - SymbolicOUQ.jl/test/Solvers/Ipopt_JuMP
-          - SymbolicOUQ.jl/test/Solvers/SBAB_Solver
-          #- SpatialBranchAndBound.jl # moved to separate repo
+        submodule:
+          - CanonicalMoments
+          - DiscreteMeasures
+          - OUQBase
         version:
-          - '1'
+          - '1.12'
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -49,34 +43,37 @@ jobs:
         with:
           token: "${{ secrets.GITHUB_TOKEN }}"
 
-      - name: "Instantiate project"
-        uses: julia-actions/julia-buildpkg@v1
-        with:
-          project: "lib/${{ matrix.subdirectory }}"
+      - name: "Instantiate workspace and run tests for ${{ matrix.submodule }}"
+        run: |
+          julia --project=. -e '
+            using Pkg
+            Pkg.instantiate()
+            Pkg.test("${{ matrix.submodule }}")
+          '
 
-      - name: "Run tests for ${{ matrix.subdirectory }}"
-        uses: julia-actions/julia-runtest@v1
+  upload-manifest:
+    name: "Upload Manifest"
+    runs-on: ubuntu-latest
+    needs: test
+    if: always()
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Julia
+        uses: julia-actions/setup-julia@v2
         with:
-          project: "lib/${{ matrix.subdirectory }}"
-          depwarn: "yes"
-      
-      - name: "Upload Manifest for ${{ matrix.subdirectory }}"
-        if: always()  # ensures we upload even if tests fail
+          version: '1'
+
+      - name: Generate Manifest
+        run: |
+          julia --project=. -e '
+            using Pkg
+            Pkg.instantiate()
+          '
+
+      - name: Upload Manifest
         uses: actions/upload-artifact@v4
         with:
-          # Conditional naming: replace '/' with '-' only if it's the specific problematic path
-          name: >- # Use >- for multi-line string without adding newlines
-            manifest-${{
-              matrix.subdirectory == 'SymbolicOUQ.jl/test/Solvers/OptimizationBBO_Solver' &&
-              'SymbolicOUQ.jl-test-Solvers-OptimizationBBO_Solver' ||
-              matrix.subdirectory == 'SymbolicOUQ.jl/test/SymbolicOUQTests' &&
-              'SymbolicOUQ.jl-test-SymbolicOUQTests' ||
-              matrix.subdirectory == 'SymbolicOUQ.jl/test/Solvers/Ipopt_JuMP' &&
-              'SymbolicOUQ.jl-test-Solvers-Ipopt_JuMP' ||
-              matrix.subdirectory == 'SymbolicOUQ.jl/test/Solvers/SBAB_Solver' &&
-              'SymbolicOUQ.jl-test-Solvers-SBAB_Solver' ||
-              matrix.subdirectory
-            }}-${{ matrix.version }}
-          path: "lib/${{ matrix.subdirectory }}/Manifest.toml"
-
-
+          name: Manifest
+          path: Manifest.toml
