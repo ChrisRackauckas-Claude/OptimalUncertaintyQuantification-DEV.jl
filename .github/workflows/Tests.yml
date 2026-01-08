@@ -28,10 +28,10 @@ jobs:
           - DiscreteMeasures.jl
           - IntervalEigenSolvers.jl
           #- OUQBenchmarks.jl
-          - SymbolicOUQ.jl/test/SymbolicOUQTests
-          - SymbolicOUQ.jl/test/Solvers/OptimizationBBO_Solver # Include the one with the slash
-          - SymbolicOUQ.jl/test/Solvers/Ipopt_JuMP
-          - SymbolicOUQ.jl/test/Solvers/SBAB_Solver
+          - OUQBase.jl/test/OUQBaseTests
+          - OUQBase.jl/test/Solvers/OptimizationBBO_Solver # Include the one with the slash
+          - OUQBase.jl/test/Solvers/Ipopt_JuMP
+          - OUQBase.jl/test/Solvers/SBAB_Solver
           #- SpatialBranchAndBound.jl # moved to separate repo
         version:
           - '1'
@@ -67,14 +67,14 @@ jobs:
           # Conditional naming: replace '/' with '-' only if it's the specific problematic path
           name: >- # Use >- for multi-line string without adding newlines
             manifest-${{
-              matrix.subdirectory == 'SymbolicOUQ.jl/test/Solvers/OptimizationBBO_Solver' &&
-              'SymbolicOUQ.jl-test-Solvers-OptimizationBBO_Solver' ||
-              matrix.subdirectory == 'SymbolicOUQ.jl/test/SymbolicOUQTests' &&
-              'SymbolicOUQ.jl-test-SymbolicOUQTests' ||
-              matrix.subdirectory == 'SymbolicOUQ.jl/test/Solvers/Ipopt_JuMP' &&
-              'SymbolicOUQ.jl-test-Solvers-Ipopt_JuMP' ||
-              matrix.subdirectory == 'SymbolicOUQ.jl/test/Solvers/SBAB_Solver' &&
-              'SymbolicOUQ.jl-test-Solvers-SBAB_Solver' ||
+              matrix.subdirectory == 'OUQBase.jl/test/Solvers/OptimizationBBO_Solver' &&
+              'OUQBase.jl-test-Solvers-OptimizationBBO_Solver' ||
+              matrix.subdirectory == 'OUQBase.jl/test/OUQBaseTests' &&
+              'OUQBase.jl-test-OUQBaseTests' ||
+              matrix.subdirectory == 'OUQBase.jl/test/Solvers/Ipopt_JuMP' &&
+              'OUQBase.jl-test-Solvers-Ipopt_JuMP' ||
+              matrix.subdirectory == 'OUQBase.jl/test/Solvers/SBAB_Solver' &&
+              'OUQBase.jl-test-Solvers-SBAB_Solver' ||
               matrix.subdirectory
             }}-${{ matrix.version }}
           path: "lib/${{ matrix.subdirectory }}/Manifest.toml"
