@@ -17,9 +17,6 @@ ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 IntervalArithmetic = "d1acc4aa-44c8-5952-acd4-ba5d80a2a253"
 Symbolics = "0c5d862f-8b57-4792-8d23-62f2024744c7"
 
-[sources]
-DiscreteMeasures = {path = "../DiscreteMeasures.jl"}
-
 [extensions]
 ChainRulesCoreExt = "ChainRulesCore"
 ForwardDiffExt = "ForwardDiff"

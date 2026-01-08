@@ -13,7 +13,7 @@ function get_raw_moment_order(equation::Union{Equation,Inequality}, random_var::
     remove_expectation_rule = @rule 𝔼(~f) => ~f
     extract_moment_rule = @rule ^(~base, ~exponent) => ~exponent
     combined_rule = Chain([remove_expectation_rule, extract_moment_rule])
-    _eq = simplify(equation; rewriter = combined_rule)
+    _eq = Symbolics.simplify(equation; rewriter = combined_rule)
     if Symbolics.wrap(_eq.lhs) === random_var
         return 1
     end
@@ -139,7 +139,7 @@ function construct_optimization_problem(
             substitute(~f, Dict(constituent_random_variables .=> single_support)),
         induced_discrete_measure,
     )
-    reduced_objective = simplify(objective._obj; rewriter = expectation_rule)
+    reduced_objective = Symbolics.simplify(objective._obj; rewriter = expectation_rule)
     @debug "Symbolics reduced objective: $reduced_objective"
     @named opt_sys =
         OptimizationSystem(reduced_objective, p_frees_vec, ouq_sys.parameters; kwargs...)
@@ -202,7 +202,7 @@ function construct_optimization_problem(
     if isa(ouq_sys.objective, ProbabilityObjective)
         extract_condition_rule = @rule ℙ(~condition) => ~condition
         condition = substitute(
-            simplify(ouq_sys.objective._obj; rewriter = extract_condition_rule),
+            Symbolics.simplify(ouq_sys.objective._obj; rewriter = extract_condition_rule),
             parammap,
         )
         obj_expression = condition # See note above

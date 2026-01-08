@@ -73,7 +73,7 @@ function convert_to_JuMP_constraint!(
         (args) -> substitute(~f, Dict(random_variable_group .=> args)),
         discrete_measure,
     )
-    reduced_constraint = simplify(constraint; rewriter = expectation_rule)
+    reduced_constraint = Symbolics.simplify(constraint; rewriter = expectation_rule)
     @debug "Symbolics reduced constraint: $reduced_constraint"
     if isa(reduced_constraint, Equation)
         equality_lhs = reduced_constraint.lhs - reduced_constraint.rhs
@@ -229,7 +229,7 @@ function convert_objective!(
         induced_discrete_measure,
         send_support_index,
     )
-    reduced_objective = simplify(objective._obj; rewriter = probability_rule)
+    reduced_objective = Symbolics.simplify(objective._obj; rewriter = probability_rule)
 
     @debug "Symbolics reduced objective: $reduced_objective"
     jump_objective = substitute(reduced_objective ~ 0.0, optim_to_jump_dict)
@@ -270,7 +270,7 @@ function convert_objective!(
             substitute(~f, Dict(constituent_random_variables .=> single_support)),
         induced_discrete_measure,
     )
-    reduced_objective = simplify(objective._obj; rewriter = expectation_rule)
+    reduced_objective = Symbolics.simplify(objective._obj; rewriter = expectation_rule)
 
     @debug "Symbolics reduced objective: $reduced_objective"
     jump_objective = substitute(reduced_objective ~ 0.0, optim_to_jump_dict)
@@ -358,7 +358,7 @@ function get_reduced_symbolic_constraint(
         (args) -> substitute(~f, Dict(random_variable_group .=> args)),
         discrete_measure,
     )
-    reduced_constraint = simplify(constraint; rewriter = expectation_rule)
+    reduced_constraint = Symbolics.simplify(constraint; rewriter = expectation_rule)
     @debug "Symbolics reduced constraint: $reduced_constraint"
     return reduced_constraint
 end
@@ -373,7 +373,7 @@ function construct_optimization_problem(
     @debug "Objective: $objective.objective"
     objective = ouq_sys.objective
     extract_condition_rule = @rule ℙ(~condition) => ~condition
-    condition = simplify(objective._obj; rewriter = extract_condition_rule)
+    condition = Symbolics.simplify(objective._obj; rewriter = extract_condition_rule)
     _discrete_measure_map =
         discrete_measure_map(ouq_sys, ouq_sys.reduction_data, oracle_or_symbolic)
     group_names, constituent_random_variables, induced_discrete_measure =
