@@ -15,7 +15,7 @@ Additionally, example usage and benchmarks are provided for a set of problems in
 
 
 # Requirements
-- Julia v1.10, 1.11, 1.12
+- Julia 1.12
 
 
 
