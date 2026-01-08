@@ -1,6 +1,7 @@
 using Symbolics, ModelingToolkit
 using OUQBase
 using Test
+using OptimizationBBO
 
 # Case1: Q is independent
 rand_vars = @random_variables begin
@@ -97,3 +98,13 @@ isdefined(Main, :probability_canonical_moments_problems_analytic) && push!(
 )
 isdefined(Main, :probability_solutions) &&
     push!(probability_solutions, "Flood Q only" => 0.17)
+
+# Hacky test for now: 
+ouq_prob = OUQProblem(ouq_sys_probability_canonical_moments, OptimizationModel(), Oracle())
+sol = solve(
+            ouq_prob.optim_model,
+            BBO_adaptive_de_rand_1_bin_radiuslimited();
+            maxiters = 100,
+            maxtime = 60.0,
+            verbose = true,
+            )
