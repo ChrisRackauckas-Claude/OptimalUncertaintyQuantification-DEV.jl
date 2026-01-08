@@ -26,7 +26,6 @@ jobs:
         submodule:
           - CanonicalMoments
           - DiscreteMeasures
-          - IntervalEigenSolvers
           - OUQBase
         version:
           - '1.12'

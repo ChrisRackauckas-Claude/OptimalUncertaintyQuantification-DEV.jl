@@ -2,6 +2,5 @@
 projects = [
     "CanonicalMoments.jl", 
     "DiscreteMeasures.jl", 
-    "IntervalEigenSolvers.jl", 
     "OUQBase.jl"
 ]
