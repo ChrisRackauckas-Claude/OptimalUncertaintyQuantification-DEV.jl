@@ -13,7 +13,7 @@ function get_raw_moment_order(equation::Union{Equation,Inequality}, random_var::
     remove_expectation_rule = @rule 𝔼(~f) => ~f
     extract_moment_rule = @rule ^(~base, ~exponent) => ~exponent
     combined_rule = Chain([remove_expectation_rule, extract_moment_rule])
-    _eq = Symbolics.simplify(equation; rewriter = combined_rule)
+    _eq = Symbolics.simplify(equation; rewriter=combined_rule)
     if Symbolics.wrap(_eq.lhs) === random_var
         return 1
     end
@@ -58,7 +58,7 @@ function create_free_variable_vec(group_name::Symbol, n_supports::Int64)
     p_frees = Num[]
     for i = 1:n_supports
         p_free_name = Symbol(:p_free, group_name, :_, i)
-        push!(p_frees, only(Symbolics.@variables $p_free_name, [bounds = (0.0, 1.0)]))
+        push!(p_frees, only(Symbolics.@variables $p_free_name, [bounds = (1e-5, 1.0)]))
     end
     return p_frees
 end
@@ -99,8 +99,8 @@ function discrete_measure_map(
         transform_functor = DiscreteMeasureTransform1(_raw_moments_map[k])
         transformed_discrete_measure_map[k] = transform_functor(
             _p_free_map[k];
-            support_alg = reduction_alg.support_alg,
-            weight_alg = reduction_alg.weight_alg,
+            support_alg=reduction_alg.support_alg,
+            weight_alg=reduction_alg.weight_alg,
         )
     end
     return transformed_discrete_measure_map
@@ -127,8 +127,8 @@ function construct_optimization_problem(
             ouq_sys,
             _discrete_measure_map,
             oracle_or_symbolic;
-            ensure_singleton = false,
-            ensure_all = true,
+            ensure_singleton=false,
+            ensure_all=true,
         )
     group_name = Symbol(group_names...)
     @debug "Group names: $group_names"
@@ -139,13 +139,13 @@ function construct_optimization_problem(
             substitute(~f, Dict(constituent_random_variables .=> single_support)),
         induced_discrete_measure,
     )
-    reduced_objective = Symbolics.simplify(objective._obj; rewriter = expectation_rule)
+    reduced_objective = Symbolics.simplify(objective._obj; rewriter=expectation_rule)
     @debug "Symbolics reduced objective: $reduced_objective"
     @named opt_sys =
         OptimizationSystem(reduced_objective, p_frees_vec, ouq_sys.parameters; kwargs...)
     sys = structural_simplify(opt_sys)
     u0_map = map(
-        v -> 0.5*(ModelingToolkit.getbounds(v)[1] .+ ModelingToolkit.getbounds(v)[2]),
+        v -> 0.5 * (ModelingToolkit.getbounds(v)[1] .+ ModelingToolkit.getbounds(v)[2]),
         unknowns(sys),
     )
     debug_info = Dict(
@@ -178,7 +178,7 @@ function construct_optimization_problem(
     parammap,
     ::OptimizationModel,
     ::Oracle;
-    adtype::AbstractADType = SciMLBase.NoAD(),
+    adtype::AbstractADType=SciMLBase.NoAD(),
     kwargs...,
 )
     _raw_moments_map = raw_moments_map(ouq_sys)
@@ -202,7 +202,7 @@ function construct_optimization_problem(
     if isa(ouq_sys.objective, ProbabilityObjective)
         extract_condition_rule = @rule ℙ(~condition) => ~condition
         condition = substitute(
-            Symbolics.simplify(ouq_sys.objective._obj; rewriter = extract_condition_rule),
+            Symbolics.simplify(ouq_sys.objective._obj; rewriter=extract_condition_rule),
             parammap,
         )
         obj_expression = condition # See note above
@@ -215,8 +215,8 @@ function construct_optimization_problem(
     group_names = get_ordered_group_names(
         obj_expression,
         ouq_sys;
-        ensure_singleton = false,
-        ensure_all = true,
+        ensure_singleton=false,
+        ensure_all=true,
     )
     constituent_random_variables = reduce(
         vcat,
@@ -271,7 +271,7 @@ function construct_optimization_problem(
             (rand_var_vec) ->
                 substitute(~f, Dict(constituent_random_variables .=> rand_var_vec))
         # QN: Will variables always be passed in right order? Should be correct since this order is preserved in getting the induced_discrete_measure.
-        ouq_obj_f = simplify(obj_expression; rewriter = extract_f_rule)
+        ouq_obj_f = simplify(obj_expression; rewriter=extract_f_rule)
     else
         error("Objective is not a ProbabilityObjective or ExpectationObjective")
     end
@@ -293,8 +293,8 @@ function construct_optimization_problem(
         opt_f,
         _p_frees_cand,
         ();
-        lb = zeros(total_num_decision_vars),
-        ub = ones(total_num_decision_vars),
+        lb=zeros(total_num_decision_vars),
+        ub=ones(total_num_decision_vars),
         kwargs...,
     )
     debug_info = Dict{Symbol,Any}(
