@@ -18,7 +18,7 @@ y_b = 1
 
 constraints = [
     𝔼(R) ~ 1.2
-    #𝔼(R^2) ~ 1.2^2  
+    𝔼(R^2) ~ 1.2^2 + 0.01
 ]
 
 admissible_set = AdmissibleSet(rand_vars, constraints)
@@ -60,3 +60,6 @@ ouq_sys_probability_winkler = OUQSystem(;
 ouq_prob = OUQProblem(ouq_sys_probability_winkler, JuMPModel(), Symbolic())
 solver = optimizer_with_attributes(Gurobi.Optimizer, "TimeLimit" => 100, "Presolve" => 0)
 set_optimizer(ouq_prob.optim_model, solver)
+optimize!(ouq_prob.optim_model)
+solution_summary(ouq_prob.optim_model)
+@show objective_value = objective_value(ouq_prob.optim_model)
