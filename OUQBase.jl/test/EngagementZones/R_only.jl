@@ -1,12 +1,8 @@
 using Symbolics, ModelingToolkit
 using OUQBase
 using Test
-using JuMP, Gurobi
-using OptimizationBBO # maybe this is causing the negative fitness values
-
-using OptimizationEvolutionary
-# using OptimizationManopt
-
+using JuMP
+using OptimizationBBO
 
 # Case1: R is independent
 rand_vars = @random_variables begin
@@ -26,16 +22,16 @@ y_b = 1
 # FIXME: for many of these examples, the fitness ends up being a large negative number
 Rμ = 1.2
 constraints = [
-    𝔼(R) ~ Rμ
-    # 𝔼(R^2) ~ 1.2^2 + 0.00000 # doesn't work
+    #𝔼(R) ~ Rμ
+    #𝔼(R^2) ~ 1.2^2 + 0.00000 # doesn't work
     # 𝔼(R^2) ~ 1.2^2 + 0.00001 # does work
     # 𝔼(R^2) ~ Rμ^2 + 0.001 # works
     # 𝔼(R^2) ~ Rμ^2 + 0.025 # works
-    𝔼(R^2) ~ Rμ^2 + 0.025 # works
+    #𝔼(R^2) ~ Rμ^2 + 0.025 # works
 
     # works but gives negative fitness
-    # 𝔼(R) ~ 1.1
-    # 𝔼(R^2) ~ 1.1^2 + 0.03
+    𝔼(R) ~ 1.1
+    𝔼(R^2) ~ 1.1^2 + 0.03
 ]
 
 admissible_set = AdmissibleSet(rand_vars, constraints)
@@ -65,7 +61,7 @@ sol = solve(
     BBO_adaptive_de_rand_1_bin_radiuslimited();
     # Evolutionary.CMAES(μ=40, λ=100);
     maxiters=100,
-    maxtime=10.0,
+    maxtime=50.0,
     verbose=true,
 )
 

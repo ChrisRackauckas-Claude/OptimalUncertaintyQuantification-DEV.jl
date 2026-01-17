@@ -18,6 +18,7 @@ using SciMLBase
 
 anydict(x::Dict) = x 
 anydict(::SciMLBase.NullParameters) = Dict()
+anydict(::Any) = Dict()
 
 export 𝔼, ℙ#, 𝟙
 export 𝔼_, ℙ#_, 𝟙_ # for nicer printing 
