@@ -205,7 +205,7 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityOb
     end
 
     opt_f = OptimizationFunction(objective_f, adtype; kwargs...)
-    opt_prob = OptimizationProblem(opt_f, _p_frees_cand, (); lb = zeros(total_num_decision_vars), ub = ones(total_num_decision_vars), kwargs...)
+    opt_prob = OptimizationProblem(opt_f, _p_frees_cand, (); lb = fill(1e-5, total_num_decision_vars), ub = ones(total_num_decision_vars), kwargs...)
     debug_info = Dict{Symbol, Any}(
         :objective_f => objective_f, 
         :decision_vars => _p_frees_vec,
