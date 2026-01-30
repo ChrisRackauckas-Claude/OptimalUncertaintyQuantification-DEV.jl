@@ -23,13 +23,14 @@ Note, that the polynomial is guaranteed to have real, unique roots.
 - `args`: Additional arguments passed to the `solver`.
 - `kwargs`: Additional keyword arguments passed to the `solver`.
 """
-struct PolyRootsSupportAlg{𝕊,𝔸,𝕂} <: AbstractSupportAlg
+struct PolyRootsSupportAlg{𝕊, 𝔸, 𝕂} <: AbstractSupportAlg
     solver::𝕊
     args::𝔸
     kwargs::𝕂
-    PolyRootsSupportAlg(alg = DEFAULT_ROOT_SOLVER, args...; kwargs...) =
-        new{typeof(alg),typeof(args),typeof(kwargs)}(alg, args, kwargs)
+    PolyRootsSupportAlg(alg = DEFAULT_ROOT_SOLVER, args...; kwargs...) = new{typeof(alg), typeof(args), typeof(kwargs)}(alg, args, kwargs)
 end
+
+Base.show(io::IO, alg::PolyRootsSupportAlg) = print(io, "PolyRootsSupportAlg")
 
 """
     EigvalSupportAlg <: AbstractSupportAlg
@@ -43,15 +44,15 @@ The default solver is set to `DEFAULT_EIGENVAL_SOLVER`.
 - `args`: Additional arguments passed to the `solver`.
 - `kwargs`: Additional keyword arguments passed to the `solver`.
 """
-struct EigvalSupportAlg{𝕊,𝔸,𝕂} <: AbstractSupportAlg
+struct EigvalSupportAlg{𝕊, 𝔸, 𝕂}  <: AbstractSupportAlg 
     solver::𝕊
     args::𝔸
     kwargs::𝕂
-    EigvalSupportAlg(alg = DEFAULT_EIGENVAL_SOLVER, args...; kwargs...) =
-        new{typeof(alg),typeof(args),typeof(kwargs)}(alg, args, kwargs)
+    EigvalSupportAlg(alg = DEFAULT_EIGENVAL_SOLVER, args...; kwargs...) = new{typeof(alg), typeof(args), typeof(kwargs)}(alg, args, kwargs)
 end
-(alg::EigvalSupportAlg)(M::AbstractMatrix{<:Real}) =
-    collect(alg.solver(M, alg.args...; alg.kwargs...))
+(alg::EigvalSupportAlg)(M::AbstractMatrix{<:Real}) = collect(alg.solver(M, alg.args...; alg.kwargs...))
+
+Base.show(io::IO, alg::EigvalSupportAlg) = print(io, "EigvalSupportAlg")
 
 """
     AbstractWeightAlg
@@ -73,13 +74,14 @@ Computes the weights of a discrete measure by solving a linear system. The defau
 - `args`: Additional positional arguments passed to the `solver`.
 - `kwargs`: Additional keyword arguments passed to the `solver`.
 """
-struct LinearSolveWeightAlg{𝕊,𝔸,𝕂} <: AbstractWeightAlg
+struct LinearSolveWeightAlg{𝕊, 𝔸, 𝕂} <: AbstractWeightAlg 
     solver::𝕊
     args::𝔸
     kwargs::𝕂
-    LinearSolveWeightAlg(alg = DEFAULT_LINEARSOLVE_SOLVER, args...; kwargs...) =
-        new{typeof(alg),typeof(args),typeof(kwargs)}(alg, args, kwargs)
+    LinearSolveWeightAlg(alg = DEFAULT_LINEARSOLVE_SOLVER, args...; kwargs...) = new{typeof(alg), typeof(args), typeof(kwargs)}(alg, args, kwargs)
 end
+
+Base.show(io::IO, alg::LinearSolveWeightAlg) = print(io, "LinearSolveWeightAlg")
 
 """
     PolyWeightAlg <: AbstractWeightAlg
@@ -89,6 +91,8 @@ Computes the weights of a discrete measure using the a rational function associa
 [1]  Dette, H., and Studden, W. J., “The Theory of Canonical Moments with Applications in Statistics, Probability, and Analysis,” Wiley-Interscience, New York, 1997.
 """
 struct PolyWeightAlg <: AbstractWeightAlg end
+
+Base.show(io::IO, alg::PolyWeightAlg) = print(io, "PolyWeightAlg")
 
 """
     EigvecWeightAlg <: AbstractWeightAlg
@@ -104,20 +108,17 @@ The default solver is set to `DEFAULT_EIGENVEC_SOLVER`.
 - `args`: Additional arguments passed to the `solver`.
 - `kwargs`: Additional keyword arguments passed to the `solver`.
 """
-struct EigvecWeightAlg{𝕊,𝔸,𝕂} <: AbstractWeightAlg
+struct EigvecWeightAlg{𝕊, 𝔸, 𝕂} <: AbstractWeightAlg 
     solver::𝕊
     args::𝔸
     kwargs::𝕂
-    EigvecWeightAlg(alg = DEFAULT_EIGENVEC_SOLVER, args...; kwargs...) =
-        new{typeof(alg),typeof(args),typeof(kwargs)}(alg, args, kwargs)
+    EigvecWeightAlg(alg = DEFAULT_EIGENVEC_SOLVER, args...; kwargs...) = new{typeof(alg), typeof(args), typeof(kwargs)}(alg, args, kwargs)
 end
 
-(alg::EigvecWeightAlg)(M::AbstractMatrix{<:Real}) =
-    collect(alg.solver(M, alg.args...; alg.kwargs...))
-(alg::EigvecWeightAlg)(M::AbstractMatrix{<:Real}, λ::AbstractVecOrMat{<:Real}) =
-    collect(alg.solver(M, λ, alg.args...; alg.kwargs...))
+(alg::EigvecWeightAlg)(M::AbstractMatrix{<:Real}) = collect(alg.solver(M, alg.args...; alg.kwargs...))
+(alg::EigvecWeightAlg)(M::AbstractMatrix{<:Real}, λ::AbstractVecOrMat{<:Real}) = collect(alg.solver(M, λ, alg.args...; alg.kwargs...))
 
-
+Base.show(io::IO, alg::EigvecWeightAlg) = print(io, "EigvecWeightAlg")
 """
     measure(SR::StieltjesTransform, c, support_alg, weight_alg)
 
@@ -131,23 +132,13 @@ Calculates the support and weights of a discrete measure associated with a given
 # Returns
 - A tuple `(x, w)` where `x` is a vector of support points and `w` is a vector of corresponding weights.
 """
-function measure(
-    SR::StieltjesTransform,
-    c,
-    support_alg::AbstractSupportAlg,
-    weight_alg::AbstractWeightAlg,
-)
+function measure(SR::StieltjesTransform, c, support_alg::AbstractSupportAlg, weight_alg::AbstractWeightAlg)
     x = support(SR, support_alg)
     w = weights(SR, x, c, weight_alg)
     x, w
 end
 
-function measure(
-    SR::StieltjesTransform,
-    c,
-    support_alg::PolyRootsSupportAlg,
-    weight_alg::PolyWeightAlg,
-)
+function measure(SR::StieltjesTransform, c, support_alg::PolyRootsSupportAlg, weight_alg::PolyWeightAlg)
     Pstar = denominator(SR)
     P1 = numerator(SR)
 
@@ -156,17 +147,12 @@ function measure(
     x, w
 end
 
-function measure(
-    SR::StieltjesTransform,
-    c,
-    support_alg::EigvalSupportAlg,
-    weight_alg::EigvecWeightAlg,
-)
+function measure(SR::StieltjesTransform, c, support_alg::EigvalSupportAlg, weight_alg::EigvecWeightAlg)
     A = _companion_matrix(SR)
     vals = support_alg(A)
     vecs = weight_alg(A, vals)
 
-    vals, view(vecs, 1, :) .^ 2
+    vals, view(vecs, 1, :).^2
 end
 
 """
@@ -187,8 +173,7 @@ function support(SR::StieltjesTransform, alg::EigvalSupportAlg)
     alg(A)
 end
 
-_support(P::Polynomial, alg::PolyRootsSupportAlg) =
-    simple_real_roots(P, alg.solver, alg.args...; alg.kwargs...)
+_support(P::Polynomial, alg::PolyRootsSupportAlg) = simple_real_roots(P, alg.solver, alg.args...; alg.kwargs...)
 
 
 """
@@ -205,12 +190,7 @@ function weights(SR::StieltjesTransform, x, c, alg::PolyWeightAlg)
     _weights(numerator(SR), denominator(SR), x, alg)
 end
 
-function weights(
-    SR::StieltjesTransform,
-    x::AbstractVector{𝕏},
-    c::AbstractVector{ℂ},
-    alg::LinearSolveWeightAlg,
-) where {𝕏,ℂ}
+function weights(SR::StieltjesTransform, x::AbstractVector{𝕏}, c::AbstractVector{ℂ}, alg::LinearSolveWeightAlg) where {𝕏, ℂ}
     N = length(c)
 
     𝕋 = promote_type(𝕏, ℂ)
@@ -219,7 +199,7 @@ function weights(
     @views begin
         A[1, :] = ones(𝕋, N+1)
         for i in eachindex(x)
-            for j = 1:N
+            for j in 1:N
                 A[j+1, i] = x[i]^j
             end
         end
@@ -227,14 +207,14 @@ function weights(
         b[2:end] .= c
 
     end
-
+    
     alg.solver(A, b, alg.args...; alg.kwargs...)
 end
 
 function weights(SR::StieltjesTransform, x, c, alg::EigvecWeightAlg)
     A = _companion_matrix(SR)
     v = alg(A)
-    v[1, :] .^ 2
+    v[1,:].^2
 end
 
 function _weights(num::Polynomial, den::Polynomial, x, alg::PolyWeightAlg)
@@ -250,3 +230,4 @@ _companion_matrix(SR::StieltjesTransform) = _companion_matrix(SR.B, SR.C)
 function _companion_matrix(B, C)
     @views SymTridiagonal(-B, sqrt.(C[2:end]))
 end
+

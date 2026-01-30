@@ -5,7 +5,7 @@ using OptimizationBBO
 
 # Case1: Q is independent
 rand_vars = @random_variables begin
-    Independent(Q, bounds = (160.0, 3580.0))
+    Independent(Q, bounds=(160.0, 3580.0))
 end
 
 constraints = [𝔼(Q) ~ 1320.42]
@@ -16,7 +16,7 @@ Kₛ = 30.0
 Zₘ = 54.5
 Zᵥ = 50.0
 
-H = (Q/(300*Kₛ*((Zₘ - Zᵥ)/5000)^(0.5)))^(3/5)
+H = (Q / (300 * Kₛ * ((Zₘ - Zᵥ) / 5000)^(0.5)))^(3 / 5)
 
 objective_expectation = 𝔼(H)
 
@@ -30,47 +30,47 @@ objective_probability = ℙ(H ≳ h)
 
 #ENV["JULIA_DEBUG"] = "OUQBase"
 ouq_sys_expectation_winkler = OUQSystem(;
-    objective = objective_expectation,
+    objective=objective_expectation,
     admissible_set,
-    reduction_alg = WinklerExtremalMeasures(),
-    parameters = pars,
+    reduction_alg=WinklerExtremalMeasures(),
+    parameters=pars,
 )
 ouq_sys_expectation_canonical_moments = OUQSystem(;
-    objective = objective_expectation,
+    objective=objective_expectation,
     admissible_set,
-    reduction_alg = StengerCanonicalMoments(),
-    parameters = pars,
+    reduction_alg=StengerCanonicalMoments(),
+    parameters=pars,
 )
 ouq_sys_expectation_canonical_moments_analytic = OUQSystem(;
-    objective = objective_expectation,
+    objective=objective_expectation,
     admissible_set,
-    reduction_alg = StengerCanonicalMoments(;
-        support_alg = PolyRootsSupportAlg(),
-        weight_alg = PolyWeightAlg(),
+    reduction_alg=StengerCanonicalMoments(;
+        support_alg=PolyRootsSupportAlg(),
+        weight_alg=PolyWeightAlg(),
     ),
-    parameters = pars,
+    parameters=pars,
 )
 
 ouq_sys_probability_winkler = OUQSystem(;
-    objective = objective_probability,
+    objective=objective_probability,
     admissible_set,
-    reduction_alg = WinklerExtremalMeasures(),
-    parameters = pars,
+    reduction_alg=WinklerExtremalMeasures(),
+    parameters=pars,
 )
 ouq_sys_probability_canonical_moments = OUQSystem(;
-    objective = objective_probability,
+    objective=objective_probability,
     admissible_set,
-    reduction_alg = StengerCanonicalMoments(),
-    parameters = pars,
+    reduction_alg=StengerCanonicalMoments(),
+    parameters=pars,
 )
 ouq_sys_probability_canonical_moments_analytic = OUQSystem(;
-    objective = objective_probability,
+    objective=objective_probability,
     admissible_set,
-    reduction_alg = StengerCanonicalMoments(;
-        support_alg = PolyRootsSupportAlg(),
-        weight_alg = PolyWeightAlg(),
+    reduction_alg=StengerCanonicalMoments(;
+        support_alg=PolyRootsSupportAlg(),
+        weight_alg=PolyWeightAlg(),
     ),
-    parameters = pars,
+    parameters=pars,
 )
 
 isdefined(Main, :expectation_winkler_problems) &&
@@ -102,9 +102,9 @@ isdefined(Main, :probability_solutions) &&
 # Hacky test for now: 
 ouq_prob = OUQProblem(ouq_sys_probability_canonical_moments, OptimizationModel(), Oracle())
 sol = solve(
-            ouq_prob.optim_model,
-            BBO_adaptive_de_rand_1_bin_radiuslimited();
-            maxiters = 100,
-            maxtime = 60.0,
-            verbose = true,
-            )
+    ouq_prob.optim_model,
+    BBO_adaptive_de_rand_1_bin_radiuslimited();
+    maxiters=100,
+    maxtime=60.0,
+    verbose=true,
+)
