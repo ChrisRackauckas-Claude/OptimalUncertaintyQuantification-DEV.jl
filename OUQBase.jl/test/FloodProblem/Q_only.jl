@@ -108,3 +108,14 @@ sol = solve(
     maxtime=60.0,
     verbose=true,
 )
+
+# Problem for sensitivity: 
+
+ouq_prob = OUQProblem(ouq_sys_expectation_winkler, OptimizationModel(), Oracle())
+sol = solve(
+    ouq_prob.optim_model,
+    BBO_adaptive_de_rand_1_bin_radiuslimited();
+    maxiters=100,
+    maxtime=60.0,
+    verbose=true,
+)

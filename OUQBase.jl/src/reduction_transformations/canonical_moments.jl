@@ -9,11 +9,11 @@ import CanonicalMoments: RawMomentSequence
 using SciMLBase
 
 
-function get_raw_moment_order(equation::Union{Equation, Inequality}, random_var::Num)
+function get_raw_moment_order(equation::Union{Equation,Inequality}, random_var::Num)
     remove_expectation_rule = @rule 𝔼(~f) => ~f
     extract_moment_rule = @rule ^(~base, ~exponent) => ~exponent
     combined_rule = Chain([remove_expectation_rule, extract_moment_rule])
-    _eq = Symbolics.simplify(equation; rewriter = combined_rule)
+    _eq = Symbolics.simplify(equation; rewriter=combined_rule)
     if Symbolics.wrap(_eq.lhs) === random_var
         return 1
     end
@@ -24,7 +24,7 @@ function get_raw_moment_order(equation::Union{Equation, Inequality}, random_var:
     return order
 end
 
-function CanonicalMoments.RawMomentSequence(random_var::Num, constraints::Vector{Union{Equation, Inequality}})
+function CanonicalMoments.RawMomentSequence(random_var::Num, constraints::Vector{Union{Equation,Inequality}})
     num_group_cons = length(constraints)
     raw_moment_sequence = fill(NaN, num_group_cons)
     for (i, constraint) in enumerate(constraints)
@@ -39,7 +39,7 @@ end
 
 function create_raw_moments_map(admissible_set::AbstractAdmissibleSet)
     constraints_map = create_constraints_map(admissible_set)# Reuse existing? 
-    raw_moments_map = OrderedDict{Symbol, RawMomentSequence}()
+    raw_moments_map = OrderedDict{Symbol,RawMomentSequence}()
     for (k, v) in constraints_map
         length(admissible_set.random_variable_map[k]) == 1 || error("Group is not independent, cannot use canonical moments")
         random_var = only(admissible_set.random_variable_map[k])
@@ -69,7 +69,7 @@ Single function to return all 4 maps:
 function create_canonical_moment_maps(admissible_set::AbstractAdmissibleSet, reduction_alg::StengerCanonicalMoments)
     constraints_map = create_constraints_map(admissible_set)
     raw_moments_map = create_raw_moments_map(admissible_set)
-    p_free_map = OrderedDict{Symbol, Vector{Num}}()
+    p_free_map = OrderedDict{Symbol,Vector{Num}}()
     for (k, v) in constraints_map
         n_supports = length(v) + 1
         @debug "Creating a free decision variable vector for $k of length $n_supports"
@@ -81,51 +81,51 @@ function create_canonical_moment_maps(admissible_set::AbstractAdmissibleSet, red
 end
 
 function discrete_measure_map(ouq_sys::OUQSystem, reduction_alg::StengerCanonicalMoments, ::Symbolic)
-    transformed_discrete_measure_map = OrderedDict{Symbol, DiscreteMeasure}()
+    transformed_discrete_measure_map = OrderedDict{Symbol,DiscreteMeasure}()
     _raw_moments_map = raw_moments_map(ouq_sys)
     _p_free_map = p_free_map(ouq_sys)
     for (k, v) in constraints_map(ouq_sys)
         transform_functor = DiscreteMeasureTransform1(_raw_moments_map[k])
-        transformed_discrete_measure_map[k] = transform_functor(_p_free_map[k]; support_alg = reduction_alg.support_alg, weight_alg = reduction_alg.weight_alg)
+        transformed_discrete_measure_map[k] = transform_functor(_p_free_map[k]; support_alg=reduction_alg.support_alg, weight_alg=reduction_alg.weight_alg)
     end
     return transformed_discrete_measure_map
 end
 
-function construct_optimization_problem(ouq_sys::OUQSystem{ExpectationObjective, StengerCanonicalMoments}, parammap, ::OptimizationModel, oracle_or_symbolic::Symbolic; kwargs...)
+function construct_optimization_problem(ouq_sys::OUQSystem{ExpectationObjective,StengerCanonicalMoments}, parammap, ::OptimizationModel, oracle_or_symbolic::Symbolic; kwargs...)
     objective = ouq_sys.objective
     p_frees_vec = reduce(vcat, values(p_free_map(ouq_sys)))
     # Somewhat repetitive code: 
     @debug "Objective: $objective._obj"
 
     _discrete_measure_map = discrete_measure_map(ouq_sys, ouq_sys.reduction_data, oracle_or_symbolic)
-    
-    group_names, constituent_random_variables, induced_discrete_measure = process_expression(objective._obj, ouq_sys, _discrete_measure_map, oracle_or_symbolic; ensure_singleton = false, ensure_all = true)
+
+    group_names, constituent_random_variables, induced_discrete_measure = process_expression(objective._obj, ouq_sys, _discrete_measure_map, oracle_or_symbolic; ensure_singleton=false, ensure_all=true)
     group_name = Symbol(group_names...)
     @debug "Group names: $group_names"
     @debug "Constituent random variables: $constituent_random_variables"
 
     expectation_rule = @rule 𝔼(~f) => expectation((single_support) -> substitute(~f, Dict(constituent_random_variables .=> single_support)), induced_discrete_measure)
-    reduced_objective = Symbolics.simplify(objective._obj; rewriter = expectation_rule)
+    reduced_objective = Symbolics.simplify(objective._obj; rewriter=expectation_rule)
     @debug "Symbolics reduced objective: $reduced_objective"
     @named opt_sys = OptimizationSystem(reduced_objective, p_frees_vec, ouq_sys.parameters; kwargs...)
     sys = structural_simplify(opt_sys)
-    u0_map = map(v -> 0.5*(ModelingToolkit.getbounds(v)[1] .+ ModelingToolkit.getbounds(v)[2]), unknowns(sys))
-    debug_info = Dict(:induced_discrete_measure => induced_discrete_measure, 
-                        :reduced_objective => reduced_objective,
-                        :decision_vars => p_frees_vec,
-                        :_discrete_measure_map => _discrete_measure_map
-                        )
+    u0_map = map(v -> 0.5 * (ModelingToolkit.getbounds(v)[1] .+ ModelingToolkit.getbounds(v)[2]), unknowns(sys))
+    debug_info = Dict(:induced_discrete_measure => induced_discrete_measure,
+        :reduced_objective => reduced_objective,
+        :decision_vars => p_frees_vec,
+        :_discrete_measure_map => _discrete_measure_map
+    )
 
     opt_prob = OptimizationProblem(sys, u0_map, parammap; kwargs...)
     return opt_prob, debug_info
 end
 
-function construct_optimization_problem(ouq_sys::OUQSystem{<:ProbabilityObjective, StengerCanonicalMoments}, parammap, ::OptimizationModel, ::Symbolic; kwargs...)
+function construct_optimization_problem(ouq_sys::OUQSystem{<:ProbabilityObjective,StengerCanonicalMoments}, parammap, ::OptimizationModel, ::Symbolic; kwargs...)
     @error "Probability case not implemented yet"
     # This was not very promising, so probably wont do it. 
 end
 
-function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityObjective, ExpectationObjective}, StengerCanonicalMoments}, parammap, ::OptimizationModel, ::Oracle; adtype::AbstractADType = SciMLBase.NoAD(), kwargs...)
+function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityObjective,ExpectationObjective},StengerCanonicalMoments}, parammap, ::OptimizationModel, ::Oracle; adtype::AbstractADType=SciMLBase.NoAD(), kwargs...)
     _raw_moments_map = raw_moments_map(ouq_sys)
     _p_free_map = p_free_map(ouq_sys)
     _p_frees_vec = reduce(vcat, values(_p_free_map))
@@ -146,7 +146,7 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityOb
 
     if isa(ouq_sys.objective, ProbabilityObjective)
         extract_condition_rule = @rule ℙ(~condition) => ~condition
-        condition = substitute(Symbolics.simplify(ouq_sys.objective._obj; rewriter = extract_condition_rule), parammap)  
+        condition = substitute(Symbolics.simplify(ouq_sys.objective._obj; rewriter=extract_condition_rule), parammap)
         obj_expression = condition # See note above
     elseif isa(ouq_sys.objective, ExpectationObjective)
         obj_expression = substitute(ouq_sys.objective._obj, parammap)
@@ -154,7 +154,7 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityOb
         error("Objective is not a ProbabilityObjective or ExpectationObjective")
     end
 
-    group_names = get_ordered_group_names(obj_expression, ouq_sys; ensure_singleton = false, ensure_all = true)
+    group_names = get_ordered_group_names(obj_expression, ouq_sys; ensure_singleton=false, ensure_all=true)
     constituent_random_variables = reduce(vcat, ouq_sys.admissible_set.random_variable_map[group_name] for group_name in group_names)
     num_groups = length(group_names)
     num_groups == length(keys(_raw_moments_map)) || error("Objective is not composed of every independent random variable group.")
@@ -187,7 +187,7 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityOb
         #expectation_rule = @rule 𝔼(~f) => expectation((single_support) -> substitute(~f, Dict(constituent_random_variables .=> single_support)), discrete_measure)
         extract_f_rule = @rule 𝔼(~f) => (rand_var_vec) -> substitute(~f, Dict(constituent_random_variables .=> rand_var_vec))
         # QN: Will variables always be passed in right order? Should be correct since this order is preserved in getting the induced_discrete_measure.
-        ouq_obj_f = Symbolics.simplify(obj_expression; rewriter = extract_f_rule)
+        ouq_obj_f = Symbolics.simplify(obj_expression; rewriter=extract_f_rule)
     else
         error("Objective is not a ProbabilityObjective or ExpectationObjective")
     end
@@ -204,13 +204,15 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityOb
         expectation(ouq_obj_f, _joint_law_pdm)
     end
 
-    opt_f = OptimizationFunction(objective_f, adtype; kwargs...)
-    opt_prob = OptimizationProblem(opt_f, _p_frees_cand, (); lb = fill(1e-5, total_num_decision_vars), ub = ones(total_num_decision_vars), kwargs...)
-    debug_info = Dict{Symbol, Any}(
-        :objective_f => objective_f, 
+    @show kwargs
+
+    opt_f = OptimizationFunction(objective_f, adtype)
+    opt_prob = OptimizationProblem(opt_f, _p_frees_cand, (); lb=fill(1e-5, total_num_decision_vars), ub=ones(total_num_decision_vars), kwargs...)
+    debug_info = Dict{Symbol,Any}(
+        :objective_f => objective_f,
         :decision_vars => _p_frees_vec,
         :decision_vars_cand => _p_frees_cand,
-        :parammap => parammap, 
+        :parammap => parammap,
         :obj_expression => obj_expression,
         :transform_functors_vec => transform_functors_vec,
         :partition => partition,
@@ -219,7 +221,7 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityOb
     return opt_prob, debug_info
 end
 
-function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityObjective, ExpectationObjective}, StengerCanonicalMoments}, parammap, ::JuMPModel, oracle_or_symbolic::Symbolic; kwargs...)
+function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityObjective,ExpectationObjective},StengerCanonicalMoments}, parammap, ::JuMPModel, oracle_or_symbolic::Symbolic; kwargs...)
     if !isa(parammap, SciMLBase.NullParameters)
         error("Parameter map not supported for JuMPModel")
     end
@@ -229,11 +231,11 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityOb
     optim_to_jump_dict = add_optim_vars!(optim_model, _symbolic_decision_vars)
 
     # Use the Winkler methods: 
-    (; induced_discrete_measure, reduced_objective) = convert_objective!(optim_model, ouq_sys, ouq_sys.objective, oracle_or_symbolic, optim_to_jump_dict) 
-    debug_info = Dict(:induced_discrete_measure => induced_discrete_measure, 
-                        :reduced_objective => reduced_objective,
-                        :decision_vars => _symbolic_decision_vars,
-                        :_discrete_measure_map => _discrete_measure_map
-                        )
+    (; induced_discrete_measure, reduced_objective) = convert_objective!(optim_model, ouq_sys, ouq_sys.objective, oracle_or_symbolic, optim_to_jump_dict)
+    debug_info = Dict(:induced_discrete_measure => induced_discrete_measure,
+        :reduced_objective => reduced_objective,
+        :decision_vars => _symbolic_decision_vars,
+        :_discrete_measure_map => _discrete_measure_map
+    )
     return optim_model, debug_info
 end

@@ -79,7 +79,7 @@ abstract type AbstractReductionAlgorithm end
 struct WinklerExtremalMeasures <: AbstractReductionAlgorithm
     constraints_map::OrderedDict{Symbol,Vector{Union{Equation,Inequality}}}
     function WinklerExtremalMeasures(;
-        constraints_map = OrderedDict{Symbol,Vector{Union{Equation,Inequality}}}(),
+        constraints_map=OrderedDict{Symbol,Vector{Union{Equation,Inequality}}}(),
     )
         new(constraints_map)
     end
@@ -92,11 +92,11 @@ struct StengerCanonicalMoments <: AbstractReductionAlgorithm
     support_alg::CanonicalMoments.AbstractSupportAlg
     weight_alg::CanonicalMoments.AbstractWeightAlg
     function StengerCanonicalMoments(;
-        constraints_map = OrderedDict{Symbol,Vector{Union{Equation,Inequality}}}(),
-        raw_moments_map = OrderedDict{Symbol,RawMomentSequence}(),
-        p_free_map = OrderedDict{Symbol,Vector{Num}}(),
-        support_alg = EigvalSupportAlg(),
-        weight_alg = EigvecWeightAlg(),
+        constraints_map=OrderedDict{Symbol,Vector{Union{Equation,Inequality}}}(),
+        raw_moments_map=OrderedDict{Symbol,RawMomentSequence}(),
+        p_free_map=OrderedDict{Symbol,Vector{Num}}(),
+        support_alg=EigvalSupportAlg(),
+        weight_alg=EigvecWeightAlg(),
     )
         new(constraints_map, raw_moments_map, p_free_map, support_alg, weight_alg)
     end
@@ -112,8 +112,8 @@ function ReductionData(
         constraints_map,
         raw_moments_map,
         p_free_map,
-        support_alg = reduction_alg.support_alg,
-        weight_alg = reduction_alg.weight_alg,
+        support_alg=reduction_alg.support_alg,
+        weight_alg=reduction_alg.weight_alg,
     )
 end
 
@@ -151,7 +151,7 @@ struct OUQSystem{A<:ObjectiveType,B<:AbstractReductionAlgorithm,P} <: AbstractOU
         objective,
         admissible_set,
         reduction_alg::B,
-        parameters = SciMLBase.NullParameters(),
+        parameters=SciMLBase.NullParameters(),
     ) where {B}
         reduction_data = ReductionData(admissible_set, reduction_alg) # Note: reduction_data is the populated reduction_alg. 
         objective = process_objective(objective)
@@ -190,8 +190,8 @@ end
 function get_ordered_group_names(
     expression,
     admissible_set::AdmissibleSet;
-    ensure_singleton = true,
-    ensure_all = false,
+    ensure_singleton=true,
+    ensure_all=false,
 )
     if ensure_singleton
         vars = ModelingToolkit.get_variables(expression)
@@ -225,8 +225,8 @@ The order should be the same as that of `ouq_sys.admissible_set.random_variable_
 function get_ordered_group_names(
     expression,
     ouq_sys::OUQSystem;
-    ensure_singleton = true,
-    ensure_all = false,
+    ensure_singleton=true,
+    ensure_all=false,
 )
     return get_ordered_group_names(
         expression,
@@ -255,7 +255,7 @@ function OUQProblem(
     ouq_sys::OUQSystem,
     optimization_language::AbstractOptimizationLanguage,
     oracle_or_symbolic::OracleOrSymbolic;
-    parammap = SciMLBase.NullParameters(),
+    parammap=SciMLBase.NullParameters(),
     kwargs...,
 )
     optim_model, debug_info = construct_optimization_problem(
@@ -286,8 +286,8 @@ function process_expression(
     ouq_sys::OUQSystem,
     discrete_measure_map::OrderedDict{Symbol,DiscreteMeasure},
     ::Symbolic;
-    ensure_singleton = false,
-    ensure_all = false,
+    ensure_singleton=false,
+    ensure_all=false,
 )
     @debug "Processing expression: $expression"
     group_names = get_ordered_group_names(expression, ouq_sys; ensure_singleton, ensure_all)
@@ -313,8 +313,8 @@ function extract_decision_vars(_discrete_measure_map)
     _weights = weights.(_vals)
     _supports = support.(_vals)
 
-    _weights_vars = reduce(vcat, get_variables.(reduce(vcat, _weights; init = Num[])))
-    _supports_vars = reduce(vcat, get_variables.(reduce(vcat, _supports; init = Num[])))
+    _weights_vars = reduce(vcat, get_variables.(reduce(vcat, _weights; init=Num[])))
+    _supports_vars = reduce(vcat, get_variables.(reduce(vcat, _supports; init=Num[])))
     # Should be `Num`s not `BasicSymbolic`s
     wrap.(unique(vcat(_weights_vars, _supports_vars)))
 end
