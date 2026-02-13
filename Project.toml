@@ -1,6 +1,7 @@
 [workspace]
-projects = [
-    "CanonicalMoments.jl", 
-    "DiscreteMeasures.jl", 
-    "OUQBase.jl"
-]
+projects = ["CanonicalMoments.jl", "DiscreteMeasures.jl", "OUQBase.jl"]
+
+[deps]
+Optimization = "7f7a1694-90dd-40f0-9382-eb1efda571ba"
+OptimizationBBO = "3e6eede4-6085-4f62-9a71-46d9bc1eb92b"
+OptimizationBase = "bca83a33-5cc9-4baa-983d-23429ab6bcbb"

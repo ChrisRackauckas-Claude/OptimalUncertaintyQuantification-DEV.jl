@@ -39,12 +39,10 @@ admissible_set = AdmissibleSet(rand_vars, constraints)
 
 # Single case: 
 pars = @parameters begin
-    # x = 0.0, [bounds = (0.0, 1.0)]
-    # y = 0.0, [bounds = (0.0, 1.0)]
+    x = 0.25, [bounds = (-2.0, 2.0)]
+    y = 1.25, [bounds = (-2.0, 2.0)]
 end
 
-x = 0.25
-y = 1.25
 
 #x = 0.2
 #y = 0.0
@@ -56,7 +54,8 @@ objective_probability = ℙ(objective_f ≲ 0.0)
 
 
 ouq_sys_probability_canonical_moments = OUQSystem(; objective=objective_probability, admissible_set, reduction_alg=StengerCanonicalMoments(; support_alg=EigvalSupportAlg(), weight_alg=EigvecWeightAlg()), parameters=pars)
-ouq_prob_max = OUQProblem(ouq_sys_probability_canonical_moments, OptimizationModel(), Oracle(); sense=Optimization.MaxSense)
+parammap = Dict(x => 0.25, y => 1.25)
+ouq_prob_max = OUQProblem(ouq_sys_probability_canonical_moments, OptimizationModel(), Oracle(); sense=Optimization.MaxSense, parammap)
 sol_max = solve(
     ouq_prob_max.optim_model,
     BBO_adaptive_de_rand_1_bin_radiuslimited();
@@ -66,7 +65,10 @@ sol_max = solve(
     verbose=true,
 )
 
-ouq_prob_min = OUQProblem(ouq_sys_probability_canonical_moments, OptimizationModel(), Oracle(); sense=Optimization.MinSense)
+
+# Minimization Problem: 
+parammap = Dict(x => 2.0, y => 0.0)
+ouq_prob_min = OUQProblem(ouq_sys_probability_canonical_moments, OptimizationModel(), Oracle(); sense=Optimization.MinSense, parammap)
 
 sol_min = solve(
     ouq_prob_min.optim_model,
@@ -76,6 +78,8 @@ sol_min = solve(
     maxtime=10.0,
     verbose=true,
 )
+
+
 
 @show ouq_prob_max.debug_info[:objective_f]([0.5, 0.5, 0.5], [])
 @show ouq_prob_max.debug_info[:objective_f]([0.3, 0.3, 0.3], [])
