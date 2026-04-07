@@ -1,8 +1,52 @@
-using TaylorModels
-using ReachabilityAnalysis
-using LazySets
+# OUQDiffEq interface: extends OUQBase.construct_optimization_problem for ODE models
+# using ReachabilityAnalysis/TaylorModels to propagate uncertainty through ODEs.
+#
+# Restrictions:
+# 1. Only single time slice allowed (extracted from EvalAt in the objective).
+# 2. Only initial conditions can be uncertain. The mapping is specified in metadata[:u0_map].
+# 3. The model must be an ODESystem and remain so after structural simplification.
+# 4. metadata must provide: :timespan, :u0_map
 
-const RA = ReachabilityAnalysis
+"""
+    extract_timeslice(expr, ordered_unknowns)
+
+Walk the symbolic expression tree to find state variables evaluated at a numeric time
+(produced by `EvalAt(t)(var)` which Symbolics represents as `var(t)`).
+Returns the timeslice value.
+"""
+function extract_timeslice(expr, ordered_unknowns)
+    unknown_ops = Set(SymbolicUtils.operation(Symbolics.unwrap(u)) for u in ordered_unknowns)
+    timeslices = Float64[]
+
+    function walk(node)
+        node = node isa Num ? Symbolics.unwrap(node) : node
+        if node isa Number
+            return
+        end
+        if SymbolicUtils.iscall(node)
+            op = SymbolicUtils.operation(node)
+            args = SymbolicUtils.arguments(node)
+            if op in unknown_ops && length(args) == 1 && args[1] isa Number
+                push!(timeslices, Float64(args[1]))
+            end
+            for arg in args
+                walk(arg)
+            end
+        end
+    end
+
+    # Inequality has .lhs and .rhs, not a standard symbolic call
+    if expr isa Symbolics.Inequality
+        walk(expr.lhs)
+        walk(expr.rhs)
+    else
+        walk(expr)
+    end
+
+    @assert !isempty(timeslices) "No EvalAt timeslice found in expression. Ensure the objective uses EvalAt(t)(var)."
+    @assert all(t -> t == timeslices[1], timeslices) "Multiple different timeslices found: $timeslices. Only a single timeslice is supported."
+    return timeslices[1]
+end
 
 
 function get_model_prob(ouq_sys, model::ODESystem)
@@ -14,56 +58,53 @@ function get_model_prob(ouq_sys, model::ODESystem)
     ODEProblem(ssys, u0_map_subbed, ouq_sys.metadata[:timespan])
 end
 
-function map_unknowns_to_reach_sol(ouq_sys, model::ODESystem)
+"""
+    map_unknowns_to_reach_sol(ouq_sys, model::ODESystem, timeslice)
+
+Build a reachability problem from the ODESystem, solve it, and evaluate the reach set
+at the given `timeslice`. Returns (reach_sol, unknowns_to_reach_sol_dict, dom_orig, low, high).
+`timeslice` is extracted from the EvalAt expression in the objective.
+"""
+function map_unknowns_to_reach_sol(ouq_sys, model::ODESystem, timeslice)
     model_prob = get_model_prob(ouq_sys, model)
-    
-    # Closure to taylorize 
-#=     @taylorize function prob_f_iip!(dx, x, p, t)
-        model_prob.f.f.f_iip(dx, x, p, t)
-        return dx
-    end =#
 
     function prob_f_iip!(dx, x, p, t)
         model_prob.f.f.f_iip(dx, x, p, t)
         return dx
     end
-    
-    # Note: Both ordered unknowns and rand_vars are ordered but this order may not be the same. 
+
+    # Note: Both ordered unknowns and rand_vars are ordered but this order may not be the same.
     # We always need to use the ouq_sys.metadata[:u0_map] for this
-    
     ordered_unknowns = unknowns(model_prob.f.sys)
-    # TODO: Deal with the case where some of the u0s are not random variables? 
+    # TODO: Deal with the case where some of the u0s are not random variables?
     var_u0_bounds = Dict(var => ModelingToolkit.getbounds(rand_var) for (var, rand_var) in ouq_sys.metadata[:u0_map])
-    
+
     low = [var_u0_bounds[ordered_unknowns[i]][1] for i in 1:length(ordered_unknowns)]
     high = [var_u0_bounds[ordered_unknowns[i]][2] for i in 1:length(ordered_unknowns)]
     _dim = length(model_prob.u0)
-    
+
     dom_orig = Hyperrectangle(; low, high)  #define from LazySets.jl
-    sys = @system(x' = prob_f_iip!(x), dim:_dim) # TODO: params here 
+    sys = @system(x' = prob_f_iip!(x), dim:_dim) # TODO: params here
     prob = IVP(sys, dom_orig)
-    
+
     # Solve for flowmap
     reach_sol = solve(prob; T = ouq_sys.metadata[:timespan][2], alg = range_bounding_alg, params = model_prob.p);
-    reach_sol_normalized_t = evaluate(reach_sol(ouq_sys.metadata[:timeslice]), ouq_sys.metadata[:timeslice])
+    reach_sol_normalized_t = evaluate(reach_sol(timeslice), timeslice)
     unknowns_to_reach_sol_dict = OrderedDict(ordered_unknowns .=> reach_sol_normalized_t)
     return reach_sol, unknowns_to_reach_sol_dict, dom_orig, low, high
 end
 
 
-# TODO: Need an ergonomic way to specify a timeslice. For now, just putting it in ODESystem
-# Restrictions: 
-# 1. Only single time slice allowed.
-# 2. Only initial conditions can be uncertain. All initial conditions are random variables. The mapping is specified in metadata.u0_map.
-# The reason for this is we currently only support use of the IVP method of ReachabilityAnalysis.jl/TaylorModels.jl. 
-# 3. The model must be an ODESystem and still be an ODESystem after structural simplification. 
-# 4. Metadata should provide the following: 1) timeslice 2) timespan 3) u0_map
-function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityObjective, ExpectationObjective}, StengerCanonicalMoments}, model::ODESystem, sense, parammap, ::OptimizationModel, ::Oracle; adtype::AbstractADType = SciMLBase.NoAD(), kwargs...)
-    sense = senses_to_optim_senses[sense]
-    reach_sol, unknowns_to_reach_sol_dict, dom_orig, low, high = map_unknowns_to_reach_sol(ouq_sys, ouq_sys.model)
-    # Possible test: Test that the ODE Solution is within the reach set. 
+# Extends OUQBase.construct_optimization_problem for ODE models with reachability analysis.
+# This method dispatches when ouq_sys has an ODESystem model and uses StengerCanonicalMoments + Oracle.
+# Signature matches OUQBase's 4-arg calling convention so OUQProblem(ouq_sys, OptimizationModel(), Oracle()) works.
+# Dispatch on M <: ODESystem so this method is selected only for ODE models,
+# while OUQBase's method (unconstrained M) handles the non-ODE case.
+function OUQBase.construct_optimization_problem(
+    ouq_sys::OUQSystem{<:Union{ProbabilityObjective, ExpectationObjective}, StengerCanonicalMoments, <:Any, <:ODESystem},
+    parammap, ::OptimizationModel, ::Oracle;
+    adtype::AbstractADType = SciMLBase.NoAD(), kwargs...)
 
-    # Ignore parameters for now: 
     _raw_moments_map = raw_moments_map(ouq_sys)
     _p_free_map = p_free_map(ouq_sys)
     _p_frees_vec = reduce(vcat, values(_p_free_map))
@@ -74,21 +115,23 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityOb
 
     if isa(ouq_sys.objective, ProbabilityObjective)
         extract_condition_rule = @rule ℙ(~condition) => ~condition
-        condition = substitute(simplify(ouq_sys.objective._obj; rewriter = extract_condition_rule), parammap)  
-        #condition = simplify(ouq_sys.objective._obj; rewriter = extract_condition_rule)
-        obj_expression_in_terms_of_states = condition # See note above
+        condition = substitute(simplify(ouq_sys.objective._obj; rewriter = extract_condition_rule), parammap)
+        obj_expression_in_terms_of_states = condition # Contains EvalAt-produced terms like y(2.5)
     elseif isa(ouq_sys.objective, ExpectationObjective)
         obj_expression_in_terms_of_states = substitute(ouq_sys.objective._obj, parammap)
-        #obj_expression_in_terms_of_states = ouq_sys.objective._obj
     else
         error("Objective is not a ProbabilityObjective or ExpectationObjective")
     end
 
-    # TODO: 
-    # 1. Get the states, # No, not correct, the objective state can depend on all random var u0s  
-    # 2. Get the random variables from the states using the u0_map. 
+    # Extract timeslice from EvalAt in the objective, then solve reachability at that time
+    # We need ordered_unknowns to identify which symbolic functions are state variables.
+    # get_model_prob builds the simplified ODE; its unknowns tell us the state variable symbols.
+    model_prob = get_model_prob(ouq_sys, ouq_sys.model)
+    ordered_unknowns = unknowns(model_prob.f.sys)
+    timeslice = extract_timeslice(obj_expression_in_terms_of_states, ordered_unknowns)
 
-    #group_names = get_ordered_group_names(obj_expression, ouq_sys; ensure_singleton = false, ensure_all = true)
+    reach_sol, unknowns_to_reach_sol_dict, dom_orig, low, high = map_unknowns_to_reach_sol(ouq_sys, ouq_sys.model, timeslice)
+
     group_names = keys(_raw_moments_map)
     constituent_random_variables = reduce(vcat, ouq_sys.admissible_set.random_variable_map[group_name] for group_name in group_names)
     num_groups = length(group_names)
@@ -102,72 +145,51 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityOb
 
     group_num_decision_vars = map(length, values(_p_free_map))
     total_num_decision_vars = sum(group_num_decision_vars)
-    if all(x -> x == group_num_decision_vars[1], group_num_decision_vars) # All groups have the same number of constraints and decision variables, formulate a matrix
+    if all(x -> x == group_num_decision_vars[1], group_num_decision_vars) # All groups have the same number of decision variables
         partition = (p_frees_cand) -> transpose(reshape(p_frees_cand, group_num_decision_vars[1], length(group_num_decision_vars)))
     else
         error("This is most likely implemented incorrectly")
-        partition = (p_frees_cand) -> [view(p_frees_cand, 1:cumsum(group_num_decision_vars)[i]) for i in 1:length(group_num_decision_vars)] # else, formulate a vector of vectors
+        partition = (p_frees_cand) -> [view(p_frees_cand, 1:cumsum(group_num_decision_vars)[i]) for i in 1:length(group_num_decision_vars)]
         @warn "Not well tested"
     end
 
     transform_functors_vec = map(DiscreteMeasureTransform1, values(_raw_moments_map))
 
-    # Now this is where we evaluate the reach set: 
-    #_partitioned_p_frees = partition(_p_frees_cand)
-    #_partitioned_p_check = partition(_p_frees_vec)
-    #_discrete_measure_vec = [f(row) for (f, row) in zip(transform_functors_vec, eachrow(_partitioned_p_frees))]
-    #_joint_law_pdm = induced_discrete_measure_func(_discrete_measure_vec)
-
     normalize(x; dom) = (x .- RA.center(dom)) ./ (RA.radius_hyperrectangle(dom) .+ 1e-4)
 
-    isa(ouq_sys.objective, ExpectationObjective) && error("Not implemented yet")
+    isa(ouq_sys.objective, ExpectationObjective) && error("ExpectationObjective not implemented yet for ODE models")
 
-    # ouq_obj_f takes in one support of the joint law product discrete measure, and evaluates to true if the support is in the event set.  
-    # Closure that evaluates the unknowns: 
-    # Closure captures: dom_orig, unknowns_to_reach_sol_dict
-    # Also note: The timeslice of the `obj_expression_in_terms_of_states` and that attained in `unknowns_to_reach_sol_dict` must be the same. 
-    # TODO: Make this general to any time slice. 
+    # ouq_obj_indicator_f takes one support of the joint law product discrete measure,
+    # and evaluates to true/false (via the inequality) if the support is in the event set.
+    # The eval dict keys use y(timeslice) to match the EvalAt-produced expression y(2.5).
     function ouq_obj_indicator_f(rand_var_vec)
-        #Main._deb_2 = rand_var_vec
-        _rand_var_vec_norm = normalize(rand_var_vec; dom = dom_orig) # normalize to [-1, 1]^n 
-        #show _rand_var_vec_norm
-        # TODO: Taking inf may depend on the direction of the inequality. 
-        # Get the reachability expression at particular time slice and evaluate the normalized rand_var_vec. 
-        #if _rand_var_vec_norm in dom_orig # Avoids iscontained error in TaylorModels.jl
-            _unknowns_eval_dict = Dict(k => inf(v(_rand_var_vec_norm)) for (k, v) in unknowns_to_reach_sol_dict)
-            #@show _unknowns_eval_dict
-            Symbolics.evaluate(obj_expression_in_terms_of_states, _unknowns_eval_dict)
-    # else
-        #    @info "Out of bounds"
-        #   return 0.0 # This will eventually depend on the sense of the objective.
-    #end
+        _rand_var_vec_norm = normalize(rand_var_vec; dom = dom_orig) # normalize to [-1, 1]^n
+        # Build eval dict: map y(timeslice) => numeric value from reach set
+        # The expression contains y(2.5) (from EvalAt), so keys must be y(2.5) not y(t).
+        _unknowns_eval_dict = Dict(
+            Symbolics.wrap(SymbolicUtils.operation(Symbolics.unwrap(k))(timeslice)) => inf(v(_rand_var_vec_norm))
+            for (k, v) in unknowns_to_reach_sol_dict
+        )
+        Symbolics.evaluate(obj_expression_in_terms_of_states, _unknowns_eval_dict)
     end
 
-
-
-    # TODO: OptimizationBBO is hard coded to minimization problems. Fix bug and then remove -1.0. 
-
-    # Closure passed to the OptimizationFunction constructor. 
-    # 1. Get the p_frees_cand from optimizer 
-    # 2. Partition into matrix row-wise for each random variable 
-    # 3. Evaluate the vector of discrete measures. Each row corresponds to a random variable. 
-    # 4. Evaluate the corresponding product discrete measure which is the joint law. 
+    # TODO: OptimizationBBO is hard coded to minimization problems. Fix bug and then remove -1.0.
     function objective_f(p_frees_cand, ps)
-        #@show p_frees_cand
         _partitioned_p_frees = partition(p_frees_cand)
         _discrete_measure_vec = [f(row) for (f, row) in zip(transform_functors_vec, eachrow(_partitioned_p_frees))]
         _joint_law_pdm = induced_discrete_measure_func(_discrete_measure_vec)
-        #Main._deb_1 = _joint_law_pdm
         -1.0*expectation(ouq_obj_indicator_f, _joint_law_pdm)
     end
 
     opt_f = OptimizationFunction(objective_f, adtype; kwargs...)
-    opt_prob = OptimizationProblem(opt_f, _p_frees_cand, parammap; lb = zeros(total_num_decision_vars), ub = ones(total_num_decision_vars), kwargs...)#, sense, kwargs...)
+    opt_prob = OptimizationProblem(opt_f, _p_frees_cand, parammap; lb = zeros(total_num_decision_vars), ub = ones(total_num_decision_vars), kwargs...)
     debug_info = Dict{Symbol, Any}(
-        :objective_f => objective_f, 
+        :objective_f => objective_f,
         :decision_vars => _p_frees_vec,
         :decision_vars_cand => _p_frees_cand,
-        :parammap => parammap, 
-        :obj_expression => obj_expression_in_terms_of_states
+        :parammap => parammap,
+        :obj_expression => obj_expression_in_terms_of_states,
+        :timeslice => timeslice,
     )
+    return opt_prob, debug_info
 end

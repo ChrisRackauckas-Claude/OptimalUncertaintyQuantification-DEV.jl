@@ -63,4 +63,12 @@ objective = ℙ(EvalAt(2.5)(y) ≲ -3.1)
 # Currently only initial conditions can be uncertain. 
 u0_map = Dict(x => x0, y => y0)
 
-ouq_sys = OUQSystem(; objective, admissible_set, reduction_alg = StengerCanonicalMoments(), model, metadata = Dict(:timeslice => 2.5, :timespan => (0.0, 5.0), :u0_map => u0_map))
+ouq_sys = OUQSystem(; objective, admissible_set, reduction_alg = StengerCanonicalMoments(), model, metadata = Dict(:timespan => (0.0, 5.0), :u0_map => u0_map))
+
+sense = :Minimize
+range_bounding_alg = TMJets(abstol=1e-4, orderT=4, orderQ=2, adaptive=true)
+ouq_prob = OUQProblem(ouq_sys, sense, OptimizationModel(), Oracle(); range_bounding_alg)
+
+
+# In the OptimizationBBO_Solver tests package: 
+@time sol = solve(opt_prob, BBO_adaptive_de_rand_1_bin_radiuslimited(); maxiters = 1000, maxtime = 20.0, verbose = true)
