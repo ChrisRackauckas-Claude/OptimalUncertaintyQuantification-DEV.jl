@@ -47,13 +47,14 @@ end
 #x = 0.2
 #y = 0.0
 
-objective_f = (x - x_b + μ * R * cos(ϕ))^2 + (y - y_b + μ * R * sin(ϕ))^2 - (R - r)^2
+objective_f = (x - x_b + μ * R * cos(ϕ))^2 + (y - y_b + μ * R * sin(ϕ))^2 - (R + r)^2
 
 objective_probability = ℙ(objective_f ≲ 0.0)
 # objective_probability = -1. * ℙ(objective_f ≲ 0.0)
 
 
 ouq_sys_probability_canonical_moments = OUQSystem(; objective=objective_probability, admissible_set, reduction_alg=StengerCanonicalMoments(; support_alg=EigvalSupportAlg(), weight_alg=EigvecWeightAlg()), parameters=pars)
+#parammap = Dict()
 parammap = Dict(x => 0.25, y => 1.25)
 ouq_prob_max = OUQProblem(ouq_sys_probability_canonical_moments, OptimizationModel(), Oracle(); sense=Optimization.MaxSense, parammap)
 sol_max = solve(
@@ -67,7 +68,8 @@ sol_max = solve(
 
 
 # Minimization Problem: 
-parammap = Dict(x => 2.0, y => 0.0)
+#parammap = Dict(x => 2.0, y => 0.0)
+parammap = Dict(x => 0.25, y => 1.25)
 ouq_prob_min = OUQProblem(ouq_sys_probability_canonical_moments, OptimizationModel(), Oracle(); sense=Optimization.MinSense, parammap)
 
 sol_min = solve(
