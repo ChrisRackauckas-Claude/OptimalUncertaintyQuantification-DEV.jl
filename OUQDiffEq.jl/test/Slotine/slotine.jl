@@ -1,7 +1,7 @@
 using Symbolics, ModelingToolkit
 using TaylorModels
 using ReachabilityAnalysis
-using OUQBase, DiscreteMeasures
+using OUQBase, OUQDiffEq, DiscreteMeasures
 
 
 using CanonicalMoments
@@ -70,5 +70,5 @@ range_bounding_alg = TMJets(abstol=1e-4, orderT=4, orderQ=2, adaptive=true)
 ouq_prob = OUQProblem(ouq_sys, sense, OptimizationModel(), Oracle(); range_bounding_alg)
 
 
-# In the OptimizationBBO_Solver tests package: 
-@time sol = solve(opt_prob, BBO_adaptive_de_rand_1_bin_radiuslimited(); maxiters = 1000, maxtime = 20.0, verbose = true)
+# In the OptimizationBBO_Solver tests package:
+@time sol = solve(ouq_prob.optim_model, BBO_adaptive_de_rand_1_bin_radiuslimited(); maxiters = 1000, maxtime = 20.0, verbose = true)

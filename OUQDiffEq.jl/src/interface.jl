@@ -65,7 +65,7 @@ Build a reachability problem from the ODESystem, solve it, and evaluate the reac
 at the given `timeslice`. Returns (reach_sol, unknowns_to_reach_sol_dict, dom_orig, low, high).
 `timeslice` is extracted from the EvalAt expression in the objective.
 """
-function map_unknowns_to_reach_sol(ouq_sys, model::ODESystem, timeslice)
+function map_unknowns_to_reach_sol(ouq_sys, model::ODESystem, timeslice; range_bounding_alg)
     model_prob = get_model_prob(ouq_sys, model)
 
     function prob_f_iip!(dx, x, p, t)
@@ -84,7 +84,9 @@ function map_unknowns_to_reach_sol(ouq_sys, model::ODESystem, timeslice)
     _dim = length(model_prob.u0)
 
     dom_orig = Hyperrectangle(; low, high)  #define from LazySets.jl
-    sys = @system(x' = prob_f_iip!(x), dim:_dim) # TODO: params here
+    # Construct BlackBoxContinuousSystem directly instead of @system macro,
+    # because the macro requires a literal dim and _dim is computed at runtime.
+    sys = MathematicalSystems.BlackBoxContinuousSystem(prob_f_iip!, _dim)
     prob = IVP(sys, dom_orig)
 
     # Solve for flowmap
@@ -103,7 +105,10 @@ end
 function OUQBase.construct_optimization_problem(
     ouq_sys::OUQSystem{<:Union{ProbabilityObjective, ExpectationObjective}, StengerCanonicalMoments, <:Any, <:ODESystem},
     parammap, ::OptimizationModel, ::Oracle;
-    adtype::AbstractADType = SciMLBase.NoAD(), kwargs...)
+    adtype::AbstractADType = SciMLBase.NoAD(),
+    range_bounding_alg = TMJets(abstol=1e-10, orderT=6, orderQ=2),
+    sense::Symbol = :Minimize,
+    kwargs...)
 
     _raw_moments_map = raw_moments_map(ouq_sys)
     _p_free_map = p_free_map(ouq_sys)
@@ -130,7 +135,7 @@ function OUQBase.construct_optimization_problem(
     ordered_unknowns = unknowns(model_prob.f.sys)
     timeslice = extract_timeslice(obj_expression_in_terms_of_states, ordered_unknowns)
 
-    reach_sol, unknowns_to_reach_sol_dict, dom_orig, low, high = map_unknowns_to_reach_sol(ouq_sys, ouq_sys.model, timeslice)
+    reach_sol, unknowns_to_reach_sol_dict, dom_orig, low, high = map_unknowns_to_reach_sol(ouq_sys, ouq_sys.model, timeslice; range_bounding_alg)
 
     group_names = keys(_raw_moments_map)
     constituent_random_variables = reduce(vcat, ouq_sys.admissible_set.random_variable_map[group_name] for group_name in group_names)
