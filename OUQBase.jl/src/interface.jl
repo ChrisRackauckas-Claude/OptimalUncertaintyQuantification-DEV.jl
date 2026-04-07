@@ -193,12 +193,14 @@ function get_ordered_group_names(
     ensure_singleton=true,
     ensure_all=false,
 )
+
+    vars = ModelingToolkit.get_variables(expression)
+    vars = filter(v -> !ModelingToolkit.isparameter(v), vars)
+
     if ensure_singleton
-        vars = ModelingToolkit.get_variables(expression)
         @assert length(vars) == 1 "Expression $expression has multiple random variables $vars. Disable `ensure_singleton` if this is intended."
         return unique([get_group_name(only(vars), admissible_set)])
     else
-        vars = ModelingToolkit.get_variables(expression)
         @debug "Expression $expression has multiple random variables $vars"
         unordered_group_names = Set([get_group_name(var, admissible_set) for var in vars])
         if ensure_all
