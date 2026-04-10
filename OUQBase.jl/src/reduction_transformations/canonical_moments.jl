@@ -108,7 +108,7 @@ function construct_optimization_problem(ouq_sys::OUQSystem{ExpectationObjective,
     reduced_objective = Symbolics.simplify(objective._obj; rewriter=expectation_rule)
     @debug "Symbolics reduced objective: $reduced_objective"
     @named opt_sys = OptimizationSystem(reduced_objective, p_frees_vec, ouq_sys.parameters; kwargs...)
-    sys = structural_simplify(opt_sys)
+    sys = mtkcompile(opt_sys)
     u0_map = map(v -> 0.5 * (ModelingToolkit.getbounds(v)[1] .+ ModelingToolkit.getbounds(v)[2]), unknowns(sys))
     debug_info = Dict(:induced_discrete_measure => induced_discrete_measure,
         :reduced_objective => reduced_objective,
@@ -116,7 +116,12 @@ function construct_optimization_problem(ouq_sys::OUQSystem{ExpectationObjective,
         :_discrete_measure_map => _discrete_measure_map
     )
 
-    opt_prob = OptimizationProblem(sys, u0_map, parammap; kwargs...)
+    # MTK v10+: OptimizationProblem(sys, u0, NullParameters) is deprecated; use 2-arg form when no params.
+    if isa(parammap, SciMLBase.NullParameters)
+        opt_prob = OptimizationProblem(sys, u0_map; kwargs...)
+    else
+        opt_prob = OptimizationProblem(sys, u0_map, parammap; kwargs...)
+    end
     return opt_prob, debug_info
 end
 

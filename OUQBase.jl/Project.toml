@@ -22,7 +22,7 @@ Symbolics = "0c5d862f-8b57-4792-8d23-62f2024744c7"
 [compat]
 DomainSets = "0.7.15"
 JuMP = "1.23.6"
-ModelingToolkit = "9.69"
+ModelingToolkit = "10, 11"
 NaNMath = "1.1.3"
 OrderedCollections = "1.7.0"
 Polynomials = "4.0.13"

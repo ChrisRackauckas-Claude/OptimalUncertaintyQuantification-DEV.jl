@@ -435,17 +435,30 @@ function construct_optimization_problem(
         ouq_sys.parameters;
         constraints = all_constraints,
     )
-    sys = structural_simplify(opt_sys)
-    opt_prob = OptimizationProblem(
-        sys,
-        u0_map,
-        parammap;
-        cons_j = true,
-        cons_h = true,
-        grad = true,
-        hess = true,
-        kwargs...,
-    )
+    sys = mtkcompile(opt_sys)
+    # MTK v10+: OptimizationProblem(sys, u0, NullParameters) is deprecated; use 2-arg form when no params.
+    if isa(parammap, SciMLBase.NullParameters)
+        opt_prob = OptimizationProblem(
+            sys,
+            u0_map;
+            cons_j = true,
+            cons_h = true,
+            grad = true,
+            hess = true,
+            kwargs...,
+        )
+    else
+        opt_prob = OptimizationProblem(
+            sys,
+            u0_map,
+            parammap;
+            cons_j = true,
+            cons_h = true,
+            grad = true,
+            hess = true,
+            kwargs...,
+        )
+    end
 
     debug_info = Dict(
         :induced_discrete_measure => induced_discrete_measure,
