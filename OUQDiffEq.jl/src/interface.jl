@@ -4,7 +4,7 @@
 # Restrictions:
 # 1. Only single time slice allowed (extracted from EvalAt in the objective).
 # 2. Only initial conditions can be uncertain. The mapping is specified in metadata[:u0_map].
-# 3. The model must be an ODESystem and remain so after structural simplification.
+# 3. The model must be an ODESystem and remain so after MTK compilation.
 # 4. metadata must provide: :timespan, :u0_map
 
 """
@@ -50,7 +50,7 @@ end
 
 
 function get_model_prob(ouq_sys, model::ODESystem)
-    ssys = structural_simplify(model)
+    ssys = mtkcompile(model)
     rand_vars = values(ouq_sys.admissible_set.random_variable_map)
     rand_var_bounds = ModelingToolkit.getbounds.(rand_vars)
     rand_var_defaults = Dict(r => 0.5 * (rand_var_bounds[i][1] + rand_var_bounds[i][2]) for (i, r) in enumerate(rand_vars))

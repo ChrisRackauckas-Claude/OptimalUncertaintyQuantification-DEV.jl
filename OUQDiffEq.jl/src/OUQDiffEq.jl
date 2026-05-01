@@ -7,7 +7,7 @@ using OUQBase: OUQSystem, ProbabilityObjective, ExpectationObjective,
     𝔼, ℙ, ℙ_
 
 using ModelingToolkit
-using ModelingToolkit: ODESystem, structural_simplify, unknowns, EvalAt
+using ModelingToolkit: ODESystem, mtkcompile, unknowns, EvalAt
 using Symbolics
 using SymbolicUtils
 using SciMLBase
