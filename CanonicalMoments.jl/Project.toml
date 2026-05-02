@@ -1,7 +1,7 @@
 name = "CanonicalMoments"
 uuid = "58d2c334-1a3c-4862-bb37-9012b9e58a38"
 authors = ["Alexander Von Moll, Adam R. Gerlach"]
-version = "0.1.0"
+version = "0.2.0"
 
 [deps]
 DiscreteMeasures = "7766d772-2108-41ee-a4bd-11c51440a39b"
@@ -22,7 +22,3 @@ ChainRulesCoreExt = "ChainRulesCore"
 ForwardDiffExt = "ForwardDiff"
 IntervalArithmeticExt = "IntervalArithmetic"
 SymbolicsExt = "Symbolics"
-
-[compat]
-Reexport = "1.2.2"
-Symbolics = "6.29.2, 7"
