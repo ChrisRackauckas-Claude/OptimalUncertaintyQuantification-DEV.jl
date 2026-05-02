@@ -1,6 +1,6 @@
 module SymbolicsExt
 using Symbolics
-import Symbolics: unwrap, wrap, array_term
+import Symbolics: unwrap, wrap
 using CanonicalMoments
 using LinearAlgebra
 
@@ -16,11 +16,19 @@ end
 
 @register_array_symbolic (alg::CanonicalMoments.EigvecWeightAlg)(
     M::AbstractMatrix{<:Real},
-    λ::AbstractVecOrMat{<:Real},
+    λ::AbstractVector{<:Real},
 ) begin
     size = size(M)
     eltype = eltype(M)
 end
+
+@register_array_symbolic (alg::CanonicalMoments.EigvecWeightAlg)(
+    M::AbstractMatrix{<:Real},
+    λ::AbstractMatrix{<:Real},
+) begin
+    size = size(M)
+    eltype = eltype(M)
+end false
 
 function CanonicalMoments._companion_matrix(B::Vector{Num}, C::Vector{Num})
     dv = -B
