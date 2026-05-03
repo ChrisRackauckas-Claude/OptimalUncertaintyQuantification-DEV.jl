@@ -22,13 +22,13 @@ end
     eltype = eltype(M)
 end
 
-@register_array_symbolic (alg::CanonicalMoments.EigvecWeightAlg)(
+#= @register_array_symbolic (alg::CanonicalMoments.EigvecWeightAlg)(
     M::AbstractMatrix{<:Real},
     λ::AbstractMatrix{<:Real},
 ) begin
     size = size(M)
     eltype = eltype(M)
-end false
+end false =#
 
 function CanonicalMoments._companion_matrix(B::Vector{Num}, C::Vector{Num})
     dv = -B
