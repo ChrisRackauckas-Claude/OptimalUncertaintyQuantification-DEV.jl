@@ -178,7 +178,7 @@ p_free_map(ouq_sys::OUQSystem) =
 function get_group_name(var, admissible_set::AdmissibleSet)
     group_name = [k for (k, v) in admissible_set.random_variable_map if var in Set(v)]
     length(group_name) == 1 || throw(
-        ArgumentError("A random variable can only belong to one random variable group"),
+        ArgumentError("A random variable can only belong to one random variable group. $(var) belongs to $(group_name)"),
     )
     return only(group_name)
 end
@@ -195,6 +195,7 @@ function get_ordered_group_names(
 )
 
     vars = Symbolics.get_variables(expression)
+    @show vars
     vars = filter(v -> !ModelingToolkit.isparameter(v), vars)
 
     if ensure_singleton

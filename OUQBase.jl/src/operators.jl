@@ -1,11 +1,11 @@
-import Symbolics: Operator, Term, Num, symtype, value
+import Symbolics: Operator, Num, symtype, value
 using SymbolicUtils
 
 struct 𝔼_ <: Operator end
 
 const 𝔼 = 𝔼_() # To get same object
 
-(::𝔼_)(x) = Term{symtype(x)}(𝔼, Any[x])
+(::𝔼_)(x) = Symbolics.term(𝔼, x)
 (::𝔼_)(x::Num) = Num(𝔼(value(x)))
 
 Base.nameof(::𝔼_) = :𝔼
@@ -26,7 +26,7 @@ struct ℙ_ <: Operator end
 
 const ℙ = ℙ_() # To get same object
 
-(::ℙ_)(x) = Term{symtype(x)}(ℙ, Any[x])
+(::ℙ_)(x) = Symbolics.term(ℙ, x)
 (::ℙ_)(x::Num) = Num(ℙ(value(x)))
 
 Base.nameof(::ℙ_) = :ℙ
