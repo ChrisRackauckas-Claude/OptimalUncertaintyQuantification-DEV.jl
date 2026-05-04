@@ -36,13 +36,14 @@ function CanonicalMoments._companion_matrix(B::Vector{Num}, C::Vector{Num})
     ev = sqrt.(C[2:end])
 
     shape = SymbolicUtils.ShapeVecT((1:n, 1:n))
-    _comp_mat_unwrapped = Symbolics.term(
+    _comp_mat_unwrapped = Symbolics.STerm(SymTridiagonal, [unwrap.(dv), unwrap.(ev)]; type  = AbstractMatrix{Real}, shape)
+#=     _comp_mat_unwrapped = Symbolics.term(
         SymTridiagonal,
         unwrap.(dv),
         unwrap.(ev);
         type  = AbstractMatrix{Real},
         shape,
-    )
+    ) =#
     wrap(_comp_mat_unwrapped)
 end
 

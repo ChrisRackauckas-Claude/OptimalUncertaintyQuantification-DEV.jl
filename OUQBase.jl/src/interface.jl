@@ -194,7 +194,7 @@ function get_ordered_group_names(
     ensure_all=false,
 )
 
-    vars = Symbolics.get_variables(expression)
+    vars = Symbolics.get_variables(expression; is_atomic = ouq_is_atomic)
     @show vars
     vars = filter(v -> !ModelingToolkit.isparameter(v), vars)
 
@@ -316,8 +316,8 @@ function extract_decision_vars(_discrete_measure_map)
     _weights = weights.(_vals)
     _supports = support.(_vals)
 
-    _weights_vars = reduce(vcat, Symbolics.get_variables.(reduce(vcat, _weights; init=Num[])))
-    _supports_vars = reduce(vcat, Symbolics.get_variables.(reduce(vcat, _supports; init=Num[])))
+    _weights_vars = reduce(vcat, Symbolics.get_variables.(reduce(vcat, _weights; init=Num[]); is_atomic = ouq_is_atomic))
+    _supports_vars = reduce(vcat, Symbolics.get_variables.(reduce(vcat, _supports; init=Num[]); is_atomic = ouq_is_atomic))
     # Should be `Num`s not `BasicSymbolic`s
     wrap.(unique(vcat(_weights_vars, _supports_vars)))
 end

@@ -11,6 +11,39 @@ const 𝔼 = 𝔼_() # To get same object
 Base.nameof(::𝔼_) = :𝔼
 SymbolicUtils.isbinop(::𝔼_) = false
 
+struct ℙ_ <: Operator end
+
+const ℙ = ℙ_() # To get same object
+
+(::ℙ_)(x) = Symbolics.term(ℙ, x)
+(::ℙ_)(x::Num) = Num(ℙ(value(x)))
+
+Base.nameof(::ℙ_) = :ℙ
+SymbolicUtils.isbinop(::ℙ_) = false
+
+# Symbolics v7 requires the following since Operator is now atomic by default: 
+# This custom function should be used in get_variables/get_variables!/search_variables/search_variables!
+# with the `is_atomic` keyword. 
+function ouq_is_atomic(ex)
+    # Override: 𝔼/ℙ are NOT atomic — recurse into them
+    if SymbolicUtils.iscall(ex) &&
+       SymbolicUtils.operation(ex) isa Union{𝔼_, ℙ_}
+        return false
+    end
+    # Everyone else: defer to the default
+    return SymbolicUtils.default_is_atomic(ex)
+end
+
+function ouq_substitute_filter(ex)
+    # Override: 𝔼/ℙ — DO recurse
+    if SymbolicUtils.iscall(ex) &&
+       SymbolicUtils.operation(ex) isa Union{𝔼_, ℙ_}
+        return true
+    end
+    # Everyone else: default
+    return SymbolicUtils.default_substitute_filter(ex)
+end
+
 #=
 Note: The following idea doesn't work: one should not store the argument in the functor.
  Since P is also used to store a condition, it should not be a singleton.
@@ -21,16 +54,6 @@ struct ℙ <: Operator
     ℙ(condition) = new(condition)
 end
 =#
-
-struct ℙ_ <: Operator end
-
-const ℙ = ℙ_() # To get same object
-
-(::ℙ_)(x) = Symbolics.term(ℙ, x)
-(::ℙ_)(x::Num) = Num(ℙ(value(x)))
-
-Base.nameof(::ℙ_) = :ℙ
-SymbolicUtils.isbinop(::ℙ_) = false
 
 # Indicator function
 #= struct 𝟙_ <: Operator end
