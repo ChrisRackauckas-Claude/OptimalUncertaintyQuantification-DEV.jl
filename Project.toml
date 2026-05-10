@@ -1,5 +1,5 @@
 [workspace]
-projects = ["CanonicalMoments.jl", "DiscreteMeasures.jl", "OUQBase.jl"]
+projects = ["CanonicalMoments.jl", "DiscreteMeasures.jl", "OUQBase.jl", "OUQBenchmarks.jl"]
 
 [deps]
 Optimization = "7f7a1694-90dd-40f0-9382-eb1efda571ba"

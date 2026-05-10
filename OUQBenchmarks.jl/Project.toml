@@ -1,0 +1,7 @@
+name = "OUQBenchmarks"
+uuid = "c88f5a9a-c279-4429-a716-97ede9a8912e"
+version = "0.1.0"
+authors = ["avinashresearch1 <avinash.subramanian.research@gmail.com>"]
+
+[workspace]
+projects = ["WindPathPlanning.jl"]
