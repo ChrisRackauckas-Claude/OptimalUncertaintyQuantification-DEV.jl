@@ -17,11 +17,13 @@ function get_raw_moment_order(equation::Union{Equation,Inequality}, random_var::
     if Symbolics.wrap(_eq.lhs) === random_var
         return 1
     end
-    order = _eq.lhs
-    if !isa(order, Int64)
+    # Symbolics v7 can leave literal powers as symbolic constants after the
+    # rewrite from 𝔼(Q^n) to n, so unwrap before validating the moment order.
+    order = SymbolicUtils.unwrap_const(_eq.lhs)
+    if !isa(order, Integer)
         error("Equation $(equation) is not a raw moment equation of the form: 𝔼(Q^n) ~ <Float64> where n is an Integer")
     end
-    return order
+    return Int(order)
 end
 
 function CanonicalMoments.RawMomentSequence(random_var::Num, constraints::Vector{Union{Equation,Inequality}})
@@ -30,7 +32,9 @@ function CanonicalMoments.RawMomentSequence(random_var::Num, constraints::Vector
     for (i, constraint) in enumerate(constraints)
         order = get_raw_moment_order(constraint, random_var)
         order <= num_group_cons || error("Raw moments have holes")
-        raw_moment_sequence[get_raw_moment_order(constraint, random_var)] = constraint.rhs
+        # Symbolics v7 stores numeric equation sides as symbolic constants; the
+        # raw moment sequence is numeric, so unwrap constants at this boundary.
+        raw_moment_sequence[order] = SymbolicUtils.unwrap_const(constraint.rhs)
     end
     !any(isnan, raw_moment_sequence) || error("Raw moments have holes")
     lb, ub = getbounds(random_var)
@@ -104,12 +108,28 @@ function construct_optimization_problem(ouq_sys::OUQSystem{ExpectationObjective,
     @debug "Group names: $group_names"
     @debug "Constituent random variables: $constituent_random_variables"
 
-    expectation_rule = @rule 𝔼(~f) => expectation((single_support) -> substitute(~f, Dict(constituent_random_variables .=> single_support)), induced_discrete_measure)
-    reduced_objective = Symbolics.simplify(objective._obj; rewriter=expectation_rule)
+    expectation_rule = @rule 𝔼(~f) => begin
+        f = ~f
+        expectation(
+            (single_support) -> substitute(
+                f,
+                Dict(constituent_random_variables .=> single_support);
+                filterer=ouq_substitute_filter,
+            ),
+            induced_discrete_measure,
+        )
+    end
+    reduced_objective = Symbolics.simplify(
+        objective._obj;
+        rewriter=SymbolicUtils.Postwalk(expectation_rule; filter=ouq_substitute_filter),
+    )
     @debug "Symbolics reduced objective: $reduced_objective"
     @named opt_sys = OptimizationSystem(reduced_objective, p_frees_vec, ouq_sys.parameters; kwargs...)
     sys = mtkcompile(opt_sys)
-    u0_map = map(v -> 0.5 * (ModelingToolkit.getbounds(v)[1] .+ ModelingToolkit.getbounds(v)[2]), unknowns(sys))
+    u0_map = map(unknowns(sys)) do v
+        lb, ub = ModelingToolkit.getbounds(v)
+        v => 0.5 * (lb + ub)
+    end
     debug_info = Dict(:induced_discrete_measure => induced_discrete_measure,
         :reduced_objective => reduced_objective,
         :decision_vars => p_frees_vec,
@@ -146,15 +166,28 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityOb
     # This is only for the oracle case. 
     # And we only have the oracle case for canonical moments. 
 
-    paramsdefs_map = Dict(k => ModelingToolkit.getdefault(k) for k in anydict(ouq_sys.parameters))
+    # Oracle reductions eagerly substitute parameter defaults because the generated
+    # objective function takes only optimization candidates and no parameter vector.
+    paramsdefs_map =
+        isa(ouq_sys.parameters, SciMLBase.NullParameters) ? Dict() :
+        Dict(k => ModelingToolkit.getdefault(k) for k in ouq_sys.parameters)
     parammap = merge(paramsdefs_map, anydict(parammap))
 
     if isa(ouq_sys.objective, ProbabilityObjective)
-        extract_condition_rule = @rule ℙ(~condition) => ~condition
-        condition = substitute(Symbolics.simplify(ouq_sys.objective._obj; rewriter=extract_condition_rule), parammap)
+        probability_obj = ouq_sys.objective._obj
+        if !(SymbolicUtils.iscall(probability_obj) &&
+             SymbolicUtils.operation(probability_obj) isa ℙ_)
+            error("Expected a top-level probability objective of the form ℙ(condition).")
+        end
+        condition = SymbolicUtils.unwrap_const(only(SymbolicUtils.arguments(probability_obj)))
+        condition = substitute(condition, parammap; filterer=ouq_substitute_filter)
         obj_expression = condition # See note above
     elseif isa(ouq_sys.objective, ExpectationObjective)
-        obj_expression = substitute(ouq_sys.objective._obj, parammap)
+        obj_expression = substitute(
+            ouq_sys.objective._obj,
+            parammap;
+            filterer=ouq_substitute_filter,
+        )
     else
         error("Objective is not a ProbabilityObjective or ExpectationObjective")
     end
@@ -187,12 +220,28 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityOb
 
     if isa(ouq_sys.objective, ProbabilityObjective)
         # TODO: Dispatch on Probability Function approximation here.
-        ouq_obj_f = (rand_var_vec) -> Symbolics.evaluate(condition, Dict(constituent_random_variables .=> rand_var_vec))
+        ouq_obj_f = (rand_var_vec) -> Symbolics.evaluate(
+            substitute(
+                condition,
+                Dict(constituent_random_variables .=> rand_var_vec);
+                filterer=ouq_substitute_filter,
+            ),
+            Dict(),
+        )
     elseif isa(ouq_sys.objective, ExpectationObjective)
         #expectation_rule = @rule 𝔼(~f) => expectation((single_support) -> substitute(~f, Dict(constituent_random_variables .=> single_support)), discrete_measure)
-        extract_f_rule = @rule 𝔼(~f) => (rand_var_vec) -> substitute(~f, Dict(constituent_random_variables .=> rand_var_vec))
+        expectation_obj = Symbolics.value(obj_expression)
+        if !(SymbolicUtils.iscall(expectation_obj) &&
+             SymbolicUtils.operation(expectation_obj) isa 𝔼_)
+            error("Expected a top-level expectation objective of the form 𝔼(f).")
+        end
+        f = only(SymbolicUtils.arguments(expectation_obj))
         # QN: Will variables always be passed in right order? Should be correct since this order is preserved in getting the induced_discrete_measure.
-        ouq_obj_f = Symbolics.simplify(obj_expression; rewriter=extract_f_rule)
+        ouq_obj_f = (rand_var_vec) -> substitute(
+            f,
+            Dict(constituent_random_variables .=> rand_var_vec);
+            filterer=ouq_substitute_filter,
+        )
     else
         error("Objective is not a ProbabilityObjective or ExpectationObjective")
     end

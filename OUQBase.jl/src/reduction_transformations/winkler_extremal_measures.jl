@@ -69,16 +69,34 @@ function convert_to_JuMP_constraint!(
     @debug "Original constraint: $constraint"
     @debug "Random variable group: $random_variable_group"
     # Note: (args) below will the decision_variable corresponding to each support point (which may be multi-dimension for the dependent group case). WILL THIS WORK?
-    expectation_rule = @rule 𝔼(~f) => expectation(
-        (args) -> substitute(~f, Dict(random_variable_group .=> args)),
-        discrete_measure,
+    expectation_rule = @rule 𝔼(~f) => begin
+        f = ~f
+        expectation(
+            (args) -> substitute(
+                f,
+                Dict(random_variable_group .=> args);
+                filterer=ouq_substitute_filter,
+            ),
+            discrete_measure,
+        )
+    end
+    reduced_constraint = Symbolics.simplify(
+        constraint;
+        rewriter=SymbolicUtils.Postwalk(expectation_rule; filter=ouq_substitute_filter),
     )
-    reduced_constraint = Symbolics.simplify(constraint; rewriter = expectation_rule)
     @debug "Symbolics reduced constraint: $reduced_constraint"
     if isa(reduced_constraint, Equation)
         equality_lhs = reduced_constraint.lhs - reduced_constraint.rhs
-        jump_constraint_lhs =
-            only(map(identity, substitute(equality_lhs, optim_to_jump_dict)))
+        jump_constraint_lhs = only(
+            map(
+                identity,
+                substitute(
+                    equality_lhs,
+                    optim_to_jump_dict;
+                    filterer=ouq_substitute_filter,
+                ),
+            ),
+        )
         @debug "JuMP constraint: $jump_constraint_lhs == 0.0"
         @constraint(optim_model, jump_constraint_lhs == 0.0)
     elseif isa(reduced_constraint, Inequality)
@@ -96,7 +114,16 @@ function add_weight_constraints!(
     symbolics_constraint = sum(weights(discrete_measure)) ~ 1.0
     @debug "Symbolics weight constraint: $symbolics_constraint"
     symbolics_lhs = symbolics_constraint.lhs - symbolics_constraint.rhs
-    jump_weight_lhs = only(map(identity, substitute(symbolics_lhs, optim_to_jump_dict)))
+    jump_weight_lhs = only(
+        map(
+            identity,
+            substitute(
+                symbolics_lhs,
+                optim_to_jump_dict;
+                filterer=ouq_substitute_filter,
+            ),
+        ),
+    )
     @debug "JuMP weight constraint: $jump_weight_lhs == 0.0"
     @constraint(optim_model, jump_weight_lhs == 0.0)
     return nothing
@@ -111,7 +138,7 @@ function convert_objective!(
 )
     # Currently we only allow one inequality constraint on the probability. TODO: Set constraints e.g., Turret would require two inequalities. 
     # Two inequalities would just mean two more constraints per support point (one satisfying and one not satisfying the condition)
-    condition = only(arguments(objective._obj))
+    condition = SymbolicUtils.unwrap_const(only(arguments(objective._obj)))
     @debug "Probability condition: $condition"
 
     _discrete_measure_map =
@@ -148,6 +175,7 @@ function convert_objective!(
         symbolic_constraint = substitute(
             condition,
             Dict(constituent_random_variables .=> support(induced_discrete_measure)[i]),
+            filterer=ouq_substitute_filter,
         )
         jump_constraint_lhs = only(
             map(
@@ -158,6 +186,7 @@ function convert_objective!(
                         complement = off_constraint,
                     ),
                     optim_to_jump_dict,
+                    filterer=ouq_substitute_filter,
                 ),
             ),
         )
@@ -217,22 +246,31 @@ function convert_objective!(
         push!(symbolic_on_var_vec, symbolic_on_var)
         optim_to_jump_dict[symbolic_on_var] = jump_on_var
     end
-    #@show support_to_symbolic_on_var_dict
 
     # [UPDATE: No use a closure.] First substitute in the support points then replace them with the jump decision variables.
 
     # expectation((support_point_1) -> on1)
     # expectation((support_point_2) -> on2)
     send_support_index = true
-    probability_rule = @rule ℙ(~condition) => expectation(
-        (single_support, support_index) -> symbolic_on_var_vec[support_index],
-        induced_discrete_measure,
-        send_support_index,
+    probability_rule = @rule ℙ(~condition) => begin
+        condition = ~condition
+        expectation(
+            (single_support, support_index) -> symbolic_on_var_vec[support_index],
+            induced_discrete_measure,
+            send_support_index,
+        )
+    end
+    reduced_objective = Symbolics.simplify(
+        objective._obj;
+        rewriter=SymbolicUtils.Postwalk(probability_rule; filter=ouq_substitute_filter),
     )
-    reduced_objective = Symbolics.simplify(objective._obj; rewriter = probability_rule)
 
     @debug "Symbolics reduced objective: $reduced_objective"
-    jump_objective = substitute(reduced_objective ~ 0.0, optim_to_jump_dict)
+    jump_objective = substitute(
+        reduced_objective ~ 0.0,
+        optim_to_jump_dict;
+        filterer=ouq_substitute_filter,
+    )
 
     @debug "JuMP objective: $(jump_objective.lhs)"
     @objective(optim_model, Min, jump_objective.lhs)
@@ -265,15 +303,28 @@ function convert_objective!(
     @debug "Constituent variable group: $constituent_random_variables"
     group_name = Symbol(group_names...)
 
-    expectation_rule = @rule 𝔼(~f) => expectation(
-        (single_support) ->
-            substitute(~f, Dict(constituent_random_variables .=> single_support)),
-        induced_discrete_measure,
+    expectation_rule = @rule 𝔼(~f) => begin
+        f = ~f
+        expectation(
+            (single_support) -> substitute(
+                f,
+                Dict(constituent_random_variables .=> single_support);
+                filterer=ouq_substitute_filter,
+            ),
+            induced_discrete_measure,
+        )
+    end
+    reduced_objective = Symbolics.simplify(
+        objective._obj;
+        rewriter=SymbolicUtils.Postwalk(expectation_rule; filter=ouq_substitute_filter),
     )
-    reduced_objective = Symbolics.simplify(objective._obj; rewriter = expectation_rule)
 
     @debug "Symbolics reduced objective: $reduced_objective"
-    jump_objective = substitute(reduced_objective ~ 0.0, optim_to_jump_dict)
+    jump_objective = substitute(
+        reduced_objective ~ 0.0,
+        optim_to_jump_dict;
+        filterer=ouq_substitute_filter,
+    )
     @debug "JuMP objective: $(jump_objective.lhs)"
     @objective(optim_model, Min, jump_objective.lhs)
     return (; induced_discrete_measure, reduced_objective) # For debugging. 
@@ -354,11 +405,21 @@ function get_reduced_symbolic_constraint(
     @debug "Original constraint: $constraint"
     @debug "Random variable group: $random_variable_group"
 
-    expectation_rule = @rule 𝔼(~f) => expectation(
-        (args) -> substitute(~f, Dict(random_variable_group .=> args)),
-        discrete_measure,
+    expectation_rule = @rule 𝔼(~f) => begin
+        f = ~f
+        expectation(
+            (args) -> substitute(
+                f,
+                Dict(random_variable_group .=> args);
+                filterer=ouq_substitute_filter,
+            ),
+            discrete_measure,
+        )
+    end
+    reduced_constraint = Symbolics.simplify(
+        constraint;
+        rewriter=SymbolicUtils.Postwalk(expectation_rule; filter=ouq_substitute_filter),
     )
-    reduced_constraint = Symbolics.simplify(constraint; rewriter = expectation_rule)
     @debug "Symbolics reduced constraint: $reduced_constraint"
     return reduced_constraint
 end
@@ -372,8 +433,12 @@ function construct_optimization_problem(
 )
     @debug "Objective: $objective.objective"
     objective = ouq_sys.objective
-    extract_condition_rule = @rule ℙ(~condition) => ~condition
-    condition = Symbolics.simplify(objective._obj; rewriter = extract_condition_rule)
+    probability_obj = objective._obj
+    if !(SymbolicUtils.iscall(probability_obj) &&
+         SymbolicUtils.operation(probability_obj) isa ℙ_)
+        error("Expected a top-level probability objective of the form ℙ(condition).")
+    end
+    condition = SymbolicUtils.unwrap_const(only(SymbolicUtils.arguments(probability_obj)))
     _discrete_measure_map =
         discrete_measure_map(ouq_sys, ouq_sys.reduction_data, oracle_or_symbolic)
     group_names, constituent_random_variables, induced_discrete_measure =
@@ -390,8 +455,12 @@ function construct_optimization_problem(
     # TODO: Dispatch on Probability Function approximation here. 
     reduced_objective = expectation(
         (single_support) -> Symbolics.evaluate(
-            condition,
-            Dict(constituent_random_variables .=> single_support),
+            substitute(
+                condition,
+                Dict(constituent_random_variables .=> single_support);
+                filterer=ouq_substitute_filter,
+            ),
+            Dict(),
         ),
         induced_discrete_measure,
     )
@@ -424,10 +493,6 @@ function construct_optimization_problem(
     all_constraints = vcat(_reduced_constraints, _weight_constraints)
 
     _symbolic_decision_vars = extract_decision_vars(_discrete_measure_map)
-    u0_map = map(
-        v -> 0.5*(ModelingToolkit.getbounds(v)[1] .+ ModelingToolkit.getbounds(v)[2]),
-        _symbolic_decision_vars,
-    )
 
     @named opt_sys = OptimizationSystem(
         reduced_objective,
@@ -436,6 +501,10 @@ function construct_optimization_problem(
         constraints = all_constraints,
     )
     sys = mtkcompile(opt_sys)
+    u0_map = map(unknowns(sys)) do v
+        lb, ub = ModelingToolkit.getbounds(v)
+        v => 0.5 * (lb + ub)
+    end
     # MTK v10+: OptimizationProblem(sys, u0, NullParameters) is deprecated; use 2-arg form when no params.
     if isa(parammap, SciMLBase.NullParameters)
         opt_prob = OptimizationProblem(

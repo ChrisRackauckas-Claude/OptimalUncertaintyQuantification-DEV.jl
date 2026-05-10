@@ -5,7 +5,15 @@ struct 𝔼_ <: Operator end
 
 const 𝔼 = 𝔼_() # To get same object
 
-(::𝔼_)(x) = Symbolics.term(𝔼, x)
+# Construct OUQ operator terms with Symbolics' configured vartype. In Symbolics v7,
+# the term type parameter is the symbolic variant, while `type` carries the value type.
+(::𝔼_)(x) = Symbolics.term(
+    𝔼,
+    x;
+    vartype = Symbolics.VartypeT,
+    type = symtype(x),
+    shape = SymbolicUtils.shape(x),
+)
 (::𝔼_)(x::Num) = Num(𝔼(value(x)))
 
 Base.nameof(::𝔼_) = :𝔼
@@ -15,7 +23,15 @@ struct ℙ_ <: Operator end
 
 const ℙ = ℙ_() # To get same object
 
-(::ℙ_)(x) = Symbolics.term(ℙ, x)
+# Probability expressions evaluate to scalar real values even when their condition
+# contains symbolic equations or inequalities.
+(::ℙ_)(x) = Symbolics.term(
+    ℙ,
+    x;
+    vartype = Symbolics.VartypeT,
+    type = Real,
+    shape = SymbolicUtils.ShapeVecT(),
+)
 (::ℙ_)(x::Num) = Num(ℙ(value(x)))
 
 Base.nameof(::ℙ_) = :ℙ
