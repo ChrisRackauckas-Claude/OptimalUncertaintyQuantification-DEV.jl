@@ -59,12 +59,16 @@ println("Path: $N_seg segments, total arc length = $(round(cs[end]; digits=2))")
     g_speed = w_cos + sqrt(radical)
 
     du[1] = 1.0 / g_speed
-    du[2] = 0.0
-    du[3] = 0.0
-    du[4] = 0.0
-    du[5] = 0.0
+    du[2] = zero(u[2])
+    du[3] = zero(u[3])
+    du[4] = zero(u[4])
+    du[5] = zero(u[5])
+
     return du
 end
+
+
+
 
 # ============================================================
 # 3. Segment-by-segment reachability solve
