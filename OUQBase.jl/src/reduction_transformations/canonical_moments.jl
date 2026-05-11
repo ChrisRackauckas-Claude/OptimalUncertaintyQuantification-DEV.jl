@@ -258,8 +258,6 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityOb
         expectation(ouq_obj_f, _joint_law_pdm)
     end
 
-    @show kwargs
-
     opt_f = OptimizationFunction(objective_f, adtype)
     opt_prob = OptimizationProblem(opt_f, _p_frees_cand, (); lb=fill(1e-5, total_num_decision_vars), ub=ones(total_num_decision_vars), kwargs...)
     debug_info = Dict{Symbol,Any}(
