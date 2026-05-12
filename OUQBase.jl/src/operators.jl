@@ -1,6 +1,16 @@
 import Symbolics: Operator, Num, symtype, value
 using SymbolicUtils
 
+"""
+    𝔼
+
+Symbolic expectation operator. Wraps a `Symbolics` expression `x` so that `𝔼(x)`
+denotes the expectation of `x` with respect to the measure induced by the random
+variables it contains. The actual expectation is evaluated later by
+`OUQProblem` against a `DiscreteMeasure` produced by the reduction step.
+
+`𝔼` is the singleton instance of the operator type `𝔼_`. Typed `\\bbE` in the REPL.
+"""
 struct 𝔼_ <: Operator end
 
 const 𝔼 = 𝔼_() # To get same object
@@ -19,6 +29,16 @@ const 𝔼 = 𝔼_() # To get same object
 Base.nameof(::𝔼_) = :𝔼
 SymbolicUtils.isbinop(::𝔼_) = false
 
+"""
+    ℙ
+
+Symbolic probability operator. `ℙ(condition)` denotes the probability of a
+condition expressed as a `Symbolics` `Equation` or `Inequality` over the random
+variables of the OUQ problem. Resolves to a scalar real once the reduction
+step has supplied a discrete measure.
+
+`ℙ` is the singleton instance of the operator type `ℙ_`. Typed `\\bbP` in the REPL.
+"""
 struct ℙ_ <: Operator end
 
 const ℙ = ℙ_() # To get same object

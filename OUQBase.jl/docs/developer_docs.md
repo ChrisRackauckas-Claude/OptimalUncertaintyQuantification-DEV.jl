@@ -38,15 +38,6 @@ singletons. They construct ordinary `Symbolics.term` nodes — there is no speci
 "expectation type" floating through the IR; expectations are simply unevaluated
 symbolic terms whose head is `𝔼_` / `ℙ_`.
 
-Two helpers gate how Symbolics traverses these terms under v7:
-
-- [`ouq_is_atomic`](src/operators.jl#L43) — used as `is_atomic` in
-  `Symbolics.get_variables` so the walker **recurses into** `𝔼` / `ℙ` (default
-  v7 behaviour treats `Operator` as atomic and would miss the random variables
-  inside).
-- [`ouq_substitute_filter`](src/operators.jl#L53) — paired with `substitute` so
-  rewrites reach inside `𝔼(f)` and `ℙ(cond)`.
-
 `process_objective` ([interface.jl:136](src/interface.jl#L136)) inspects the top
 operator and tags the objective as either `ExpectationObjective` or
 `ProbabilityObjective`.

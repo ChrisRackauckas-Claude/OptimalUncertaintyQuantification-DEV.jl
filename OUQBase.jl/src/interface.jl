@@ -1,5 +1,24 @@
 using SciMLBase
 
+"""
+    @random_variables begin
+        Independent(x, bounds = (lb, ub))
+        Independent([y, z], bounds = ((lb_y, ub_y), (lb_z, ub_z)))
+    end
+
+Declare the random variables of an OUQ problem. Returns an
+`OrderedDict{Symbol, Union{Num, Vector{Num}}}` mapping a *group key* to the
+underlying `Symbolics` variable (or vector of variables, for a dependent
+group). The group key has the form `:_x` for an independent scalar variable
+and `:_xy…` concatenated from member names for a dependent group; this same
+key is used by every downstream map (`constraints_map`, `discrete_measure_map`,
+`raw_moments_map`, `p_free_map`).
+
+`bounds` is required for every variable and is attached as `Symbolics`
+metadata. Each top-level `Independent(...)` line denotes a group that is
+mutually independent of the other groups; passing a vector inside
+`Independent` declares a dependent group.
+"""
 macro random_variables(block)
     lines = block isa Expr && block.head === :block ? block.args : [block]
     Base.remove_linenums!(block)
@@ -62,6 +81,22 @@ function _build_independent_expr(line::Expr)
 end
 
 abstract type AbstractAdmissibleSet end
+
+"""
+    AdmissibleSet(random_variable_map, constraints)
+
+The admissible set of an OUQ problem: the random-variable groups produced by
+[`@random_variables`](@ref) paired with the information constraints they must
+satisfy.
+
+# Fields
+- `random_variable_map::OrderedDict{Symbol, Union{Num, Vector{Num}}}` — output
+  of `@random_variables`.
+- `constraints::Vector{Union{Equation, Inequality}}` — `Symbolics` equations or
+  inequalities expressed in those variables. Each constraint must currently
+  reference variables from a single group; the reduction step assigns it to
+  the corresponding entry of `constraints_map`.
+"""
 struct AdmissibleSet <: AbstractAdmissibleSet
     random_variable_map::OrderedDict{Symbol,Union{Num,Vector{Num}}}
     constraints::Vector{Union{Equation,Inequality}}# A: Yes, all constraints are accepted here. QN: Are constraints containing multiple random variables allowed?
@@ -76,6 +111,18 @@ end
 abstract type AbstractReductionAlgorithm end
 # Subtypes of AbstractReductionAlgorithm are duck typed
 
+"""
+    WinklerExtremalMeasures(; constraints_map = OrderedDict())
+
+Reduction algorithm that replaces each random-variable group with a
+finite-support extremal measure à la Winkler. Each group's measure has
+`length(constraints) + 1` support points; the support locations and weights
+become the decision variables of the resulting `OUQProblem`.
+
+`constraints_map` is populated by the reduction step from the global
+`AdmissibleSet.constraints`; users typically construct this with no arguments
+and let `OUQSystem` fill it in.
+"""
 struct WinklerExtremalMeasures <: AbstractReductionAlgorithm
     constraints_map::OrderedDict{Symbol,Vector{Union{Equation,Inequality}}}
     function WinklerExtremalMeasures(;
@@ -85,6 +132,24 @@ struct WinklerExtremalMeasures <: AbstractReductionAlgorithm
     end
 end
 
+"""
+    StengerCanonicalMoments(; support_alg = EigvalSupportAlg(),
+                              weight_alg  = EigvecWeightAlg(),
+                              constraints_map = OrderedDict(),
+                              raw_moments_map = OrderedDict(),
+                              p_free_map      = OrderedDict())
+
+Reduction algorithm that parameterises each group's measure by its canonical
+moments. Constraints that fix raw moments are absorbed into `raw_moments_map`
+as a `RawMomentSequence`; the remaining canonical moments are left as free
+decision variables in `p_free_map`. Support points and weights of the induced
+discrete measure are recovered from these via `support_alg` and `weight_alg`
+(see [`CanonicalMoments.AbstractSupportAlg`](@ref) /
+[`CanonicalMoments.AbstractWeightAlg`](@ref)).
+
+The five maps are populated by the reduction step; users typically only
+supply `support_alg` / `weight_alg`.
+"""
 struct StengerCanonicalMoments <: AbstractReductionAlgorithm
     constraints_map::OrderedDict{Symbol,Vector{Union{Equation,Inequality}}}
     raw_moments_map::OrderedDict{Symbol,RawMomentSequence}
@@ -142,6 +207,23 @@ function process_objective(objective::Union{Num,SymbolicUtils.BasicSymbolic})
 end
 
 abstract type AbstractOUQSystem end
+
+"""
+    OUQSystem(; objective, admissible_set, reduction_alg,
+                parameters = SciMLBase.NullParameters())
+
+The symbolic OUQ specification: an objective written with [`𝔼`](@ref) and/or
+[`ℙ`](@ref), an [`AdmissibleSet`](@ref), and a choice of reduction algorithm
+(`WinklerExtremalMeasures` or `StengerCanonicalMoments`). On construction the
+reduction algorithm is *populated* (constraints assigned per group, moment
+sequences built, free parameters introduced) and stored as `reduction_data`;
+this populated form is what downstream accessors read.
+
+Use the accessors [`random_variable_map`](@ref), [`constraints_map`](@ref),
+[`raw_moments_map`](@ref) and [`p_free_map`](@ref) to inspect the resulting
+maps. Pass an `OUQSystem` to [`OUQProblem`](@ref) to compile it into a numeric
+optimisation problem.
+"""
 struct OUQSystem{A<:ObjectiveType,B<:AbstractReductionAlgorithm,P} <: AbstractOUQSystem
     objective::A
     admissible_set::AdmissibleSet
@@ -165,11 +247,41 @@ struct OUQSystem{A<:ObjectiveType,B<:AbstractReductionAlgorithm,P} <: AbstractOU
 end
 
 objective(ouq_sys::OUQSystem) = ouq_sys.objective
+
+"""
+    random_variable_map(ouq_sys::OUQSystem)
+
+Return the `OrderedDict` of random-variable groups produced by
+`@random_variables` and stored in the system's `AdmissibleSet`.
+"""
 random_variable_map(ouq_sys::OUQSystem) = ouq_sys.admissible_set.random_variable_map
+
+"""
+    constraints_map(ouq_sys::OUQSystem)
+
+Return the per-group information constraints assigned by the reduction step.
+Keys match those of [`random_variable_map`](@ref).
+"""
 constraints_map(ouq_sys::OUQSystem) = ouq_sys.reduction_data.constraints_map
+
+"""
+    raw_moments_map(ouq_sys::OUQSystem)
+
+For a system reduced with [`StengerCanonicalMoments`](@ref), return the
+per-group [`RawMomentSequence`](@ref) extracted from the constraints. Returns
+`nothing` for other reduction algorithms.
+"""
 raw_moments_map(ouq_sys::OUQSystem) =
     ouq_sys.reduction_data isa StengerCanonicalMoments ?
     ouq_sys.reduction_data.raw_moments_map : nothing
+
+"""
+    p_free_map(ouq_sys::OUQSystem)
+
+For a system reduced with [`StengerCanonicalMoments`](@ref), return the
+per-group vector of free canonical-moment decision variables. Returns
+`nothing` for other reduction algorithms.
+"""
 p_free_map(ouq_sys::OUQSystem) =
     ouq_sys.reduction_data isa StengerCanonicalMoments ? ouq_sys.reduction_data.p_free_map :
     nothing
@@ -240,17 +352,67 @@ end
 
 # Contains the reduced OUQ Problem
 abstract type AbstractOUQProblem end
+
+"""
+    OUQProblem(ouq_sys::OUQSystem, language, form; parammap = NullParameters(), kwargs...)
+
+The numeric optimisation problem produced from an [`OUQSystem`](@ref). The
+constructor calls the internal `construct_optimization_problem` pipeline and
+stores the resulting model in `optim_model`, plus any intermediate artifacts
+in `debug_info`.
+
+# Arguments
+- `language::AbstractOptimizationLanguage` — either [`JuMPModel`](@ref) or
+  [`OptimizationModel`](@ref).
+- `form::OracleOrSymbolic` — either [`Symbolic`](@ref) (keep expressions as
+  `Symbolics` terms) or [`Oracle`](@ref) (compile to callables).
+- `parammap` — values for any parameters appearing in the objective or
+  constraints.
+
+# Fields
+- `optim_model::Union{OptimizationProblem, JuMP.GenericModel{Float64}}`
+- `debug_info::Dict{Symbol, Any}`
+"""
 struct OUQProblem <: AbstractOUQProblem
     optim_model::Union{OptimizationProblem,JuMP.GenericModel{Float64}}
     debug_info::Dict{Symbol,Any}
 end
 
 abstract type AbstractOptimizationLanguage end
+
+"""
+    JuMPModel <: AbstractOptimizationLanguage
+
+Backend marker selecting `JuMP.Model` as the compilation target for
+[`OUQProblem`](@ref).
+"""
 struct JuMPModel <: AbstractOptimizationLanguage end
+
+"""
+    OptimizationModel <: AbstractOptimizationLanguage
+
+Backend marker selecting `Optimization.OptimizationProblem` as the
+compilation target for [`OUQProblem`](@ref).
+"""
 struct OptimizationModel <: AbstractOptimizationLanguage end
 
 abstract type OracleOrSymbolic end
+
+"""
+    Oracle <: OracleOrSymbolic
+
+Form marker requesting that the objective and constraints be compiled to
+callables (oracle form). Faster to evaluate but opaque to symbolic
+introspection.
+"""
 struct Oracle <: OracleOrSymbolic end
+
+"""
+    Symbolic <: OracleOrSymbolic
+
+Form marker requesting that the objective and constraints be kept as
+`Symbolics` expressions. Useful for debugging the reduction step.
+"""
 struct Symbolic <: OracleOrSymbolic end
 
 function OUQProblem(
@@ -314,6 +476,8 @@ function extract_decision_vars(_discrete_measure_map)
     _vals = values(_discrete_measure_map)
     _weights = weights.(_vals)
     _supports = support.(_vals)
+
+    @show _discrete_measure_map
 
     # `get_variables` returns a set per expression; collect each set before
     # concatenating so the result is a flat variable list, not a vector of sets.
