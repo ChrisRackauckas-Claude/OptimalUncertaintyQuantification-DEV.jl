@@ -3,3 +3,4 @@ Manifest.toml
 *.DS_Store
 */Manifest.toml
 _agent/docs/*
+docs/build/

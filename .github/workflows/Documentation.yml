@@ -28,10 +28,5 @@ jobs:
         run: |
           julia --project=docs -e '
             using Pkg
-            Pkg.develop([
-                PackageSpec(path="OUQBase.jl"),
-                PackageSpec(path="CanonicalMoments.jl"),
-                PackageSpec(path="DiscreteMeasures.jl"),
-            ])
             Pkg.instantiate()
             include("docs/make.jl")'
