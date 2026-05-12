@@ -8,8 +8,13 @@ CurrentModule = OUQBase
 Pages = ["ouqbase.md"]
 ```
 
+```@docs
+OUQBase.𝔼
+OUQBase.ℙ
+```
+
 ```@autodocs
 Modules = [OUQBase]
-Private = false
+Private = true
 Order   = [:macro, :type, :function]
 ```

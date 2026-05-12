@@ -1,6 +1,8 @@
 import Symbolics: Operator, Num, symtype, value
 using SymbolicUtils
 
+struct 𝔼_ <: Operator end
+
 """
     𝔼
 
@@ -11,8 +13,6 @@ variables it contains. The actual expectation is evaluated later by
 
 `𝔼` is the singleton instance of the operator type `𝔼_`. Typed `\\bbE` in the REPL.
 """
-struct 𝔼_ <: Operator end
-
 const 𝔼 = 𝔼_() # To get same object
 
 # Construct OUQ operator terms with Symbolics' configured vartype. In Symbolics v7,
@@ -29,6 +29,8 @@ const 𝔼 = 𝔼_() # To get same object
 Base.nameof(::𝔼_) = :𝔼
 SymbolicUtils.isbinop(::𝔼_) = false
 
+struct ℙ_ <: Operator end
+
 """
     ℙ
 
@@ -39,8 +41,6 @@ step has supplied a discrete measure.
 
 `ℙ` is the singleton instance of the operator type `ℙ_`. Typed `\\bbP` in the REPL.
 """
-struct ℙ_ <: Operator end
-
 const ℙ = ℙ_() # To get same object
 
 # Probability expressions evaluate to scalar real values even when their condition

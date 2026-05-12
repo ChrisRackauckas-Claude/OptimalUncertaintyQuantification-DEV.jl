@@ -10,6 +10,6 @@ Pages = ["discrete_measures.md"]
 
 ```@autodocs
 Modules = [DiscreteMeasures]
-Private = false
+Private = true
 Order   = [:macro, :type, :function]
 ```

@@ -10,6 +10,6 @@ Pages = ["canonical_moments.md"]
 
 ```@autodocs
 Modules = [CanonicalMoments]
-Private = false
+Private = true
 Order   = [:macro, :type, :function]
 ```
