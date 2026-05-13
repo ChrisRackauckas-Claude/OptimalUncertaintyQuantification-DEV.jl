@@ -1,4 +1,61 @@
+# Helper functions:
+function var_to_randvargroup(var, random_variable_map)
+    randvargroups = [k for (k, v) in random_variable_map if var in Set(v)]
+    length(randvargroups) == 1 || throw(
+        ArgumentError("A random variable can only belong to one randvargroup. $(var) belongs to $(randvargroups)"),
+    )
+    return only(randvargroups)
+end
 
+function expression_to_randvargroups(
+    expression,
+    random_variable_map;
+    ensure_singleton = true,
+    ensure_coverage = false,
+)
+
+    vars = Symbolics.get_variables(expression; is_atomic = ouq_is_atomic)
+    vars = filter(v -> !ModelingToolkit.isparameter(v), vars)
+
+    if ensure_singleton
+        @assert length(vars) == 1 "Expression $expression has multiple random variables $vars. Disable `ensure_singleton` if this is intended."
+        return unique([var_to_randvargroup(only(vars), random_variable_map)])
+    else
+        @debug "Expression $expression has multiple random variables $vars"
+        unordered_randvargroups = Set([var_to_randvargroup(var, random_variable_map) for var in vars])
+        if ensure_coverage
+            @assert isequal(
+                unordered_randvargroups,
+                Set(keys(random_variable_map)),
+            ) "Expression $expression does not depend on all random variables in the random variable map."
+            return keys(random_variable_map) # return this because it is ordered
+        else
+            return [
+                randvargroup for randvargroup in keys(random_variable_map) if randvargroup in unordered_randvargroups
+            ]
+        end
+    end
+end
+
+# Populate reduction data maps:
+function create_constraints_map(random_variable_map, constraints)
+    constraints_map = OrderedDict(
+        var => Union{Equation,Inequality}[] for var in keys(random_variable_map)
+    )
+    for c in constraints
+        randvargroups = expression_to_randvargroups(
+            c,
+            random_variable_map;
+            ensure_singleton = true,
+            ensure_coverage = false,
+        )
+        push!(constraints_map[only(randvargroups)], c)
+    end
+    return constraints_map
+end
+
+# Each constraint is assigned to the independent random variable it is part of.
+# Currently, each constraint can only be defined in terms of a single random variable.
 """
     process_expression(expression, ouq_sys::OUQSystem, discrete_measure_map::OrderedDict{Symbol, DiscreteMeasure}; ensure_singleton=true, ensure_all = false)
 
@@ -43,68 +100,10 @@ end
 #########################
 # TO CHECK: 
 ########################
-function get_group_name(var, admissible_set::AdmissibleSet)
-    group_name = [k for (k, v) in admissible_set.random_variable_map if var in Set(v)]
-    length(group_name) == 1 || throw(
-        ArgumentError("A random variable can only belong to one random variable group. $(var) belongs to $(group_name)"),
-    )
-    return only(group_name)
-end
-# Given a rand variable, get the name of the group it belongs to:
-function get_group_name(var, ouq_sys::OUQSystem)
-    return get_group_name(var, ouq_sys.admissible_set)
-end
 
-function get_ordered_group_names(
-    expression,
-    admissible_set::AdmissibleSet;
-    ensure_singleton=true,
-    ensure_all=false,
-)
 
-    vars = Symbolics.get_variables(expression; is_atomic = ouq_is_atomic)
-    vars = filter(v -> !ModelingToolkit.isparameter(v), vars)
 
-    if ensure_singleton
-        @assert length(vars) == 1 "Expression $expression has multiple random variables $vars. Disable `ensure_singleton` if this is intended."
-        return unique([get_group_name(only(vars), admissible_set)])
-    else
-        @debug "Expression $expression has multiple random variables $vars"
-        unordered_group_names = Set([get_group_name(var, admissible_set) for var in vars])
-        if ensure_all
-            @assert isequal(
-                unordered_group_names,
-                Set(keys(admissible_set.random_variable_map)),
-            ) "Expression $expression does not depend on all random variables in the admissible set."
-            return keys(admissible_set.random_variable_map)
-        else
-            return [
-                _group_name for _group_name in keys(admissible_set.random_variable_map) if
-                _group_name in unordered_group_names
-            ]
-        end
-    end
-end
-"""
-    get_ordered_group_names(expression, ouq_sys::OUQSystem; ensure_singleton=true)
-Given an expression (function or equation involving random variables), get the names of all the groups of random variables it depends on. 
-The order should be the same as that of `ouq_sys.admissible_set.random_variable_map`
-- `ensure_singleton`: If true, the expression is expected to depend on a single random variable and the output is a vector of length 1. 
-- `ensure_all`: If true, the expression is expected to depend on all the random variables in the admissible set and the output is a vector of the same length as `ouq_sys.admissible_set.random_variable_map`. 
-"""
-function get_ordered_group_names(
-    expression,
-    ouq_sys::OUQSystem;
-    ensure_singleton=true,
-    ensure_all=false,
-)
-    return get_ordered_group_names(
-        expression,
-        ouq_sys.admissible_set;
-        ensure_singleton,
-        ensure_all,
-    )
-end
+
 
 function extract_decision_vars(_discrete_measure_map)
     _vals = values(_discrete_measure_map)

@@ -27,16 +27,16 @@ macro random_variables(block)
     push!(
         expansions.args,
         :(
-            local group_names_dict =
+            local randvargroups_dict =
                 OUQBase.OrderedCollections.OrderedDict{Symbol,Union{Num,Vector{Num}}}()
         ),
     )
     for line in lines
         @assert line isa Expr && line.head === :call && line.args[1] === :Independent "Each line must be of the form `Independent(var_name)`"
         pair = _build_independent_expr(line)
-        push!(expansions.args, :(push!(group_names_dict, $pair)))
+        push!(expansions.args, :(push!(randvargroups_dict, $pair)))
     end
-    push!(expansions.args, :(group_names_dict))
+    push!(expansions.args, :(randvargroups_dict))
     return expansions
 end
 
