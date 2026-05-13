@@ -37,6 +37,9 @@ function expression_to_randvargroups(
     end
 end
 
+#########################################################################
+# Logic to construct reduction_data maps: 
+# 1. constraints_map 
 # Populate reduction data maps:
 function create_constraints_map(random_variable_map, constraints)
     constraints_map = OrderedDict(
@@ -53,6 +56,82 @@ function create_constraints_map(random_variable_map, constraints)
     end
     return constraints_map
 end
+
+
+# 2. discrete_measure_map 
+
+# Creates a DiscreteMeasure for a randvargroup with `n_supports` supports.
+# The supports `x` and weights `w` are vectors of symbolic variables.
+function create_discrete_measure(
+    randvargroup::Symbol,
+    random_variable::Num,
+    n_supports::Int64,
+)
+    supports = Num[]
+    weights = Num[]
+
+    # Don't use symbolic arrays!
+    # Each of these is a vector of vectors
+    for i = 1:n_supports
+        weight_name = Symbol(:w, randvargroup, :_, i)
+        support_name = Symbol(:x, randvargroup, :_, i)
+        push!(
+            supports,
+            only(Symbolics.@variables $support_name, [bounds = getbounds(random_variable)]),
+        )
+        push!(weights, only(Symbolics.@variables $weight_name, [bounds = (0.0, 1.0)]))
+    end
+
+    return DiscreteMeasure(supports, weights)
+end
+
+function create_discrete_measure(
+    randvargroup::Symbol,
+    random_variables::Vector{Num},
+    n_supports::Int64,
+)
+    supports = Vector{Num}[]
+    weights = Num[]
+
+    # Each of these is a vector of vectors
+    for i = 1:n_supports
+        weight_name = Symbol(:w, randvargroup, :_, i)
+        single_supports_vec = Num[]
+        for (j, var) in enumerate(random_variables)
+            support_name = Symbol(:x, randvargroup, :_, i, :_, nameof(var))
+            push!(
+                single_supports_vec,
+                only(Symbolics.@variables $support_name, [bounds = getbounds(var)]),
+            )
+        end
+        push!(weights, only(Symbolics.@variables $weight_name, [bounds = (0.0, 1.0)]))
+        push!(supports, single_supports_vec)
+    end
+
+    return DiscreteMeasure(supports, weights)
+end
+
+function create_discrete_measure_map(
+    random_variable_map,
+    constraints_map,
+    ::WinklerExtremalMeasures,
+)
+    dm_map = OrderedDict{Symbol,DiscreteMeasure}()
+    for (randvargroup, constraints) in constraints_map
+        n_supports = length(constraints) + 1
+        @debug "Creating discrete measure for $randvargroup with $n_supports supports"
+        dm_map[randvargroup] = create_discrete_measure(
+            randvargroup,
+            random_variable_map[randvargroup],
+            n_supports,
+        )
+    end
+    return dm_map
+end
+
+#########################
+# TO CHECK: 
+########################
 
 # Each constraint is assigned to the independent random variable it is part of.
 # Currently, each constraint can only be defined in terms of a single random variable.
@@ -97,9 +176,7 @@ function process_expression(
 end
 
 
-#########################
-# TO CHECK: 
-########################
+
 
 
 
