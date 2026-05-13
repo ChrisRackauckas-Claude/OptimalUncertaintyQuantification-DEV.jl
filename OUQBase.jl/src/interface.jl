@@ -112,82 +112,88 @@ abstract type AbstractReductionAlgorithm end
 # Subtypes of AbstractReductionAlgorithm are duck typed
 
 """
-    WinklerExtremalMeasures(; constraints_map = OrderedDict())
+    WinklerExtremalMeasures()
 
-Reduction algorithm that replaces each random-variable group with a
-finite-support extremal measure à la Winkler. Each group's measure has
-`length(constraints) + 1` support points; the support locations and weights
-become the decision variables of the resulting `OUQProblem`.
+Reduction algorithm selector that reduces the search over an
+infinite-dimensional moment space to a finite number of support points and
+weights, leveraging Winkler's theorem on extremal measures.
 
-`constraints_map` is populated by the reduction step from the global
-`AdmissibleSet.constraints`; users typically construct this with no arguments
-and let `OUQSystem` fill it in.
+Reference: Gerhard Winkler, "Extreme Points of Moment Sets", Mathematics of
+Operations Research, 13(4), 1988.
 """
-struct WinklerExtremalMeasures <: AbstractReductionAlgorithm
-    constraints_map::OrderedDict{Symbol,Vector{Union{Equation,Inequality}}}
-    function WinklerExtremalMeasures(;
-        constraints_map=OrderedDict{Symbol,Vector{Union{Equation,Inequality}}}(),
-    )
-        new(constraints_map)
-    end
-end
+struct WinklerExtremalMeasures <: AbstractReductionAlgorithm end
 
 """
     StengerCanonicalMoments(; support_alg = EigvalSupportAlg(),
-                              weight_alg  = EigvecWeightAlg(),
-                              constraints_map = OrderedDict(),
-                              raw_moments_map = OrderedDict(),
-                              p_free_map      = OrderedDict())
+                              weight_alg  = EigvecWeightAlg())
 
-Reduction algorithm that parameterises each group's measure by its canonical
-moments. Constraints that fix raw moments are absorbed into `raw_moments_map`
-as a `RawMomentSequence`; the remaining canonical moments are left as free
-decision variables in `p_free_map`. Support points and weights of the induced
-discrete measure are recovered from these via `support_alg` and `weight_alg`
-(see [`CanonicalMoments.AbstractSupportAlg`](@ref) /
-[`CanonicalMoments.AbstractWeightAlg`](@ref)).
+Reduction algorithm selector that parameterises each group's measure by
+canonical moments. The `support_alg` and `weight_alg` arguments control how
+support points and weights are recovered from the canonical-moment
+parameterisation.
 
-The five maps are populated by the reduction step; users typically only
-supply `support_alg` / `weight_alg`.
+Reference: J. Stenger, F. Gamboa, M. Keller, and B. Iooss, "Canonical Moments
+for Optimal Uncertainty Quantification on a Variety", International Conference
+on Geometric Science of Information, pp. 571-578, 2019.
 """
-struct StengerCanonicalMoments <: AbstractReductionAlgorithm
-    constraints_map::OrderedDict{Symbol,Vector{Union{Equation,Inequality}}}
-    raw_moments_map::OrderedDict{Symbol,RawMomentSequence}
-    p_free_map::OrderedDict{Symbol,Vector{Num}}
-    support_alg::CanonicalMoments.AbstractSupportAlg
-    weight_alg::CanonicalMoments.AbstractWeightAlg
+struct StengerCanonicalMoments{
+    SA<:CanonicalMoments.AbstractSupportAlg,
+    WA<:CanonicalMoments.AbstractWeightAlg,
+} <: AbstractReductionAlgorithm
+    support_alg::SA
+    weight_alg::WA
     function StengerCanonicalMoments(;
-        constraints_map=OrderedDict{Symbol,Vector{Union{Equation,Inequality}}}(),
-        raw_moments_map=OrderedDict{Symbol,RawMomentSequence}(),
-        p_free_map=OrderedDict{Symbol,Vector{Num}}(),
         support_alg=EigvalSupportAlg(),
         weight_alg=EigvecWeightAlg(),
     )
-        new(constraints_map, raw_moments_map, p_free_map, support_alg, weight_alg)
+        new{typeof(support_alg),typeof(weight_alg)}(support_alg, weight_alg)
     end
 end
 
-function ReductionData(
-    admissible_set::AdmissibleSet,
-    reduction_alg::StengerCanonicalMoments,
-)
-    constraints_map, raw_moments_map, p_free_map =
-        create_canonical_moment_maps(admissible_set, reduction_alg)
-    StengerCanonicalMoments(;
-        constraints_map,
-        raw_moments_map,
-        p_free_map,
-        support_alg=reduction_alg.support_alg,
-        weight_alg=reduction_alg.weight_alg,
-    )
+abstract type AbstractReductionData end
+
+"""
+    WinklerReductionData
+
+Internal struct to store data needed for the Winkler transformation.
+
+$(TYPEDFIELDS)
+"""
+struct WinklerReductionData <: AbstractReductionData
+    "Information constraints assigned to each random-variable group."
+    constraints_map::OrderedDict{Symbol,Vector{Union{Equation,Inequality}}}
+    "Symbolic discrete measure assigned to each random-variable group."
+    discrete_measure_map::OrderedDict{Symbol,DiscreteMeasure}
+    "Decision variables introduced by the support points and weights."
+    decision_vars::Vector{Num}
 end
 
-function ReductionData(
-    admissible_set::AdmissibleSet,
-    reduction_alg::WinklerExtremalMeasures,
-)
-    constraints_map = create_constraints_map(admissible_set)
-    WinklerExtremalMeasures(; constraints_map)
+"""
+    StengerReductionData
+
+Internal struct to store data needed for the Stenger canonical-moment
+transformation.
+
+$(TYPEDFIELDS)
+"""
+struct StengerReductionData{
+    SA<:CanonicalMoments.AbstractSupportAlg,
+    WA<:CanonicalMoments.AbstractWeightAlg,
+} <: AbstractReductionData
+    "Information constraints assigned to each random-variable group."
+    constraints_map::OrderedDict{Symbol,Vector{Union{Equation,Inequality}}}
+    "Raw moment sequence induced by each group's moment constraints."
+    raw_moments_map::OrderedDict{Symbol,RawMomentSequence}
+    "Free canonical-moment decision variables for each random-variable group."
+    p_free_map::OrderedDict{Symbol,Vector{Num}}
+    "Symbolic discrete measure recovered from each group's canonical moments."
+    discrete_measure_map::OrderedDict{Symbol,DiscreteMeasure}
+    "Decision variables introduced by the free canonical moments."
+    decision_vars::Vector{Num}
+    "Algorithm used to recover support points from canonical moments."
+    support_alg::SA
+    "Algorithm used to recover weights from canonical moments."
+    weight_alg::WA
 end
 
 abstract type ObjectiveType end
@@ -209,83 +215,28 @@ end
 abstract type AbstractOUQSystem end
 
 """
-    OUQSystem(; objective, admissible_set, reduction_alg,
-                parameters = SciMLBase.NullParameters())
+$(TYPEDEF)
 
-The symbolic OUQ specification: an objective written with [`𝔼`](@ref) and/or
-[`ℙ`](@ref), an [`AdmissibleSet`](@ref), and a choice of reduction algorithm
-(`WinklerExtremalMeasures` or `StengerCanonicalMoments`). On construction the
-reduction algorithm is *populated* (constraints assigned per group, moment
-sequences built, free parameters introduced) and stored as `reduction_data`;
-this populated form is what downstream accessors read.
+The symbolic OUQ specification.
 
-Use the accessors [`random_variable_map`](@ref), [`constraints_map`](@ref),
-[`raw_moments_map`](@ref) and [`p_free_map`](@ref) to inspect the resulting
-maps. Pass an `OUQSystem` to [`OUQProblem`](@ref) to compile it into a numeric
-optimisation problem.
+$(TYPEDFIELDS)
 """
-struct OUQSystem{A<:ObjectiveType,B<:AbstractReductionAlgorithm,P} <: AbstractOUQSystem
-    objective::A
-    admissible_set::AdmissibleSet
-    reduction_data::B
+struct OUQSystem{O,M,C,V,R,P} <: AbstractOUQSystem
+    "OUQ objective."
+    objective::O
+    "Function relating objective to random variables."
+    model::M
+    "Information constraints."
+    constraints::C
+    "Random variables."
+    random_variables::V
+    "Populated reduction data."
+    reduction_data::R
+    "Problem parameters."
     parameters::P
-    function OUQSystem(;
-        objective,
-        admissible_set,
-        reduction_alg::B,
-        parameters=SciMLBase.NullParameters(),
-    ) where {B}
-        reduction_data = ReductionData(admissible_set, reduction_alg) # Note: reduction_data is the populated reduction_alg. 
-        objective = process_objective(objective)
-        new{typeof(objective),B,typeof(parameters)}(
-            objective,
-            admissible_set,
-            reduction_data,
-            parameters,
-        )
-    end
 end
 
 objective(ouq_sys::OUQSystem) = ouq_sys.objective
-
-"""
-    random_variable_map(ouq_sys::OUQSystem)
-
-Return the `OrderedDict` of random-variable groups produced by
-`@random_variables` and stored in the system's `AdmissibleSet`.
-"""
-random_variable_map(ouq_sys::OUQSystem) = ouq_sys.admissible_set.random_variable_map
-
-"""
-    constraints_map(ouq_sys::OUQSystem)
-
-Return the per-group information constraints assigned by the reduction step.
-Keys match those of [`random_variable_map`](@ref).
-"""
-constraints_map(ouq_sys::OUQSystem) = ouq_sys.reduction_data.constraints_map
-
-"""
-    raw_moments_map(ouq_sys::OUQSystem)
-
-For a system reduced with [`StengerCanonicalMoments`](@ref), return the
-per-group [`RawMomentSequence`](@ref) extracted from the constraints. Returns
-`nothing` for other reduction algorithms.
-"""
-raw_moments_map(ouq_sys::OUQSystem) =
-    ouq_sys.reduction_data isa StengerCanonicalMoments ?
-    ouq_sys.reduction_data.raw_moments_map : nothing
-
-"""
-    p_free_map(ouq_sys::OUQSystem)
-
-For a system reduced with [`StengerCanonicalMoments`](@ref), return the
-per-group vector of free canonical-moment decision variables. Returns
-`nothing` for other reduction algorithms.
-"""
-p_free_map(ouq_sys::OUQSystem) =
-    ouq_sys.reduction_data isa StengerCanonicalMoments ? ouq_sys.reduction_data.p_free_map :
-    nothing
-
 
 function get_group_name(var, admissible_set::AdmissibleSet)
     group_name = [k for (k, v) in admissible_set.random_variable_map if var in Set(v)]
@@ -477,8 +428,6 @@ function extract_decision_vars(_discrete_measure_map)
     _weights = weights.(_vals)
     _supports = support.(_vals)
 
-    @show _discrete_measure_map
-
     # `get_variables` returns a set per expression; collect each set before
     # concatenating so the result is a flat variable list, not a vector of sets.
     _weights_vars = reduce(
@@ -518,10 +467,3 @@ function map_weights_supports_to_canonical_moments(
     )
     return weights_supports_dict
 end
-
-"""
-    discrete_measure_map(ouq_sys::OUQSystem, reduction_alg::AbstractReductionAlgorithm, oracle_or_symbolic::OracleOrSymbolic)
-
-Returns a mapping from each of the random variable groups involved in the admissible set of the `ouq_sys` to the corresponding induced discrete measure. 
-"""
-function discrete_measure_map end

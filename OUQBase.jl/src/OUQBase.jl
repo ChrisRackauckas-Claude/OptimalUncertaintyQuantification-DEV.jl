@@ -1,4 +1,5 @@
 module OUQBase
+using DocStringExtensions
 using ModelingToolkit, Symbolics
 using OrderedCollections
 using DiscreteMeasures
