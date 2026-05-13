@@ -8,10 +8,7 @@ struct 𝔼_ <: Operator end
 
 Symbolic expectation operator. Wraps a `Symbolics` expression `x` so that `𝔼(x)`
 denotes the expectation of `x` with respect to the measure induced by the random
-variables it contains. The actual expectation is evaluated later by
-`OUQProblem` against a `DiscreteMeasure` produced by the reduction step.
-
-`𝔼` is the singleton instance of the operator type `𝔼_`. Typed `\\bbE` in the REPL.
+variables it contains. Typed `\\bbE` in the REPL.
 """
 const 𝔼 = 𝔼_() # To get same object
 
@@ -36,10 +33,7 @@ struct ℙ_ <: Operator end
 
 Symbolic probability operator. `ℙ(condition)` denotes the probability of a
 condition expressed as a `Symbolics` `Equation` or `Inequality` over the random
-variables of the OUQ problem. Resolves to a scalar real once the reduction
-step has supplied a discrete measure.
-
-`ℙ` is the singleton instance of the operator type `ℙ_`. Typed `\\bbP` in the REPL.
+variables of the OUQ problem. Typed `\\bbP` in the REPL.
 """
 const ℙ = ℙ_() # To get same object
 
@@ -79,27 +73,3 @@ function ouq_substitute_filter(ex)
     # Everyone else: default
     return SymbolicUtils.default_substitute_filter(ex)
 end
-
-#=
-Note: The following idea doesn't work: one should not store the argument in the functor.
- Since P is also used to store a condition, it should not be a singleton.
-We may want to have multiple P expressions each with their own condition.
-This makes rule matching harder, we need to test all operators whose type is P.
-struct ℙ <: Operator
-    condition::Union{Equation, Inequality} #Can we have a vector{Equation} here
-    ℙ(condition) = new(condition)
-end
-=#
-
-# Indicator function
-#= struct 𝟙_ <: Operator end
-
-const 𝟙 = 𝟙_() # To get same object
-
-(::𝟙_)(x) = Term{symtype(x)}(𝟙, Any[x])
-(::𝟙_)(x::Num) = Num(𝟙(value(x)))
-
-SymbolicUtils.promote_symtype(::𝟙_, x) = x
-Base.nameof(::𝟙_) = :𝟙
-SymbolicUtils.isbinop(::𝟙_) = false
- =#
