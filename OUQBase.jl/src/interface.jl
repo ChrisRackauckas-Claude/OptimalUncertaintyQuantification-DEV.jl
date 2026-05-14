@@ -184,6 +184,7 @@ struct ProbabilityObjective <: ObjectiveType
     _obj::Union{Num,BasicSymbolic}
 end
 
+# Walk to leaves of expression. If we see a ℙ_ operator, mark the objective as a probability objective; if we see a 𝔼_ operator, mark it as an expectation objective.
 function process_objective(objective::Union{Num,SymbolicUtils.BasicSymbolic})
     is_probability = Ref(false)
     is_expectation = Ref(false)
@@ -238,6 +239,26 @@ struct OUQSystem{O,M,C,V,R,P} <: AbstractOUQSystem
     reduction_data::R
     "Parameters of the OUQ problem"
     parameters::P
+end
+
+function OUQSystem(;
+    objective,
+    model,
+    constraints,
+    random_variable_map,
+    reduction_alg::WinklerExtremalMeasures,
+    parameters = SciMLBase.NullParameters(),
+)
+    objective = process_objective(objective)
+    reduction_data = WinklerReductionData(constraints, random_variable_map, reduction_alg)
+    return OUQSystem(
+        objective,
+        model,
+        constraints,
+        random_variable_map,
+        reduction_data,
+        parameters,
+    )
 end
 
 
