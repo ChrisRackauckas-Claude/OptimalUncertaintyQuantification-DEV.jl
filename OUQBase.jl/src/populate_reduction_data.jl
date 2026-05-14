@@ -68,22 +68,41 @@ function create_discrete_measure(
     n_supports::Int64,
 )
     supports = Num[]
-    weights = Num[]
+    weight_vars_vec = Num[]
+    support_vars_vec = Num[]
 
     # Don't use symbolic arrays!
     # Each of these is a vector of vectors
     for i = 1:n_supports
         weight_name = Symbol(:w, randvargroup, :_, i)
         support_name = Symbol(:x, randvargroup, :_, i)
-        push!(
-            supports,
-            only(Symbolics.@variables $support_name, [bounds = getbounds(random_variable)]),
-        )
-        push!(weights, only(Symbolics.@variables $weight_name, [bounds = (0.0, 1.0)]))
+        support_var =
+            only(Symbolics.@variables $support_name, [bounds = getbounds(random_variable)])
+        weight_var = only(Symbolics.@variables $weight_name, [bounds = (0.0, 1.0)])
+        push!(supports, support_var)
+        push!(support_vars_vec, support_var)
+        push!(weight_vars_vec, weight_var)
     end
 
-    return DiscreteMeasure(supports, weights)
+    return DiscreteMeasure(supports, weight_vars_vec), weight_vars_vec, support_vars_vec
 end
+#=
+
+Naming convention for supports and weights with multiple random variables in a group. 
+If you have 2 random variables x_a, x_b with 3 supports (each is 2 dimensional - giving 6 variables), plus 3 weights. Total 9. 
+              b
+              ^
+              |
+        x_2_b |        ● support 2 = (x_2_a, x_2_b), weight w_2
+              |
+        x_3_b |   ● support 3 = (x_3_a, x_3_b), weight w_3
+              |
+        x_1_b |             ● support 1 = (x_1_a, x_1_b), weight w_1
+              |
+              +---------------------------------> a
+                    x_3_a   x_2_a      x_1_a
+
+=#
 
 function create_discrete_measure(
     randvargroup::Symbol,
@@ -91,7 +110,8 @@ function create_discrete_measure(
     n_supports::Int64,
 )
     supports = Vector{Num}[]
-    weights = Num[]
+    weight_vars_vec = Num[]
+    support_vars_vec = Num[]
 
     # Each of these is a vector of vectors
     for i = 1:n_supports
@@ -99,16 +119,15 @@ function create_discrete_measure(
         single_supports_vec = Num[]
         for (j, var) in enumerate(random_variables)
             support_name = Symbol(:x, randvargroup, :_, i, :_, nameof(var))
-            push!(
-                single_supports_vec,
-                only(Symbolics.@variables $support_name, [bounds = getbounds(var)]),
-            )
+            support_var = only(Symbolics.@variables $support_name, [bounds = getbounds(var)])
+            push!(single_supports_vec, support_var)
+            push!(support_vars_vec, support_var)
         end
-        push!(weights, only(Symbolics.@variables $weight_name, [bounds = (0.0, 1.0)]))
+        push!(weight_vars_vec, only(Symbolics.@variables $weight_name, [bounds = (0.0, 1.0)]))
         push!(supports, single_supports_vec)
     end
 
-    return DiscreteMeasure(supports, weights)
+    return DiscreteMeasure(supports, weight_vars_vec), weight_vars_vec, support_vars_vec
 end
 
 function create_discrete_measure_map(
@@ -117,16 +136,21 @@ function create_discrete_measure_map(
     ::WinklerExtremalMeasures,
 )
     dm_map = OrderedDict{Symbol,DiscreteMeasure}()
+    weight_vars_vec = Num[]
+    support_vars_vec = Num[]
     for (randvargroup, constraints) in constraints_map
         n_supports = length(constraints) + 1
         @debug "Creating discrete measure for $randvargroup with $n_supports supports"
-        dm_map[randvargroup] = create_discrete_measure(
+        discrete_measure, _weight_vars_vec, _support_vars_vec = create_discrete_measure(
             randvargroup,
             random_variable_map[randvargroup],
             n_supports,
         )
+        dm_map[randvargroup] = discrete_measure
+        append!(weight_vars_vec, _weight_vars_vec)
+        append!(support_vars_vec, _support_vars_vec)
     end
-    return dm_map
+    return dm_map, vcat(weight_vars_vec, support_vars_vec)
 end
 
 #########################
