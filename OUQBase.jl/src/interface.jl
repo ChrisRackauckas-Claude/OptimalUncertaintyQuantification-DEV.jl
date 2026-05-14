@@ -138,6 +138,16 @@ struct WinklerReductionData <: AbstractReductionData
     decision_vars::Vector{Num}
 end
 
+function WinklerReductionData(
+    constraints,
+    random_variable_map,
+    reduction_alg::WinklerExtremalMeasures,
+)
+    constraints_map = create_constraints_map(random_variable_map, constraints)
+    discrete_measure_map, decision_vars = create_discrete_measure_map(random_variable_map, constraints_map, reduction_alg)
+    return WinklerReductionData(constraints_map, discrete_measure_map, decision_vars)
+end
+
 """
     StengerReductionData
 
@@ -168,17 +178,41 @@ end
 
 abstract type ObjectiveType end
 struct ExpectationObjective <: ObjectiveType
-    _obj::Num
+    _obj::Union{Num,BasicSymbolic}
 end
 struct ProbabilityObjective <: ObjectiveType
-    _obj::BasicSymbolic
+    _obj::Union{Num,BasicSymbolic}
 end
 
 function process_objective(objective::Union{Num,SymbolicUtils.BasicSymbolic})
-    if objective isa BasicSymbolic && objective.f isa ℙ_
+    is_probability = Ref(false)
+    is_expectation = Ref(false)
+    objective_expression = objective isa Num ? value(objective) : objective
+
+    objective_classifier = SymbolicUtils.Postwalk(
+        ex -> begin
+            if SymbolicUtils.iscall(ex)
+                op = SymbolicUtils.operation(ex)
+                if op isa ℙ_
+                    is_probability[] = true
+                elseif op isa 𝔼_
+                    is_expectation[] = true
+                end
+            end
+            return nothing
+        end;
+        filter = ouq_substitute_filter,
+    )
+    objective_classifier(objective_expression)
+
+    if is_probability[] && !is_expectation[]
         return ProbabilityObjective(objective)
-    else
+    elseif is_expectation[] && !is_probability[]
         return ExpectationObjective(objective)
+    elseif is_probability[] && is_expectation[]
+        throw(ArgumentError("Objective cannot mix 𝔼 and ℙ operators."))
+    else
+        throw(ArgumentError("Objective must contain at least one 𝔼 or ℙ operator."))
     end
 end
 
@@ -205,9 +239,6 @@ struct OUQSystem{O,M,C,V,R,P} <: AbstractOUQSystem
     "Parameters of the OUQ problem"
     parameters::P
 end
-
-objective(ouq_sys::OUQSystem) = ouq_sys.objective
-
 
 
 # Contains the reduced OUQ Problem
