@@ -291,3 +291,50 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityOb
     )
     return optim_model, debug_info
 end
+
+# TO CHECK
+# Note: This only works for discrete measures not product discrete measures. 
+function map_weights_supports_to_canonical_moments(
+    discrete_measure_winkler,
+    discrete_measure_cm,
+)
+    @assert isa(discrete_measure_winkler, DiscreteMeasure) &&
+            isa(discrete_measure_cm, DiscreteMeasure) "This function only works for discrete measures not product discrete measures."
+    weights_supports_dict = Dict(
+        reduce(vcat, [discrete_measure_winkler.w, discrete_measure_winkler.x]) .=>
+            reduce(vcat, [discrete_measure_cm.w, discrete_measure_cm.x]),
+    )
+    return weights_supports_dict
+end
+
+# Most likely delete: 
+function extract_decision_vars(_discrete_measure_map)
+    _vals = values(_discrete_measure_map)
+    _weights = weights.(_vals)
+    _supports = support.(_vals)
+
+    # `get_variables` returns a set per expression; collect each set before
+    # concatenating so the result is a flat variable list, not a vector of sets.
+    _weights_vars = reduce(
+        vcat,
+        collect.(
+            Symbolics.get_variables.(
+                reduce(vcat, _weights; init=Num[]);
+                is_atomic = ouq_is_atomic,
+            ),
+        );
+        init = Any[],
+    )
+    _supports_vars = reduce(
+        vcat,
+        collect.(
+            Symbolics.get_variables.(
+                reduce(vcat, _supports; init=Num[]);
+                is_atomic = ouq_is_atomic,
+            ),
+        );
+        init = Any[],
+    )
+    # Should be `Num`s not `BasicSymbolic`s
+    wrap.(unique(vcat(_weights_vars, _supports_vars)))
+end
