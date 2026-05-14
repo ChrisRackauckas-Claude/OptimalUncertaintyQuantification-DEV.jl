@@ -243,7 +243,7 @@ end
 
 function OUQSystem(;
     objective,
-    model,
+    model = nothing,
     constraints,
     random_variable_map,
     reduction_alg::WinklerExtremalMeasures,

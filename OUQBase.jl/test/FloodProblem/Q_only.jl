@@ -1,7 +1,7 @@
 using Symbolics, ModelingToolkit
 using OUQBase
 using Test
-using OptimizationBBO
+#using OptimizationBBO
 
 # Case1: Q is independent
 rand_vars = @random_variables begin
@@ -9,8 +9,6 @@ rand_vars = @random_variables begin
 end
 
 constraints = [𝔼(Q) ~ 1320.42]
-
-admissible_set = AdmissibleSet(rand_vars, constraints)
 
 Kₛ = 30.0
 Zₘ = 54.5
@@ -31,7 +29,8 @@ objective_probability = ℙ(H ≳ h)
 #ENV["JULIA_DEBUG"] = "OUQBase"
 ouq_sys_expectation_winkler = OUQSystem(;
     objective=objective_expectation,
-    admissible_set,
+    constraints,
+    random_variable_map = rand_vars,
     reduction_alg=WinklerExtremalMeasures(),
     parameters=pars,
 )
