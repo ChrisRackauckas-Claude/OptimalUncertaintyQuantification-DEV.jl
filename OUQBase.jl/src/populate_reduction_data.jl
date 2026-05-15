@@ -153,6 +153,12 @@ function create_discrete_measure_map(
     return dm_map, vcat(weight_vars_vec, support_vars_vec)
 end
 
+# For canonical moments: raw_moments_map, p_free_map: 
+
+
+#######################################################
+# For compound expressions: 
+
 """
     process_expression(expression, ouq_sys::OUQSystem; ensure_singleton = false, ensure_coverage = false)
 
