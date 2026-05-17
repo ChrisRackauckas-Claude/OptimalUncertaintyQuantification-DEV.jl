@@ -9,48 +9,7 @@ import CanonicalMoments: RawMomentSequence
 using SciMLBase
 
 
-function get_raw_moment_order(equation::Union{Equation,Inequality}, random_var::Num)
-    remove_expectation_rule = @rule 𝔼(~f) => ~f
-    extract_moment_rule = @rule ^(~base, ~exponent) => ~exponent
-    combined_rule = Chain([remove_expectation_rule, extract_moment_rule])
-    _eq = Symbolics.simplify(equation; rewriter=combined_rule)
-    if Symbolics.wrap(_eq.lhs) === random_var
-        return 1
-    end
-    # Symbolics v7 can leave literal powers as symbolic constants after the
-    # rewrite from 𝔼(Q^n) to n, so unwrap before validating the moment order.
-    order = SymbolicUtils.unwrap_const(_eq.lhs)
-    if !isa(order, Integer)
-        error("Equation $(equation) is not a raw moment equation of the form: 𝔼(Q^n) ~ <Float64> where n is an Integer")
-    end
-    return Int(order)
-end
 
-function CanonicalMoments.RawMomentSequence(random_var::Num, constraints::Vector{Union{Equation,Inequality}})
-    num_group_cons = length(constraints)
-    raw_moment_sequence = fill(NaN, num_group_cons)
-    for (i, constraint) in enumerate(constraints)
-        order = get_raw_moment_order(constraint, random_var)
-        order <= num_group_cons || error("Raw moments have holes")
-        # Symbolics v7 stores numeric equation sides as symbolic constants; the
-        # raw moment sequence is numeric, so unwrap constants at this boundary.
-        raw_moment_sequence[order] = SymbolicUtils.unwrap_const(constraint.rhs)
-    end
-    !any(isnan, raw_moment_sequence) || error("Raw moments have holes")
-    lb, ub = getbounds(random_var)
-    return RawMomentSequence(raw_moment_sequence, lb, ub)
-end
-
-function create_raw_moments_map(admissible_set::AbstractAdmissibleSet)
-    constraints_map = create_constraints_map(admissible_set)# Reuse existing? 
-    raw_moments_map = OrderedDict{Symbol,RawMomentSequence}()
-    for (k, v) in constraints_map
-        length(admissible_set.random_variable_map[k]) == 1 || error("Group is not independent, cannot use canonical moments")
-        random_var = only(admissible_set.random_variable_map[k])
-        raw_moments_map[k] = RawMomentSequence(random_var, v)
-    end
-    return raw_moments_map
-end
 
 # This creates the optimization decision variables for the canonical moment problem.
 # Some code repetition with create_discrete_measure but keeping both makes sense because of the need to provide correct bounds for supports in discrete_measure case.  

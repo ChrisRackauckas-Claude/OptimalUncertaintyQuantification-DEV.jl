@@ -154,7 +154,44 @@ function create_discrete_measure_map(
 end
 
 # For canonical moments: raw_moments_map, p_free_map: 
+function get_raw_moment_order(constraint, random_var)
+    remove_expectation_rule = @rule 𝔼(~f) => ~f
+    extract_moment_rule = @rule ^(~base, ~exponent) => ~exponent
+    combined_rule = Chain([remove_expectation_rule, extract_moment_rule])
+    _eq = Symbolics.simplify(constraint; rewriter=combined_rule)
+    if Symbolics.wrap(_eq.lhs) === random_var
+        return 1
+    end
+    # Symbolics v7 can leave literal powers as symbolic constants after the
+    # rewrite from 𝔼(Q^n) to n, so unwrap before validating the moment order.
+    order = SymbolicUtils.unwrap_const(_eq.lhs)
+    if !isa(order, Integer)
+        error("Equation $(constraint) is not a raw moment equation of the form: 𝔼(Q^n) ~ <Float64> where n is an Integer")
+    end
+    return Int(order)
+end
 
+function create_raw_moments_map(random_variable_map, constraints_map)
+    raw_moments_map = OrderedDict{Symbol,RawMomentSequence}()
+    for (randvargroup, constraints) in constraints_map
+        length(random_variable_map[randvargroup]) == 1 ||
+            error("Group is not independent, cannot use canonical moments")
+        random_var = only(random_variable_map[randvargroup])
+        num_group_cons = length(constraints)
+        raw_moment_sequence = fill(NaN, num_group_cons)
+        for constraint in constraints
+            order = get_raw_moment_order(constraint, random_var)
+            1 <= order <= num_group_cons || error("Raw moments have holes")
+            # Symbolics v7 stores numeric equation sides as symbolic constants; the
+            # raw moment sequence is numeric, so unwrap constants at this boundary.
+            raw_moment_sequence[order] = SymbolicUtils.unwrap_const(constraint.rhs)
+        end
+        !any(isnan, raw_moment_sequence) || error("Raw moments have holes")
+        lb, ub = getbounds(random_var)
+        raw_moments_map[randvargroup] = RawMomentSequence(raw_moment_sequence, lb, ub)
+    end
+    return raw_moments_map
+end
 
 #######################################################
 # For compound expressions: 
