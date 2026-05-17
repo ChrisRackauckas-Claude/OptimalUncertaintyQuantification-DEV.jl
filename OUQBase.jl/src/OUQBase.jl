@@ -32,6 +32,9 @@ include("interface.jl")
 
 include("populate_reduction_data.jl")
 
+include("optimization_problems/canonical_optim.jl")
+include("optimization_problems/canonical_optim_oracle.jl")
+
 #include("reduction_transformations/winkler_extremal_measures.jl")
 
 # Canonical Moments methods: 

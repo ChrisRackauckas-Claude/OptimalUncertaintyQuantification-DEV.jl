@@ -241,7 +241,7 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityOb
 end
 
 
-
+#= 
 # TO CHECK
 # Note: This only works for discrete measures not product discrete measures. 
 function map_weights_supports_to_canonical_moments(
@@ -287,4 +287,4 @@ function extract_decision_vars(_discrete_measure_map)
     )
     # Should be `Num`s not `BasicSymbolic`s
     wrap.(unique(vcat(_weights_vars, _supports_vars)))
-end
+end =#
