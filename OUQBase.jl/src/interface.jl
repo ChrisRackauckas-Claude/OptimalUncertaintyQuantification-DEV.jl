@@ -165,12 +165,10 @@ struct StengerReductionData{
 } <: AbstractReductionData
     "Information constraints assigned to each random-variable group."
     constraints_map::OrderedDict{Symbol,Vector{Union{Equation,Inequality}}}
-    "Raw moment sequence induced by each group's moment constraints."
-    raw_moments_map::OrderedDict{Symbol,RawMomentSequence}
-    "Free canonical-moment decision variables for each random-variable group."
-    p_free_map::OrderedDict{Symbol,Vector{Num}}
     "Symbolic discrete measure recovered from each group's canonical moments."
     discrete_measure_map::OrderedDict{Symbol,DiscreteMeasure}
+    "Decision variables assigned to each random-variable group."
+    decision_vars_map::OrderedDict{Symbol,Vector{Num}}
     "Decision variables introduced by the free canonical moments."
     decision_vars::Vector{Num}
     "Algorithm used to recover support points from canonical moments."
@@ -178,6 +176,30 @@ struct StengerReductionData{
     "Algorithm used to recover weights from canonical moments."
     weight_alg::WA
 end
+
+function StengerReductionData(
+    constraints,
+    random_variable_map,
+    reduction_alg::StengerCanonicalMoments,
+)
+    constraints_map = create_constraints_map(random_variable_map, constraints)
+    discrete_measure_map, decision_vars_map = create_discrete_measure_map(random_variable_map, constraints_map, reduction_alg)
+    decision_vars = reduce(vcat, values(decision_vars_map); init = Num[])
+    return StengerReductionData(
+        constraints_map,
+        discrete_measure_map,
+        decision_vars_map,
+        decision_vars,
+        reduction_alg.support_alg,
+        reduction_alg.weight_alg,
+    )
+end
+
+create_reduction_data(constraints, random_variable_map, reduction_alg::WinklerExtremalMeasures) =
+    WinklerReductionData(constraints, random_variable_map, reduction_alg)
+
+create_reduction_data(constraints, random_variable_map, reduction_alg::StengerCanonicalMoments) =
+    StengerReductionData(constraints, random_variable_map, reduction_alg)
 
 abstract type ObjectiveType end
 struct ExpectationObjective <: ObjectiveType
@@ -249,11 +271,11 @@ function OUQSystem(;
     model = nothing,
     constraints,
     random_variable_map,
-    reduction_alg::WinklerExtremalMeasures,
+    reduction_alg::AbstractReductionAlgorithm,
     parameters = SciMLBase.NullParameters(),
 )
     objective = process_objective(objective)
-    reduction_data = WinklerReductionData(constraints, random_variable_map, reduction_alg)
+    reduction_data = create_reduction_data(constraints, random_variable_map, reduction_alg)
     return OUQSystem(
         objective,
         model,

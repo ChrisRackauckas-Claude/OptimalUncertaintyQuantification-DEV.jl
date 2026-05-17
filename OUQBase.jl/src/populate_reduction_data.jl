@@ -65,8 +65,10 @@ end
 function create_discrete_measure(
     randvargroup::Symbol,
     random_variable::Num,
-    n_supports::Int64,
+    constraints,
+    ::WinklerExtremalMeasures,
 )
+    n_supports = length(constraints) + 1
     supports = Num[]
     weight_vars_vec = Num[]
     support_vars_vec = Num[]
@@ -84,7 +86,7 @@ function create_discrete_measure(
         push!(weight_vars_vec, weight_var)
     end
 
-    return DiscreteMeasure(supports, weight_vars_vec), weight_vars_vec, support_vars_vec
+    return DiscreteMeasure(supports, weight_vars_vec), vcat(weight_vars_vec, support_vars_vec)
 end
 #=
 
@@ -107,8 +109,10 @@ If you have 2 random variables x_a, x_b with 3 supports (each is 2 dimensional -
 function create_discrete_measure(
     randvargroup::Symbol,
     random_variables::Vector{Num},
-    n_supports::Int64,
+    constraints,
+    ::WinklerExtremalMeasures,
 )
+    n_supports = length(constraints) + 1
     supports = Vector{Num}[]
     weight_vars_vec = Num[]
     support_vars_vec = Num[]
@@ -127,28 +131,71 @@ function create_discrete_measure(
         push!(supports, single_supports_vec)
     end
 
-    return DiscreteMeasure(supports, weight_vars_vec), weight_vars_vec, support_vars_vec
+    return DiscreteMeasure(supports, weight_vars_vec), vcat(weight_vars_vec, support_vars_vec)
+end
+
+function create_discrete_measure(
+    randvargroup::Symbol,
+    random_variable::Num,
+    constraints,
+    alg::StengerCanonicalMoments,
+)
+    num_group_cons = length(constraints)
+    raw_moment_sequence = fill(NaN, num_group_cons)
+    for constraint in constraints
+        order = get_raw_moment_order(constraint, random_variable)
+        1 <= order <= num_group_cons || error("Raw moments have holes")
+        # Symbolics v7 stores numeric equation sides as symbolic constants; the
+        # raw moment sequence is numeric, so unwrap constants at this boundary.
+        raw_moment_sequence[order] = SymbolicUtils.unwrap_const(constraint.rhs)
+    end
+    !any(isnan, raw_moment_sequence) || error("Raw moments have holes")
+
+    lb, ub = getbounds(random_variable)
+    raw_moments = RawMomentSequence(raw_moment_sequence, lb, ub)
+    p_free_vars = Num[]
+    for i in 1:(num_group_cons + 1)
+        p_free_name = Symbol(:p_free, randvargroup, :_, i)
+        push!(p_free_vars, only(Symbolics.@variables $p_free_name, [bounds = (1e-5, 1.0)]))
+    end
+
+    transform_functor = DiscreteMeasureTransform1(raw_moments)
+    discrete_measure = transform_functor(
+        p_free_vars;
+        support_alg = alg.support_alg,
+        weight_alg = alg.weight_alg,
+    )
+    return discrete_measure, p_free_vars
+end
+
+function create_discrete_measure(
+    randvargroup::Symbol,
+    random_variables::Vector{Num},
+    constraints,
+    ::StengerCanonicalMoments,
+)
+    error("Group is not independent, cannot use canonical moments")
 end
 
 function create_discrete_measure_map(
     random_variable_map,
     constraints_map,
-    ::WinklerExtremalMeasures,
+    alg::AbstractReductionAlgorithm,
 )
-    dm_map = OrderedDict{Symbol,DiscreteMeasure}()
+    discrete_measure_map = OrderedDict{Symbol,DiscreteMeasure}()
     decision_vars_map = OrderedDict{Symbol,Vector{Num}}()
     for (randvargroup, constraints) in constraints_map
-        n_supports = length(constraints) + 1
-        @debug "Creating discrete measure for $randvargroup with $n_supports supports"
-        discrete_measure, _weight_vars_vec, _support_vars_vec = create_discrete_measure(
+        @debug "Creating discrete measure for $randvargroup with $(length(constraints) + 1) supports"
+        discrete_measure, decision_vars = create_discrete_measure(
             randvargroup,
             random_variable_map[randvargroup],
-            n_supports,
+            constraints,
+            alg,
         )
-        dm_map[randvargroup] = discrete_measure
-        decision_vars_map[randvargroup] = vcat(_weight_vars_vec, _support_vars_vec)
+        discrete_measure_map[randvargroup] = discrete_measure
+        decision_vars_map[randvargroup] = decision_vars
     end
-    return dm_map, decision_vars_map
+    return discrete_measure_map, decision_vars_map
 end
 
 # For canonical moments: raw_moments_map, p_free_map: 
