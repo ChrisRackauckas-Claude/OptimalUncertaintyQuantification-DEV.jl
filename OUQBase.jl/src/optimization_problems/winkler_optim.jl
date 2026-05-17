@@ -2,10 +2,10 @@
 function construct_optimization_problem(
     ouq_sys::OUQSystem{<:ProbabilityObjective,WinklerExtremalMeasures},
     parammap,
-    ::OptimizationModel,
-    oracle_or_symbolic::Symbolic;
+    ::OptimizationLang{Symbolic};
     kwargs...,
 )
+    oracle_or_symbolic = Symbolic()
     @debug "Objective: $objective.objective"
     objective = ouq_sys.objective
     probability_obj = objective._obj

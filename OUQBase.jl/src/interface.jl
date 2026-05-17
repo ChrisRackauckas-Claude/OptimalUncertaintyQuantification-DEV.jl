@@ -291,7 +291,7 @@ end
 abstract type AbstractOUQProblem end
 
 """
-    OUQProblem(ouq_sys::OUQSystem, language, form; parammap = NullParameters(), kwargs...)
+    OUQProblem(ouq_sys::OUQSystem, language; parammap = NullParameters(), kwargs...)
 
 The numeric optimisation problem produced from an [`OUQSystem`](@ref). The
 constructor calls the internal `construct_optimization_problem` pipeline and
@@ -299,10 +299,11 @@ stores the resulting model in `optim_model`, plus any intermediate artifacts
 in `debug_info`.
 
 # Arguments
-- `language::AbstractOptimizationLanguage` — either [`JuMPModel`](@ref) or
-  [`OptimizationModel`](@ref).
-- `form::OracleOrSymbolic` — either [`Symbolic`](@ref) (keep expressions as
-  `Symbolics` terms) or [`Oracle`](@ref) (compile to callables).
+- `language::AbstractOptimizationLanguage` — either [`JuMPLang`](@ref) or
+  [`OptimizationLang`](@ref). `OptimizationLang` carries its formulation as a
+  type parameter: use `OptimizationLang(Oracle())` for callable oracle
+  construction and `OptimizationLang(Symbolic())` for symbolic
+  `OptimizationProblem` construction.
 - `parammap` — values for any parameters appearing in the objective or
   constraints.
 
@@ -317,53 +318,41 @@ end
 
 abstract type AbstractOptimizationLanguage end
 
+struct Oracle end
+
+struct Symbolic end
+
 """
-    JuMPModel <: AbstractOptimizationLanguage
+    OptimizationLang(formulation::Union{Oracle,Symbolic}) <: AbstractOptimizationLanguage
+
+Backend marker selecting `Optimization.OptimizationProblem` as the compilation
+target for [`OUQProblem`](@ref). The formulation is explicit:
+use `OptimizationLang(Oracle())` for callable oracle construction and
+`OptimizationLang(Symbolic())` for symbolic `OptimizationProblem` construction.
+"""
+struct OptimizationLang{F<:Union{Oracle,Symbolic}} <: AbstractOptimizationLanguage end
+
+OptimizationLang(::F) where {F<:Union{Oracle,Symbolic}} = OptimizationLang{F}()
+
+"""
+    JuMPLang <: AbstractOptimizationLanguage
 
 Backend marker selecting `JuMP.Model` as the compilation target for
-[`OUQProblem`](@ref).
+[`OUQProblem`](@ref). JuMP construction is algebraic/symbolic, so it does not
+carry an Oracle/Symbolic formulation marker.
 """
-struct JuMPModel <: AbstractOptimizationLanguage end
-
-"""
-    OptimizationModel <: AbstractOptimizationLanguage
-
-Backend marker selecting `Optimization.OptimizationProblem` as the
-compilation target for [`OUQProblem`](@ref).
-"""
-struct OptimizationModel <: AbstractOptimizationLanguage end
-
-abstract type OracleOrSymbolic end
-
-"""
-    Oracle <: OracleOrSymbolic
-
-Form marker requesting that the objective and constraints be compiled to
-callables (oracle form). Faster to evaluate but opaque to symbolic
-introspection.
-"""
-struct Oracle <: OracleOrSymbolic end
-
-"""
-    Symbolic <: OracleOrSymbolic
-
-Form marker requesting that the objective and constraints be kept as
-`Symbolics` expressions. Useful for debugging the reduction step.
-"""
-struct Symbolic <: OracleOrSymbolic end
+struct JuMPLang <: AbstractOptimizationLanguage end
 
 function OUQProblem(
     ouq_sys::OUQSystem,
-    optimization_language::AbstractOptimizationLanguage,
-    oracle_or_symbolic::OracleOrSymbolic;
+    optimization_language::AbstractOptimizationLanguage;
     parammap=SciMLBase.NullParameters(),
     kwargs...,
 )
     optim_model, debug_info = construct_optimization_problem(
         ouq_sys,
         parammap,
-        optimization_language,
-        oracle_or_symbolic;
+        optimization_language;
         kwargs...,
     )
     OUQProblem(optim_model, debug_info)

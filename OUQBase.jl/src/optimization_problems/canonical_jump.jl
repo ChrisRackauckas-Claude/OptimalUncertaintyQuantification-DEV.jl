@@ -1,6 +1,7 @@
-function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityObjective,ExpectationObjective},StengerCanonicalMoments}, parammap, ::JuMPModel, oracle_or_symbolic::Symbolic; kwargs...)
+function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityObjective,ExpectationObjective},StengerCanonicalMoments}, parammap, ::JuMPLang; kwargs...)
+    oracle_or_symbolic = Symbolic()
     if !isa(parammap, SciMLBase.NullParameters)
-        error("Parameter map not supported for JuMPModel")
+        error("Parameter map not supported for JuMPLang")
     end
     optim_model = JuMP.Model()
     _discrete_measure_map = discrete_measure_map(ouq_sys, ouq_sys.reduction_data, oracle_or_symbolic)

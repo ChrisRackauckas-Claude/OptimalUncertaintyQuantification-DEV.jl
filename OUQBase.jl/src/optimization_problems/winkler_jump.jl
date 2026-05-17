@@ -337,12 +337,12 @@ function construct_optimization_problem(
         WinklerExtremalMeasures,
     },
     parammap,
-    ::JuMPModel,
-    oracle_or_symbolic::Symbolic;
+    ::JuMPLang;
     kwargs...,
 )
+    oracle_or_symbolic = Symbolic()
     if !isa(parammap, SciMLBase.NullParameters)
-        error("Parameter map not supported for JuMPModel")
+        error("Parameter map not supported for JuMPLang")
     end
     # JuMP backend is only for WinklerExtremalMeasures
     optim_model = JuMP.Model()
@@ -423,5 +423,3 @@ function get_reduced_symbolic_constraint(
     @debug "Symbolics reduced constraint: $reduced_constraint"
     return reduced_constraint
 end
-
-

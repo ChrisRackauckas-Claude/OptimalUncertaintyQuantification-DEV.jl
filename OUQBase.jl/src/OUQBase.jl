@@ -27,7 +27,7 @@ include("operators.jl")
 
 
 export @random_variables, OUQSystem, OUQProblem, WinklerExtremalMeasures, StengerCanonicalMoments
-export JuMPModel, OptimizationModel, Oracle, Symbolic
+export JuMPLang, OptimizationLang, Oracle, Symbolic
 include("interface.jl")
 
 include("populate_reduction_data.jl")

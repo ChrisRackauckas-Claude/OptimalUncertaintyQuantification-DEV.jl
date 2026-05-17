@@ -6,7 +6,8 @@ using ModelingToolkit
 
 using SciMLBase
 
-function construct_optimization_problem(ouq_sys::OUQSystem{ExpectationObjective,StengerCanonicalMoments}, parammap, ::OptimizationModel, oracle_or_symbolic::Symbolic; kwargs...)
+function construct_optimization_problem(ouq_sys::OUQSystem{ExpectationObjective,StengerCanonicalMoments}, parammap, ::OptimizationLang{Symbolic}; kwargs...)
+    oracle_or_symbolic = Symbolic()
     objective = ouq_sys.objective
     p_frees_vec = reduce(vcat, values(p_free_map(ouq_sys)))
     # Somewhat repetitive code: 
@@ -56,12 +57,12 @@ function construct_optimization_problem(ouq_sys::OUQSystem{ExpectationObjective,
     return opt_prob, debug_info
 end
 
-function construct_optimization_problem(ouq_sys::OUQSystem{<:ProbabilityObjective,StengerCanonicalMoments}, parammap, ::OptimizationModel, ::Symbolic; kwargs...)
+function construct_optimization_problem(ouq_sys::OUQSystem{<:ProbabilityObjective,StengerCanonicalMoments}, parammap, ::OptimizationLang{Symbolic}; kwargs...)
     @error "Probability case not implemented yet"
     # This was not very promising, so probably wont do it. 
 end
 
-function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityObjective,ExpectationObjective},StengerCanonicalMoments}, parammap, ::OptimizationModel, ::Oracle; adtype::AbstractADType=SciMLBase.NoAD(), kwargs...)
+function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityObjective,ExpectationObjective},StengerCanonicalMoments}, parammap, ::OptimizationLang{Oracle}; adtype::AbstractADType=SciMLBase.NoAD(), kwargs...)
     _raw_moments_map = raw_moments_map(ouq_sys)
     _p_free_map = p_free_map(ouq_sys)
     _p_frees_vec = reduce(vcat, values(_p_free_map))
