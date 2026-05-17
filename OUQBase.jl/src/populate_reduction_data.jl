@@ -136,8 +136,7 @@ function create_discrete_measure_map(
     ::WinklerExtremalMeasures,
 )
     dm_map = OrderedDict{Symbol,DiscreteMeasure}()
-    weight_vars_vec = Num[]
-    support_vars_vec = Num[]
+    decision_vars_map = OrderedDict{Symbol,Vector{Num}}()
     for (randvargroup, constraints) in constraints_map
         n_supports = length(constraints) + 1
         @debug "Creating discrete measure for $randvargroup with $n_supports supports"
@@ -147,10 +146,9 @@ function create_discrete_measure_map(
             n_supports,
         )
         dm_map[randvargroup] = discrete_measure
-        append!(weight_vars_vec, _weight_vars_vec)
-        append!(support_vars_vec, _support_vars_vec)
+        decision_vars_map[randvargroup] = vcat(_weight_vars_vec, _support_vars_vec)
     end
-    return dm_map, vcat(weight_vars_vec, support_vars_vec)
+    return dm_map, decision_vars_map
 end
 
 # For canonical moments: raw_moments_map, p_free_map: 

@@ -134,6 +134,8 @@ struct WinklerReductionData <: AbstractReductionData
     constraints_map::OrderedDict{Symbol,Vector{Union{Equation,Inequality}}}
     "Symbolic discrete measure assigned to each random-variable group."
     discrete_measure_map::OrderedDict{Symbol,DiscreteMeasure}
+    "Decision variables assigned to each random-variable group."
+    decision_vars_map::OrderedDict{Symbol,Vector{Num}}
     "Decision variables introduced by the support points and weights."
     decision_vars::Vector{Num}
 end
@@ -144,8 +146,9 @@ function WinklerReductionData(
     reduction_alg::WinklerExtremalMeasures,
 )
     constraints_map = create_constraints_map(random_variable_map, constraints)
-    discrete_measure_map, decision_vars = create_discrete_measure_map(random_variable_map, constraints_map, reduction_alg)
-    return WinklerReductionData(constraints_map, discrete_measure_map, decision_vars)
+    discrete_measure_map, decision_vars_map = create_discrete_measure_map(random_variable_map, constraints_map, reduction_alg)
+    decision_vars = reduce(vcat, values(decision_vars_map); init = Num[])
+    return WinklerReductionData(constraints_map, discrete_measure_map, decision_vars_map, decision_vars)
 end
 
 """
