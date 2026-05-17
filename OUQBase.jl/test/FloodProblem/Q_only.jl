@@ -36,13 +36,15 @@ ouq_sys_expectation_winkler = OUQSystem(;
 )
 ouq_sys_expectation_canonical_moments = OUQSystem(;
     objective=objective_expectation,
-    admissible_set,
+    constraints,
+    random_variable_map = rand_vars,
     reduction_alg=StengerCanonicalMoments(),
     parameters=pars,
 )
 ouq_sys_expectation_canonical_moments_analytic = OUQSystem(;
     objective=objective_expectation,
-    admissible_set,
+    constraints,
+    random_variable_map = rand_vars,
     reduction_alg=StengerCanonicalMoments(;
         support_alg=PolyRootsSupportAlg(),
         weight_alg=PolyWeightAlg(),
@@ -50,21 +52,17 @@ ouq_sys_expectation_canonical_moments_analytic = OUQSystem(;
     parameters=pars,
 )
 
-ouq_sys_probability_winkler = OUQSystem(;
-    objective=objective_probability,
-    admissible_set,
-    reduction_alg=WinklerExtremalMeasures(),
-    parameters=pars,
-)
 ouq_sys_probability_canonical_moments = OUQSystem(;
     objective=objective_probability,
-    admissible_set,
+    constraints,
+    random_variable_map = rand_vars,
     reduction_alg=StengerCanonicalMoments(),
     parameters=pars,
 )
 ouq_sys_probability_canonical_moments_analytic = OUQSystem(;
     objective=objective_probability,
-    admissible_set,
+    constraints,
+    random_variable_map = rand_vars,
     reduction_alg=StengerCanonicalMoments(;
         support_alg=PolyRootsSupportAlg(),
         weight_alg=PolyWeightAlg(),

@@ -1,3 +1,7 @@
+import SymbolicUtils.Rewriters: Chain
+import Symbolics: wrap
+import CanonicalMoments: RawMomentSequence
+
 # Helper functions:
 function var_to_randvargroup(var, random_variable_map)
     randvargroups = [k for (k, v) in random_variable_map if var in Set(v)]
