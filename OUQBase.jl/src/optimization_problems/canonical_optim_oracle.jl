@@ -1,5 +1,4 @@
-
-function instantiate_discrete_measure_map(discrete_measure_map, candidate_map)
+function instantiate_discrete_measure_map_by_substitution(discrete_measure_map, candidate_map)
     return OrderedDict(
         randvargroup => DiscreteMeasure(
             substitute_candidate_values(support(discrete_measure), candidate_map),
@@ -24,6 +23,12 @@ function substitute_candidate_values(xs::AbstractVector, candidate_map)
     return [substitute_candidate_values(x, candidate_map) for x in xs]
 end
 
+function numeric_oracle_value(value)
+    unwrapped_value = SymbolicUtils.unwrap_const(value)
+    unwrapped_value isa Number && return unwrapped_value
+    return SymbolicUtils.unwrap_const(Symbolics.evaluate(unwrapped_value, Dict()))
+end
+
 function construct_optimization_problem(
     ouq_sys,
     reduction_data::StengerReductionData,
@@ -31,11 +36,16 @@ function construct_optimization_problem(
     ::OptimizationLang{Oracle},
     ::Nothing;
     adtype::AbstractADType = SciMLBase.NoAD(),
+    oracle_formulation = :partitioned,
     kwargs...,
 )
     decision_vars = reduction_data.decision_vars
     discrete_measure_map = reduction_data.discrete_measure_map
     objective = ouq_sys.objective
+    parameter_defaults =
+        isa(ouq_sys.parameters, SciMLBase.NullParameters) ? Dict() :
+        Dict(parameter => ModelingToolkit.getdefault(parameter) for parameter in ouq_sys.parameters)
+    parameter_map = merge(parameter_defaults, anydict(parammap))
 
     if objective isa ProbabilityObjective
         probability_obj = Symbolics.value(objective._obj)
@@ -44,9 +54,19 @@ function construct_optimization_problem(
             error("Expected a top-level probability objective of the form ℙ(condition).")
         end
         objective_argument = SymbolicUtils.unwrap_const(only(SymbolicUtils.arguments(probability_obj)))
+        objective_argument = substitute(
+            objective_argument,
+            parameter_map;
+            filterer = ouq_substitute_filter,
+        )
         objective_is_probability = true
     elseif objective isa ExpectationObjective
-        expectation_obj = Symbolics.value(objective._obj)
+        objective_expression = substitute(
+            objective._obj,
+            parameter_map;
+            filterer = ouq_substitute_filter,
+        )
+        expectation_obj = Symbolics.value(objective_expression)
         if !(SymbolicUtils.iscall(expectation_obj) &&
              SymbolicUtils.operation(expectation_obj) isa 𝔼_)
             error("Expected a top-level expectation objective of the form 𝔼(f).")
@@ -60,41 +80,24 @@ function construct_optimization_problem(
     randvargroups, constituent_random_variables, expression_domain_measure =
         process_expression(objective_argument, ouq_sys; ensure_singleton = false)
 
-    function objective_f(candidate, ps)
-        candidate_map = Dict(decision_vars .=> candidate)
-        numeric_discrete_measure_map = instantiate_discrete_measure_map(
-            discrete_measure_map,
-            candidate_map,
+    integrand = if objective_is_probability
+        support_point -> Symbolics.evaluate(
+            substitute(
+                objective_argument,
+                Dict(constituent_random_variables .=> support_point);
+                filterer = ouq_substitute_filter,
+            ),
+            Dict(),
         )
-        expression_domain_measure =
-            length(randvargroups) == 1 ?
-            numeric_discrete_measure_map[only(randvargroups)] :
-            ProductDiscreteMeasure([
-                numeric_discrete_measure_map[randvargroup]
-                for randvargroup in randvargroups
-            ])
-        parameter_map = anydict(ps)
-
-        objective_value = expectation(
-            support_point -> begin
-                expression_at_support = substitute(
-                    objective_argument,
-                    Dict(constituent_random_variables .=> support_point);
-                    fold = Val(true),
-                    filterer = ouq_substitute_filter,
-                )
-                expression_at_support_and_params = substitute(
-                    expression_at_support,
-                    parameter_map;
-                    fold = Val(true),
-                    filterer = ouq_substitute_filter,
-                )
-                value = SymbolicUtils.unwrap_const(expression_at_support_and_params)
-                objective_is_probability ? Symbolics.evaluate(value, Dict()) : value
-            end,
-            expression_domain_measure,
+    else
+        support_point -> SymbolicUtils.unwrap_const(
+            substitute(
+                objective_argument,
+                Dict(constituent_random_variables .=> support_point);
+                fold = Val(true),
+                filterer = ouq_substitute_filter,
+            ),
         )
-        return SymbolicUtils.unwrap_const(objective_value)
     end
 
     decision_var_bounds = ModelingToolkit.getbounds.(decision_vars)
@@ -102,17 +105,98 @@ function construct_optimization_problem(
     ub = last.(decision_var_bounds)
     u0 = 0.5 .* (lb .+ ub)
 
+    objective_f = if oracle_formulation == :substitution
+        substitution_objective_f = function(candidate, ps)
+            candidate_map = Dict(decision_vars .=> candidate)
+            numeric_discrete_measure_map = instantiate_discrete_measure_map_by_substitution(
+                discrete_measure_map,
+                candidate_map,
+            )
+            expression_domain_measure =
+                length(randvargroups) == 1 ?
+                numeric_discrete_measure_map[only(randvargroups)] :
+                ProductDiscreteMeasure([
+                    numeric_discrete_measure_map[randvargroup]
+                    for randvargroup in randvargroups
+                ])
+            return numeric_oracle_value(expectation(integrand, expression_domain_measure))
+        end
+        debug_info = Dict{Symbol,Any}(
+            :objective_f => substitution_objective_f,
+            :decision_vars_cand => u0,
+            :parammap => parameter_map,
+            :objective_argument => objective_argument,
+            :randvargroups => randvargroups,
+            :constituent_random_variables => constituent_random_variables,
+            :expression_domain_measure => expression_domain_measure,
+            :oracle_formulation => oracle_formulation,
+        )
+        substitution_objective_f
+    elseif oracle_formulation == :partitioned
+        decision_vars_map = reduction_data.decision_vars_map
+        group_names = collect(keys(decision_vars_map))
+        group_num_decision_vars = length.(values(decision_vars_map))
+        group_ends = cumsum(group_num_decision_vars)
+        group_starts = [1; group_ends[1:end-1] .+ 1]
+        group_ranges = UnitRange.(group_starts, group_ends)
+        group_indices = [only(findall(==(randvargroup), group_names)) for randvargroup in randvargroups]
+        same_group_size = all(==(first(group_num_decision_vars)), group_num_decision_vars)
+        transform_functors = [
+            DiscreteMeasureTransform1(get_raw_moment_sequence(
+                reduction_data.constraints_map[randvargroup],
+                only(ouq_sys.random_variable_map[randvargroup]),
+            ))
+            for randvargroup in group_names
+        ]
+        support_alg = reduction_data.support_alg
+        weight_alg = reduction_data.weight_alg
+
+        partitioned_objective_f = function(candidate, ps)
+            discrete_measures = if same_group_size
+                candidate_matrix = reshape(candidate, first(group_num_decision_vars), length(group_names))
+                [
+                    transform_functors[i](
+                        view(candidate_matrix, :, i);
+                        support_alg,
+                        weight_alg,
+                    )
+                    for i in eachindex(transform_functors)
+                ]
+            else
+                [
+                    transform_functors[i](
+                        view(candidate, group_ranges[i]);
+                        support_alg,
+                        weight_alg,
+                    )
+                    for i in eachindex(transform_functors)
+                ]
+            end
+            expression_domain_measure =
+                length(group_indices) == 1 ?
+                discrete_measures[only(group_indices)] :
+                ProductDiscreteMeasure(discrete_measures[group_indices])
+            return numeric_oracle_value(expectation(integrand, expression_domain_measure))
+        end
+        debug_info = Dict{Symbol,Any}(
+            :objective_f => partitioned_objective_f,
+            :decision_vars_cand => u0,
+            :parammap => parameter_map,
+            :objective_argument => objective_argument,
+            :randvargroups => randvargroups,
+            :constituent_random_variables => constituent_random_variables,
+            :expression_domain_measure => expression_domain_measure,
+            :oracle_formulation => oracle_formulation,
+            :group_ranges => group_ranges,
+            :same_group_size => same_group_size,
+        )
+        partitioned_objective_f
+    else
+        error("Unknown canonical moments oracle formulation: $(oracle_formulation). Use :partitioned or :substitution.")
+    end
+
     opt_f = OptimizationFunction(objective_f, adtype)
     opt_prob = OptimizationProblem(opt_f, u0, parammap; lb, ub, kwargs...)
-    debug_info = (
-        objective_f = objective_f,
-        decision_vars_cand = u0,
-        parammap = parammap,
-        objective_argument = objective_argument,
-        randvargroups = randvargroups,
-        constituent_random_variables = constituent_random_variables,
-        expression_domain_measure = expression_domain_measure,
-    )
     return opt_prob, debug_info
 end
 
