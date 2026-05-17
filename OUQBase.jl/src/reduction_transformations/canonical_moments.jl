@@ -8,52 +8,6 @@ import CanonicalMoments: RawMomentSequence
 
 using SciMLBase
 
-
-
-
-# This creates the optimization decision variables for the canonical moment problem.
-# Some code repetition with create_discrete_measure but keeping both makes sense because of the need to provide correct bounds for supports in discrete_measure case.  
-function create_free_variable_vec(group_name::Symbol, n_supports::Int64)
-    p_frees = Num[]
-    for i in 1:n_supports
-        p_free_name = Symbol(:p_free, group_name, :_, i)
-        push!(p_frees, only(Symbolics.@variables $p_free_name, [bounds = (1e-5, 1.0)]))
-    end
-    return p_frees
-end
-
-""" 
-Single function to return all 4 maps: 
-- constraints_map::OrderedDict{Symbol, Vector{Union{Equation, Inequality}}}. Maps group to vector of constraints. 
-- raw_moments_map::OrderedDict{Symbol, CanonicalMomentsRawMomentSequence}. Maps group to raw moment sequence. 
-- p_free_map::OrderedDict{Symbol, Vector{Num}}. Maps group to vector of free decision variables of the optimization problem. 
-- transformed_discrete_measure_map::OrderedDict{Symbol, DiscreteMeasures.DiscreteMeasure}. Maps group to (transformed) discrete measure, where the weights and supports are a function of the free decision variables. 
-"""
-function create_canonical_moment_maps(admissible_set::AbstractAdmissibleSet, reduction_alg::StengerCanonicalMoments)
-    constraints_map = create_constraints_map(admissible_set)
-    raw_moments_map = create_raw_moments_map(admissible_set)
-    p_free_map = OrderedDict{Symbol,Vector{Num}}()
-    for (k, v) in constraints_map
-        n_supports = length(v) + 1
-        @debug "Creating a free decision variable vector for $k of length $n_supports"
-        p_free = create_free_variable_vec(k, n_supports)
-        p_free_map[k] = p_free
-    end
-    # TODO: Check that the order of keys of all these maps is the same as random_variable_map
-    return constraints_map, raw_moments_map, p_free_map
-end
-
-function discrete_measure_map(ouq_sys::OUQSystem, reduction_alg::StengerCanonicalMoments, ::Symbolic)
-    transformed_discrete_measure_map = OrderedDict{Symbol,DiscreteMeasure}()
-    _raw_moments_map = raw_moments_map(ouq_sys)
-    _p_free_map = p_free_map(ouq_sys)
-    for (k, v) in constraints_map(ouq_sys)
-        transform_functor = DiscreteMeasureTransform1(_raw_moments_map[k])
-        transformed_discrete_measure_map[k] = transform_functor(_p_free_map[k]; support_alg=reduction_alg.support_alg, weight_alg=reduction_alg.weight_alg)
-    end
-    return transformed_discrete_measure_map
-end
-
 function construct_optimization_problem(ouq_sys::OUQSystem{ExpectationObjective,StengerCanonicalMoments}, parammap, ::OptimizationModel, oracle_or_symbolic::Symbolic; kwargs...)
     objective = ouq_sys.objective
     p_frees_vec = reduce(vcat, values(p_free_map(ouq_sys)))

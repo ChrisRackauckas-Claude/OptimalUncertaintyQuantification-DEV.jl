@@ -65,10 +65,10 @@ end
 function create_discrete_measure(
     randvargroup::Symbol,
     random_variable::Num,
-    constraints,
+    group_constraints,
     ::WinklerExtremalMeasures,
 )
-    n_supports = length(constraints) + 1
+    n_supports = length(group_constraints) + 1
     supports = Num[]
     weight_vars_vec = Num[]
     support_vars_vec = Num[]
@@ -109,10 +109,10 @@ If you have 2 random variables x_a, x_b with 3 supports (each is 2 dimensional -
 function create_discrete_measure(
     randvargroup::Symbol,
     random_variables::Vector{Num},
-    constraints,
+    group_constraints,
     ::WinklerExtremalMeasures,
 )
-    n_supports = length(constraints) + 1
+    n_supports = length(group_constraints) + 1
     supports = Vector{Num}[]
     weight_vars_vec = Num[]
     support_vars_vec = Num[]
@@ -137,24 +137,12 @@ end
 function create_discrete_measure(
     randvargroup::Symbol,
     random_variable::Num,
-    constraints,
+    group_constraints,
     alg::StengerCanonicalMoments,
 )
-    num_group_cons = length(constraints)
-    raw_moment_sequence = fill(NaN, num_group_cons)
-    for constraint in constraints
-        order = get_raw_moment_order(constraint, random_variable)
-        1 <= order <= num_group_cons || error("Raw moments have holes")
-        # Symbolics v7 stores numeric equation sides as symbolic constants; the
-        # raw moment sequence is numeric, so unwrap constants at this boundary.
-        raw_moment_sequence[order] = SymbolicUtils.unwrap_const(constraint.rhs)
-    end
-    !any(isnan, raw_moment_sequence) || error("Raw moments have holes")
-
-    lb, ub = getbounds(random_variable)
-    raw_moments = RawMomentSequence(raw_moment_sequence, lb, ub)
+    raw_moments = get_raw_moment_sequence(group_constraints, random_variable)
     p_free_vars = Num[]
-    for i in 1:(num_group_cons + 1)
+    for i in 1:(length(group_constraints) + 1)
         p_free_name = Symbol(:p_free, randvargroup, :_, i)
         push!(p_free_vars, only(Symbolics.@variables $p_free_name, [bounds = (1e-5, 1.0)]))
     end
@@ -171,7 +159,7 @@ end
 function create_discrete_measure(
     randvargroup::Symbol,
     random_variables::Vector{Num},
-    constraints,
+    group_constraints,
     ::StengerCanonicalMoments,
 )
     error("Group is not independent, cannot use canonical moments")
@@ -184,12 +172,12 @@ function create_discrete_measure_map(
 )
     discrete_measure_map = OrderedDict{Symbol,DiscreteMeasure}()
     decision_vars_map = OrderedDict{Symbol,Vector{Num}}()
-    for (randvargroup, constraints) in constraints_map
-        @debug "Creating discrete measure for $randvargroup with $(length(constraints) + 1) supports"
+    for (randvargroup, group_constraints) in constraints_map
+        @debug "Creating discrete measure for $randvargroup with $(length(group_constraints) + 1) supports"
         discrete_measure, decision_vars = create_discrete_measure(
             randvargroup,
             random_variable_map[randvargroup],
-            constraints,
+            group_constraints,
             alg,
         )
         discrete_measure_map[randvargroup] = discrete_measure
@@ -216,26 +204,19 @@ function get_raw_moment_order(constraint, random_var)
     return Int(order)
 end
 
-function create_raw_moments_map(random_variable_map, constraints_map)
-    raw_moments_map = OrderedDict{Symbol,RawMomentSequence}()
-    for (randvargroup, constraints) in constraints_map
-        length(random_variable_map[randvargroup]) == 1 ||
-            error("Group is not independent, cannot use canonical moments")
-        random_var = only(random_variable_map[randvargroup])
-        num_group_cons = length(constraints)
-        raw_moment_sequence = fill(NaN, num_group_cons)
-        for constraint in constraints
-            order = get_raw_moment_order(constraint, random_var)
-            1 <= order <= num_group_cons || error("Raw moments have holes")
-            # Symbolics v7 stores numeric equation sides as symbolic constants; the
-            # raw moment sequence is numeric, so unwrap constants at this boundary.
-            raw_moment_sequence[order] = SymbolicUtils.unwrap_const(constraint.rhs)
-        end
-        !any(isnan, raw_moment_sequence) || error("Raw moments have holes")
-        lb, ub = getbounds(random_var)
-        raw_moments_map[randvargroup] = RawMomentSequence(raw_moment_sequence, lb, ub)
+function get_raw_moment_sequence(group_constraints, random_variable)
+    num_group_cons = length(group_constraints)
+    raw_moment_sequence = fill(NaN, num_group_cons)
+    for constraint in group_constraints
+        order = get_raw_moment_order(constraint, random_variable)
+        1 <= order <= num_group_cons || error("Raw moments have holes")
+        # Symbolics v7 stores numeric equation sides as symbolic constants; the
+        # raw moment sequence is numeric, so unwrap constants at this boundary.
+        raw_moment_sequence[order] = SymbolicUtils.unwrap_const(constraint.rhs)
     end
-    return raw_moments_map
+    !any(isnan, raw_moment_sequence) || error("Raw moments have holes")
+    lb, ub = getbounds(random_variable)
+    return RawMomentSequence(raw_moment_sequence, lb, ub)
 end
 
 #######################################################
