@@ -235,10 +235,10 @@ reducing integrals over the expression. A single randvargroup returns its
 `DiscreteMeasure`; multiple independent randvargroups are combined into a
 `ProductDiscreteMeasure`.
 
-Returns `(randvargroups, constituent_random_variables, induced_discrete_measure)`:
+Returns `(randvargroups, constituent_random_variables, pushforward_measure)`:
 - `randvargroups::Vector{Symbol}`: ordered randvargroup keys from `ouq_sys.random_variable_map`.
 - `constituent_random_variables::Vector{Num}`: flattened random variables from those groups, in the same order.
-- `induced_discrete_measure::Union{DiscreteMeasure,ProductDiscreteMeasure}`: the measure to integrate against.
+- `pushforward_measure::Union{DiscreteMeasure,ProductDiscreteMeasure}`: the measure to integrate against.
 
 For example, if `random_variable_map` contains `:_Q => Q` and `:_K => K`, then
 `process_expression(Q / K, ouq_sys)` returns `[:_Q, :_K]`, `[Q, K]`, and the
@@ -268,11 +268,11 @@ function process_expression(
     )
     @debug "Constituent random variables: $constituent_random_variables"
     if length(randvargroups) == 1 # Single randvargroup
-        induced_discrete_measure = discrete_measure_map[only(randvargroups)]
+        pushforward_measure = discrete_measure_map[only(randvargroups)]
     else # Multiple random variables
-        induced_discrete_measure = ProductDiscreteMeasure([
+        pushforward_measure = ProductDiscreteMeasure([
             discrete_measure_map[randvargroup] for randvargroup in randvargroups
         ])
     end
-    return randvargroups, constituent_random_variables, induced_discrete_measure
+    return randvargroups, constituent_random_variables, pushforward_measure
 end
