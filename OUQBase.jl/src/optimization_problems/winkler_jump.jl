@@ -144,7 +144,7 @@ function convert_objective!(
     _discrete_measure_map =
         discrete_measure_map(ouq_sys, ouq_sys.reduction_data, oracle_or_symbolic)
 
-    group_names, constituent_random_variables, pushforward_measure =
+    group_names, constituent_random_variables, expression_domain_measure =
         process_expression(
             condition,
             ouq_sys,
@@ -174,7 +174,7 @@ function convert_objective!(
         # Having a random_variable_group as Vector{Num} works perfectly
         symbolic_constraint = substitute(
             condition,
-            Dict(constituent_random_variables .=> support(pushforward_measure)[i]),
+            Dict(constituent_random_variables .=> support(expression_domain_measure)[i]),
             filterer=ouq_substitute_filter,
         )
         jump_constraint_lhs = only(
@@ -207,8 +207,8 @@ function convert_objective!(
         end
     end
 
-    @debug "$(ndims(pushforward_measure)) dimensional discrete measure with $(DiscreteMeasures.order(pushforward_measure)) support points"
-    for i = 1:DiscreteMeasures.order(pushforward_measure)
+    @debug "$(ndims(expression_domain_measure)) dimensional discrete measure with $(DiscreteMeasures.order(expression_domain_measure)) support points"
+    for i = 1:DiscreteMeasures.order(expression_domain_measure)
         # TODO: symbolic_on_var may not be necessary, can directly substitute to JuMP.
         symbolic_on_var_name = Symbol(:on_var, i)
         symbolic_on_var = only(Symbolics.@variables $(symbolic_on_var_name))
@@ -242,7 +242,7 @@ function convert_objective!(
         =#
 
         # The dictionary below is not necessary if expectation provides us with the support index.
-        #support_to_symbolic_on_var_dict[support(pushforward_measure)[i]] = symbolic_on_var # TODO: For canonical moments, these are complicated expressions!
+        #support_to_symbolic_on_var_dict[support(expression_domain_measure)[i]] = symbolic_on_var # TODO: For canonical moments, these are complicated expressions!
         push!(symbolic_on_var_vec, symbolic_on_var)
         optim_to_jump_dict[symbolic_on_var] = jump_on_var
     end
@@ -256,7 +256,7 @@ function convert_objective!(
         condition = ~condition
         expectation(
             (single_support, support_index) -> symbolic_on_var_vec[support_index],
-            pushforward_measure,
+            expression_domain_measure,
             send_support_index,
         )
     end
@@ -274,7 +274,7 @@ function convert_objective!(
 
     @debug "JuMP objective: $(jump_objective.lhs)"
     @objective(optim_model, Min, jump_objective.lhs)
-    return (; pushforward_measure, reduced_objective)
+    return (; expression_domain_measure, reduced_objective)
 end
 
 function convert_objective!(
@@ -289,7 +289,7 @@ function convert_objective!(
     _discrete_measure_map =
         discrete_measure_map(ouq_sys, ouq_sys.reduction_data, oracle_or_symbolic)
 
-    group_names, constituent_random_variables, pushforward_measure =
+    group_names, constituent_random_variables, expression_domain_measure =
         process_expression(
             objective._obj,
             ouq_sys,
@@ -311,7 +311,7 @@ function convert_objective!(
                 Dict(constituent_random_variables .=> single_support);
                 filterer=ouq_substitute_filter,
             ),
-            pushforward_measure,
+            expression_domain_measure,
         )
     end
     reduced_objective = Symbolics.simplify(
@@ -327,7 +327,7 @@ function convert_objective!(
     )
     @debug "JuMP objective: $(jump_objective.lhs)"
     @objective(optim_model, Min, jump_objective.lhs)
-    return (; pushforward_measure, reduced_objective) # For debugging. 
+    return (; expression_domain_measure, reduced_objective) # For debugging. 
 end
 
 # objective is dispatched on for canonical moment calses. 
@@ -381,7 +381,7 @@ function construct_optimization_problem(
         )
     end
 
-    (; pushforward_measure, reduced_objective) = convert_objective!(
+    (; expression_domain_measure, reduced_objective) = convert_objective!(
         optim_model,
         ouq_sys,
         ouq_sys.objective,
@@ -389,7 +389,7 @@ function construct_optimization_problem(
         optim_to_jump_dict,
     )
     debug_info = Dict(
-        :pushforward_measure => pushforward_measure,
+        :expression_domain_measure => expression_domain_measure,
         :reduced_objective => reduced_objective,
         :decision_vars => vcat(weight_vars, support_vars),
         :_discrete_measure_map => _discrete_measure_map,

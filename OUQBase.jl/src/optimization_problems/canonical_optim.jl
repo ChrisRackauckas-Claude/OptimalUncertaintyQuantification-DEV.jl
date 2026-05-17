@@ -15,7 +15,7 @@ function construct_optimization_problem(ouq_sys::OUQSystem{ExpectationObjective,
 
     _discrete_measure_map = discrete_measure_map(ouq_sys, ouq_sys.reduction_data, oracle_or_symbolic)
 
-    group_names, constituent_random_variables, pushforward_measure = process_expression(objective._obj, ouq_sys, _discrete_measure_map, oracle_or_symbolic; ensure_singleton=false, ensure_all=true)
+    group_names, constituent_random_variables, expression_domain_measure = process_expression(objective._obj, ouq_sys, _discrete_measure_map, oracle_or_symbolic; ensure_singleton=false, ensure_all=true)
     group_name = Symbol(group_names...)
     @debug "Group names: $group_names"
     @debug "Constituent random variables: $constituent_random_variables"
@@ -28,7 +28,7 @@ function construct_optimization_problem(ouq_sys::OUQSystem{ExpectationObjective,
                 Dict(constituent_random_variables .=> single_support);
                 filterer=ouq_substitute_filter,
             ),
-            pushforward_measure,
+            expression_domain_measure,
         )
     end
     reduced_objective = Symbolics.simplify(
@@ -42,7 +42,7 @@ function construct_optimization_problem(ouq_sys::OUQSystem{ExpectationObjective,
         lb, ub = ModelingToolkit.getbounds(v)
         v => 0.5 * (lb + ub)
     end
-    debug_info = Dict(:pushforward_measure => pushforward_measure,
+    debug_info = Dict(:expression_domain_measure => expression_domain_measure,
         :reduced_objective => reduced_objective,
         :decision_vars => p_frees_vec,
         :_discrete_measure_map => _discrete_measure_map
@@ -110,9 +110,9 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityOb
     num_groups == length(keys(_raw_moments_map)) || error("Objective is not composed of every independent random variable group.")
 
     if num_groups == 1
-        pushforward_measure_func = (discrete_measure_vec) -> discrete_measure_vec[1]
+        expression_domain_measure_func = (discrete_measure_vec) -> discrete_measure_vec[1]
     else
-        pushforward_measure_func = (discrete_measure_vec) -> ProductDiscreteMeasure([discrete_measure_vec[i] for i in 1:num_groups])
+        expression_domain_measure_func = (discrete_measure_vec) -> ProductDiscreteMeasure([discrete_measure_vec[i] for i in 1:num_groups])
     end
 
     group_num_decision_vars = map(length, values(_p_free_map))
@@ -148,7 +148,7 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityOb
             error("Expected a top-level expectation objective of the form 𝔼(f).")
         end
         f = only(SymbolicUtils.arguments(expectation_obj))
-        # QN: Will variables always be passed in right order? Should be correct since this order is preserved in getting the pushforward_measure.
+        # QN: Will variables always be passed in right order? Should be correct since this order is preserved in getting the expression_domain_measure.
         ouq_obj_f = (rand_var_vec) -> substitute(
             f,
             Dict(constituent_random_variables .=> rand_var_vec);
@@ -161,7 +161,7 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityOb
     @inline function joint_law_pdm(p_frees_cand) # Separated out for debugging. 
         _partitioned_p_frees = partition(p_frees_cand)
         _discrete_measure_vec = [f(row; support_alg, weight_alg) for (f, row) in zip(transform_functors_vec, eachrow(_partitioned_p_frees))]
-        pushforward_measure_func(_discrete_measure_vec)
+        expression_domain_measure_func(_discrete_measure_vec)
     end
 
     # Closure for objective function: 

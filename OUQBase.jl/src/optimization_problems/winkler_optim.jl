@@ -16,7 +16,7 @@ function construct_optimization_problem(
     condition = SymbolicUtils.unwrap_const(only(SymbolicUtils.arguments(probability_obj)))
     _discrete_measure_map =
         discrete_measure_map(ouq_sys, ouq_sys.reduction_data, oracle_or_symbolic)
-    group_names, constituent_random_variables, pushforward_measure =
+    group_names, constituent_random_variables, expression_domain_measure =
         process_expression(
             condition,
             ouq_sys,
@@ -37,7 +37,7 @@ function construct_optimization_problem(
             ),
             Dict(),
         ),
-        pushforward_measure,
+        expression_domain_measure,
     )
     @debug "Symbolics reduced objective: $reduced_objective"
 
@@ -105,7 +105,7 @@ function construct_optimization_problem(
     end
 
     debug_info = Dict(
-        :pushforward_measure => pushforward_measure,
+        :expression_domain_measure => expression_domain_measure,
         :reduced_objective => reduced_objective,
         :decision_vars => _symbolic_decision_vars,
         :_discrete_measure_map => _discrete_measure_map,

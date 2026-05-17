@@ -152,14 +152,14 @@ Not all 16 cells are implemented. The current matrix:
 2. **Process the objective.**
    [`process_expression`](src/interface.jl#L286) collects ordered group names
    for variables appearing inside the objective, flattens the corresponding
-   random variables, and assembles an `pushforward_measure` — a
+   random variables, and assembles an `expression_domain_measure` — a
    `DiscreteMeasure` if the objective touches one group, a
    `ProductDiscreteMeasure` if more than one (mutual independence across
    groups).
 3. **Reduce `𝔼(f)`.** A SymbolicUtils `@rule` walks the expression and
    replaces every `𝔼(f)` with
    `expectation(single_support → substitute(f, vars ⇒ single_support),
-   pushforward_measure)`. For the flood `𝔼(H)` the result is a closed
+   expression_domain_measure)`. For the flood `𝔼(H)` the result is a closed
    symbolic expression in the `p_free*` decision variables and the design
    parameter `h`.
 4. **MTK + Optimization handoff.** The reduced objective is fed to
