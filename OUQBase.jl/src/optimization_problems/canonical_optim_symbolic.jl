@@ -91,6 +91,7 @@ function construct_optimization_problem(
         error("Objective is not a ProbabilityObjective or ExpectationObjective")
     end
 
+    # This is such that we can process Compound expressions we.g sums of multiple expectation/probability terms  
     reduced_objective = Symbolics.simplify(
         objective._obj;
         rewriter = SymbolicUtils.Postwalk(
