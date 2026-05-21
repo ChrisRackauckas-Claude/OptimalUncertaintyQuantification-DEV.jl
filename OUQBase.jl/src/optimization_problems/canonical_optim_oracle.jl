@@ -29,6 +29,26 @@ function numeric_oracle_value(value)
     return SymbolicUtils.unwrap_const(Symbolics.evaluate(unwrapped_value, Dict()))
 end
 
+function build_generated_discrete_measure_builders(discrete_measure_map, decision_vars_map)
+    return OrderedDict(
+        randvargroup => begin
+            vars = decision_vars_map[randvargroup]
+            support_f = Symbolics.build_function(
+                support(discrete_measure),
+                vars;
+                expression = Val(false),
+            )[1]
+            weights_f = Symbolics.build_function(
+                weights(discrete_measure),
+                vars;
+                expression = Val(false),
+            )[1]
+            candidate -> DiscreteMeasure(support_f(candidate), weights_f(candidate))
+        end
+        for (randvargroup, discrete_measure) in discrete_measure_map
+    )
+end
+
 function construct_optimization_problem(
     ouq_sys,
     reduction_data::StengerReductionData,
@@ -132,6 +152,41 @@ function construct_optimization_problem(
             :oracle_formulation => oracle_formulation,
         )
         substitution_objective_f
+    elseif oracle_formulation == :generated
+        decision_vars_map = reduction_data.decision_vars_map
+        group_names = collect(keys(decision_vars_map))
+        group_num_decision_vars = length.(values(decision_vars_map))
+        group_ends = cumsum(group_num_decision_vars)
+        group_starts = [1; group_ends[1:end-1] .+ 1]
+        group_ranges = UnitRange.(group_starts, group_ends)
+        group_indices = [only(findall(==(randvargroup), group_names)) for randvargroup in randvargroups]
+        generated_measure_builders =
+            build_generated_discrete_measure_builders(discrete_measure_map, decision_vars_map)
+        generated_builders_vec = [generated_measure_builders[group_name] for group_name in group_names]
+
+        generated_objective_f = function(candidate, ps)
+            discrete_measures = [
+                generated_builders_vec[i](view(candidate, group_ranges[i]))
+                for i in eachindex(generated_builders_vec)
+            ]
+            expression_domain_measure =
+                length(group_indices) == 1 ?
+                discrete_measures[only(group_indices)] :
+                ProductDiscreteMeasure(discrete_measures[group_indices])
+            return numeric_oracle_value(expectation(integrand, expression_domain_measure))
+        end
+        debug_info = Dict{Symbol,Any}(
+            :objective_f => generated_objective_f,
+            :decision_vars_cand => u0,
+            :parammap => parameter_map,
+            :objective_argument => objective_argument,
+            :randvargroups => randvargroups,
+            :constituent_random_variables => constituent_random_variables,
+            :expression_domain_measure => expression_domain_measure,
+            :oracle_formulation => oracle_formulation,
+            :group_ranges => group_ranges,
+        )
+        generated_objective_f
     elseif oracle_formulation == :partitioned
         decision_vars_map = reduction_data.decision_vars_map
         group_names = collect(keys(decision_vars_map))
@@ -192,14 +247,14 @@ function construct_optimization_problem(
         )
         partitioned_objective_f
     else
-        error("Unknown canonical moments oracle formulation: $(oracle_formulation). Use :partitioned or :substitution.")
+        error("Unknown canonical moments oracle formulation: $(oracle_formulation). Use :partitioned, :substitution, or :generated.")
     end
 
     opt_f = OptimizationFunction(objective_f, adtype)
     opt_prob = OptimizationProblem(opt_f, u0, parammap; lb, ub, kwargs...)
     return opt_prob, debug_info
 end
-
+#= 
 ## OLD ORACLE: 
 function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityObjective,ExpectationObjective},StengerCanonicalMoments}, parammap, ::OptimizationLang{Oracle}; adtype::AbstractADType=SciMLBase.NoAD(), kwargs...)
     _raw_moments_map = raw_moments_map(ouq_sys)
@@ -323,7 +378,7 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityOb
     )
     return opt_prob, debug_info
 end
-
+ =#
 
 #= 
 # TO CHECK
