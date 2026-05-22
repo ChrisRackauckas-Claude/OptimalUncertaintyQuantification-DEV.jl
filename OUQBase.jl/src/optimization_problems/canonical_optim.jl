@@ -44,7 +44,6 @@ However, this summation through all support points can be done inside expecation
 The pattern of expectation is you need to provide a lambda expression of the form ([xi_Q1, xj_Q2]) -> xi_Q1 ^ 2 + x_j_Q2
 crucially, this is a lambda expression should only care about one single support
 =#
-
 function reduce_compound_objective(ouq_sys)
     objective = ouq_sys.objective
 
@@ -123,6 +122,61 @@ function construct_optimization_problem(
         OptimizationProblem(sys, u0_map, parammap; kwargs...)
     debug_info = (
         reduced_objective = reduced_objective,
+    )
+    return opt_prob, debug_info
+end
+
+function construct_optimization_problem(
+    ouq_sys,
+    reduction_data::StengerReductionData,
+    parammap,
+    ::OptimizationLang{Oracle},
+    model::Nothing;
+    adtype::AbstractADType = SciMLBase.NoAD(),
+    kwargs...,
+)
+    decision_vars = reduction_data.decision_vars
+    reduced_objective = reduce_compound_objective(ouq_sys)
+    parameters = ouq_sys.parameters
+    parameter_defaults =
+        parameters isa SciMLBase.NullParameters ? Dict() :
+        Dict(parameter => ModelingToolkit.getdefault(parameter) for parameter in parameters)
+
+    objective_f = if parameters isa SciMLBase.NullParameters
+        objective_eval = Symbolics.build_function(
+            reduced_objective,
+            decision_vars;
+            expression = Val(false),
+        )
+
+        (candidate, ps) -> objective_eval(candidate)
+    else
+        objective_eval = Symbolics.build_function(
+            reduced_objective,
+            decision_vars,
+            parameters;
+            expression = Val(false),
+        )
+
+        function (candidate, ps)
+            parameter_map = merge(parameter_defaults, anydict(ps))
+            parameter_values = [parameter_map[parameter] for parameter in parameters]
+            return objective_eval(candidate, parameter_values)
+        end
+    end
+
+    decision_var_bounds = ModelingToolkit.getbounds.(decision_vars)
+    lb = first.(decision_var_bounds)
+    ub = last.(decision_var_bounds)
+    u0 = 0.5 .* (lb .+ ub)
+
+    opt_f = OptimizationFunction(objective_f, adtype)
+    opt_prob = OptimizationProblem(opt_f, u0, parammap; lb, ub, kwargs...)
+    debug_info = Dict{Symbol,Any}(
+        :objective_f => objective_f,
+        :reduced_objective => reduced_objective,
+        :decision_vars_cand => u0,
+        :parameter_defaults => parameter_defaults,
     )
     return opt_prob, debug_info
 end
