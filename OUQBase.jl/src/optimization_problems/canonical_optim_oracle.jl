@@ -3,11 +3,9 @@ Oracle transformation procedure
 
 This file is the numeric analogue of `canonical_optim_symbolic.jl`.
 
-The symbolic constructor rewrites an OUQ objective into a symbolic scalar and
-then hands that scalar to `OptimizationSystem`. The Oracle constructor keeps
-the same mental model, but it stops before expanding the whole objective into a
-large symbolic scalar. Instead, it does the expression analysis once and builds
-a numerical `objective_f(candidate, ps)`.
+The shared objective reducer rewrites an OUQ objective into a symbolic scalar.
+The symbolic constructor hands that scalar to `OptimizationSystem`; the Oracle
+constructor compiles the same scalar to a numerical `objective_f(candidate, ps)`.
 
 Example:
 
@@ -38,14 +36,12 @@ The expectation needs an integrand that only understands one support point:
 
     single_support -> substitute(f, Dict([Q1, Q2] .=> single_support))
 
-The symbolic path can keep the supports and weights symbolic. The Oracle path
-must return a number for each optimizer candidate, so it compiles the symbolic
-expression-domain measure once using `Symbolics.build_function`. Then the hot
-loop inside `objective_f(candidate, ps)` only:
+The symbolic path keeps this reduced objective symbolic. The Oracle path calls
+`Symbolics.build_function` on the reduced objective, so the hot loop inside
+`objective_f(candidate, ps)` only:
 
-1. calls the compiled measure builder to get the numeric expression-domain
-   measure;
-2. evaluates `expectation(integrand, numeric_expression_domain_measure)`.
+1. prepares parameter values, if any;
+2. calls the compiled objective evaluator.
 
 Probability objectives use the same flow, except the integrand evaluates the
 condition to a Boolean/indicator value before expectation.
@@ -61,39 +57,8 @@ function numeric_oracle_value(value)
     return SymbolicUtils.unwrap_const(Symbolics.evaluate(unwrapped_value, Dict()))
 end
 
-# Compile a symbolic measure into a callable. The callable receives the full
-# optimizer candidate and returns the numeric measure used by the Oracle
-# objective. Product measures are handled recursively through their marginals.
-function build_numeric_measure_builder(discrete_measure::DiscreteMeasure, decision_vars)
-    support_f = Symbolics.build_function(
-        support(discrete_measure),
-        decision_vars;
-        expression = Val(false),
-    )[1]
-    weights_f = Symbolics.build_function(
-        weights(discrete_measure),
-        decision_vars;
-        expression = Val(false),
-    )[1]
-    return candidate -> DiscreteMeasure(support_f(candidate), weights_f(candidate))
-end
-
-function build_numeric_measure_builder(product_measure::ProductDiscreteMeasure, decision_vars)
-    marginal_builders = [
-        build_numeric_measure_builder(marginal, decision_vars)
-        for marginal in marginals(product_measure)
-    ]
-
-    return candidate -> ProductDiscreteMeasure([
-        marginal_builder(candidate)
-        for marginal_builder in marginal_builders
-    ])
-end
-
-# Construct the Stenger canonical-moment Oracle problem using only the generated
-# measure path. This follows the symbolic constructor's flow: extract the
-# objective argument, analyze its expression-domain measure once, then build an
-# `objective_f` whose hot loop only creates numeric measures and integrates.
+# Construct the Stenger canonical-moment Oracle problem by reusing the symbolic
+# objective reduction, then compiling the reduced scalar objective.
 function construct_optimization_problem(
     ouq_sys,
     reduction_data::StengerReductionData,
@@ -103,67 +68,34 @@ function construct_optimization_problem(
     adtype::AbstractADType = SciMLBase.NoAD(),
     kwargs...,
 )
-    objective = ouq_sys.objective
     decision_vars = reduction_data.decision_vars
-
+    reduced_objective = reduce_compound_objective(ouq_sys)
+    parameters = ouq_sys.parameters
     parameter_defaults =
-        isa(ouq_sys.parameters, SciMLBase.NullParameters) ? Dict() :
-        Dict(parameter => ModelingToolkit.getdefault(parameter) for parameter in ouq_sys.parameters)
+        parameters isa SciMLBase.NullParameters ? Dict() :
+        Dict(parameter => ModelingToolkit.getdefault(parameter) for parameter in parameters)
 
-    if objective isa ExpectationObjective
-        expectation_obj = SymbolicUtils.unwrap_const(SymbolicUtils.unwrap(objective._obj))
-        objective_argument = SymbolicUtils.unwrap_const(only(SymbolicUtils.arguments(expectation_obj)))
-        objective_is_probability = false
-    elseif objective isa ProbabilityObjective
-        probability_obj = SymbolicUtils.unwrap_const(SymbolicUtils.unwrap(objective._obj))
-        objective_argument = SymbolicUtils.unwrap_const(only(SymbolicUtils.arguments(probability_obj)))
-        objective_is_probability = true
+    objective_f = if parameters isa SciMLBase.NullParameters
+        objective_eval = Symbolics.build_function(
+            reduced_objective,
+            decision_vars;
+            expression = Val(false),
+        )
+
+        (candidate, ps) -> numeric_oracle_value(objective_eval(candidate))
     else
-        error("Objective is not a ProbabilityObjective or ExpectationObjective")
-    end
-
-    randvargroups, constituent_random_variables, expression_domain_measure = process_expression(objective_argument, ouq_sys; ensure_singleton = false)
-
-    integrand = if objective_is_probability
-        (single_support, ps) -> Symbolics.evaluate(
-            SymbolicUtils.unwrap_const(
-                substitute(
-                    objective_argument,
-                    merge(
-                        Dict(constituent_random_variables .=> single_support),
-                        merge(parameter_defaults, anydict(ps)),
-                    );
-                    fold = Val(true),
-                    filterer = ouq_substitute_filter,
-                ),
-            ),
-            Dict(),
+        objective_eval = Symbolics.build_function(
+            reduced_objective,
+            decision_vars,
+            parameters;
+            expression = Val(false),
         )
-    else
-        (single_support, ps) -> SymbolicUtils.unwrap_const(
-            substitute(
-                objective_argument,
-                merge(
-                    Dict(constituent_random_variables .=> single_support),
-                    merge(parameter_defaults, anydict(ps)),
-                );
-                fold = Val(true),
-                filterer = ouq_substitute_filter,
-            ),
-        )
-    end
 
-    numeric_measure_builder = build_numeric_measure_builder(expression_domain_measure, decision_vars)
-
-    function objective_f(candidate, ps)
-        numeric_expression_domain_measure = numeric_measure_builder(candidate)
-
-        return numeric_oracle_value(
-            expectation(
-                single_support -> integrand(single_support, ps),
-                numeric_expression_domain_measure,
-            ),
-        )
+        function (candidate, ps)
+            parameter_map = merge(parameter_defaults, anydict(ps))
+            parameter_values = [parameter_map[parameter] for parameter in parameters]
+            return numeric_oracle_value(objective_eval(candidate, parameter_values))
+        end
     end
 
     decision_var_bounds = ModelingToolkit.getbounds.(decision_vars)
@@ -175,12 +107,9 @@ function construct_optimization_problem(
     opt_prob = OptimizationProblem(opt_f, u0, parammap; lb, ub, kwargs...)
     debug_info = Dict{Symbol,Any}(
         :objective_f => objective_f,
+        :reduced_objective => reduced_objective,
         :decision_vars_cand => u0,
         :parameter_defaults => parameter_defaults,
-        :objective_argument => objective_argument,
-        :randvargroups => randvargroups,
-        :constituent_random_variables => constituent_random_variables,
-        :expression_domain_measure => expression_domain_measure,
     )
     return opt_prob, debug_info
 end

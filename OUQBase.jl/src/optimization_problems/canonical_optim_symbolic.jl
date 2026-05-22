@@ -45,36 +45,28 @@ The pattern of expectation is you need to provide a lambda expression of the for
 crucially, this is a lambda expression should only care about one single support
 =#
 
-function construct_optimization_problem(
-    ouq_sys,
-    reduction_data::StengerReductionData,
-    parammap,
-    ::OptimizationLang{Symbolic},
-    model::Nothing;
-    kwargs...,
-)
+function reduce_compound_objective(ouq_sys)
     objective = ouq_sys.objective
-    decision_vars = reduction_data.decision_vars
-    expression_domain_measure = Ref{Any}(nothing)
 
     if objective isa ExpectationObjective
         objective_rule = @rule 𝔼(~f) => begin
-            _, constituent_random_variables, expression_domain_measure[] =
+            _, constituent_random_variables, expression_domain_measure =
                 process_expression(~f, ouq_sys; ensure_singleton = false)
-                
+
             expectation(
                 single_support -> substitute(
                     ~f,
                     Dict(constituent_random_variables .=> single_support);
-                    filterer = ouq_substitute_filter, # is this actually necessary since ~f already peers into the E[~f] so we don't have to worry about atomic? 
+                    filterer = ouq_substitute_filter, # is this actually necessary since ~f already peers into the E[~f] so we don't have to worry about atomic?
                 ),
-                expression_domain_measure[],
+                expression_domain_measure,
             )
         end
     elseif objective isa ProbabilityObjective
         objective_rule = @rule ℙ(~condition) => begin
-            _, constituent_random_variables, expression_domain_measure[] =
+            _, constituent_random_variables, expression_domain_measure =
                 process_expression(~condition, ouq_sys; ensure_singleton = false)
+
             expectation(
                 single_support -> Symbolics.evaluate(
                     substitute(
@@ -84,14 +76,14 @@ function construct_optimization_problem(
                     ),
                     Dict(),
                 ),
-                expression_domain_measure[],
+                expression_domain_measure,
             )
         end
     else
         error("Objective is not a ProbabilityObjective or ExpectationObjective")
     end
 
-    # This is such that we can process Compound expressions we.g sums of multiple expectation/probability terms  
+    # This is such that we can process Compound expressions e.g. sums of multiple expectation/probability terms.
     reduced_objective = Symbolics.simplify(
         objective._obj;
         rewriter = SymbolicUtils.Postwalk(
@@ -99,6 +91,20 @@ function construct_optimization_problem(
             filter = ouq_substitute_filter,
         ),
     )
+
+    return reduced_objective
+end
+
+function construct_optimization_problem(
+    ouq_sys,
+    reduction_data::StengerReductionData,
+    parammap,
+    ::OptimizationLang{Symbolic},
+    model::Nothing;
+    kwargs...,
+)
+    decision_vars = reduction_data.decision_vars
+    reduced_objective = reduce_compound_objective(ouq_sys)
     @named opt_sys = OptimizationSystem(
         reduced_objective,
         decision_vars,
@@ -117,7 +123,6 @@ function construct_optimization_problem(
         OptimizationProblem(sys, u0_map, parammap; kwargs...)
     debug_info = (
         reduced_objective = reduced_objective,
-        expression_domain_measure = expression_domain_measure[],
     )
     return opt_prob, debug_info
 end
