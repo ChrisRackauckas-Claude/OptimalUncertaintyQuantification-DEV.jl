@@ -39,14 +39,13 @@ The expectation needs an integrand that only understands one support point:
     single_support -> substitute(f, Dict([Q1, Q2] .=> single_support))
 
 The symbolic path can keep the supports and weights symbolic. The Oracle path
-must return a number for each optimizer candidate, so it compiles each symbolic
-Stenger group measure once using `Symbolics.build_function`. Then the hot loop
-inside `objective_f(candidate, ps)` only:
+must return a number for each optimizer candidate, so it compiles the symbolic
+expression-domain measure once using `Symbolics.build_function`. Then the hot
+loop inside `objective_f(candidate, ps)` only:
 
-1. slices `candidate` into the relevant group decision-variable blocks;
-2. calls the compiled measure builders to get numeric `DiscreteMeasure`s;
-3. combines them into the numeric expression-domain measure;
-4. evaluates `expectation(integrand, numeric_expression_domain_measure)`.
+1. calls the compiled measure builder to get the numeric expression-domain
+   measure;
+2. evaluates `expectation(integrand, numeric_expression_domain_measure)`.
 
 Probability objectives use the same flow, except the integrand evaluates the
 condition to a Boolean/indicator value before expectation.
@@ -62,10 +61,10 @@ function numeric_oracle_value(value)
     return SymbolicUtils.unwrap_const(Symbolics.evaluate(unwrapped_value, Dict()))
 end
 
-# Compile one symbolic Stenger group measure into a callable. The callable
-# receives that group's slice of the optimizer candidate and returns the numeric
-# `DiscreteMeasure` used by the Oracle objective.
-function build_discrete_measure_builder(discrete_measure, decision_vars)
+# Compile a symbolic measure into a callable. The callable receives the full
+# optimizer candidate and returns the numeric measure used by the Oracle
+# objective. Product measures are handled recursively through their marginals.
+function build_numeric_measure_builder(discrete_measure::DiscreteMeasure, decision_vars)
     support_f = Symbolics.build_function(
         support(discrete_measure),
         decision_vars;
@@ -77,6 +76,18 @@ function build_discrete_measure_builder(discrete_measure, decision_vars)
         expression = Val(false),
     )[1]
     return candidate -> DiscreteMeasure(support_f(candidate), weights_f(candidate))
+end
+
+function build_numeric_measure_builder(product_measure::ProductDiscreteMeasure, decision_vars)
+    marginal_builders = [
+        build_numeric_measure_builder(marginal, decision_vars)
+        for marginal in marginals(product_measure)
+    ]
+
+    return candidate -> ProductDiscreteMeasure([
+        marginal_builder(candidate)
+        for marginal_builder in marginal_builders
+    ])
 end
 
 # Construct the Stenger canonical-moment Oracle problem using only the generated
@@ -94,8 +105,6 @@ function construct_optimization_problem(
 )
     objective = ouq_sys.objective
     decision_vars = reduction_data.decision_vars
-    decision_vars_map = reduction_data.decision_vars_map
-    discrete_measure_map = reduction_data.discrete_measure_map
 
     parameter_defaults =
         isa(ouq_sys.parameters, SciMLBase.NullParameters) ? Dict() :
@@ -113,8 +122,7 @@ function construct_optimization_problem(
         error("Objective is not a ProbabilityObjective or ExpectationObjective")
     end
 
-    randvargroups, constituent_random_variables, expression_domain_measure =
-        process_expression(objective_argument, ouq_sys; ensure_singleton = false)
+    randvargroups, constituent_random_variables, expression_domain_measure = process_expression(objective_argument, ouq_sys; ensure_singleton = false)
 
     integrand = if objective_is_probability
         (single_support, ps) -> Symbolics.evaluate(
@@ -145,33 +153,10 @@ function construct_optimization_problem(
         )
     end
 
-    group_names = collect(keys(decision_vars_map))
-    group_num_decision_vars = length.(values(decision_vars_map))
-    group_ends = cumsum(group_num_decision_vars)
-    group_starts = [1; group_ends[1:end-1] .+ 1]
-    group_ranges = UnitRange.(group_starts, group_ends)
-    group_range_map = Dict(
-        group_name => group_range
-        for (group_name, group_range) in zip(group_names, group_ranges)
-    )
-    measure_ranges = [group_range_map[randvargroup] for randvargroup in randvargroups]
-    measure_builders = [
-        build_discrete_measure_builder(
-            discrete_measure_map[randvargroup],
-            decision_vars_map[randvargroup],
-        )
-        for randvargroup in randvargroups
-    ]
+    numeric_measure_builder = build_numeric_measure_builder(expression_domain_measure, decision_vars)
 
     function objective_f(candidate, ps)
-        discrete_measures = [
-            measure_builders[i](view(candidate, measure_ranges[i]))
-            for i in eachindex(measure_builders)
-        ]
-        numeric_expression_domain_measure =
-            length(discrete_measures) == 1 ?
-            only(discrete_measures) :
-            ProductDiscreteMeasure(discrete_measures)
+        numeric_expression_domain_measure = numeric_measure_builder(candidate)
 
         return numeric_oracle_value(
             expectation(
@@ -196,7 +181,6 @@ function construct_optimization_problem(
         :randvargroups => randvargroups,
         :constituent_random_variables => constituent_random_variables,
         :expression_domain_measure => expression_domain_measure,
-        :group_ranges => group_ranges,
     )
     return opt_prob, debug_info
 end
