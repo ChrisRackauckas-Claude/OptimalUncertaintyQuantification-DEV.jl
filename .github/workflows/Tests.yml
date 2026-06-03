@@ -115,6 +115,13 @@ jobs:
           path: .julia
           key: ouqbenchmarks-${{ runner.os }}-julia-1.12-${{ hashFiles('OUQBenchmarks.jl/test/Project.toml', 'OUQBenchmarks.jl/test/Manifest.toml', 'Project.toml', 'OUQBase.jl/Project.toml', 'CanonicalMoments.jl/Project.toml', 'DiscreteMeasures.jl/Project.toml') }}
 
+      - name: Instantiate OUQBenchmarks test environment
+        run: |
+          julia --project=OUQBenchmarks.jl/test -e '
+            using Pkg
+            Pkg.instantiate()
+          '
+
       - name: Run OUQBenchmarks group
         run: |
           julia --project=OUQBenchmarks.jl/test OUQBenchmarks.jl/test/runtests.jl --group "${{ matrix.group }}"

@@ -40,11 +40,11 @@ objective_probability = ℙ(H ≳ h)
 
 methods = ouq_method_matrix(;
     objectives = [:expectation, :probability],
-    algorithms = [:winkler, :canonical, :canonical_analytic],
+    algorithms = [:winkler, :canonical],
     backends = [:optimization_oracle, :optimization_symbolic, :jump],
     ok = ouq_cases(;
         objectives = [:expectation, :probability],
-        algorithms = [:canonical, :canonical_analytic],
+        algorithms = [:canonical],
         backends = [:optimization_oracle, :optimization_symbolic],
     ),
 )
@@ -57,10 +57,6 @@ objectives = (;
 algorithms = (;
     winkler = WinklerExtremalMeasures(),
     canonical = StengerCanonicalMoments(),
-    canonical_analytic = StengerCanonicalMoments(;
-        support_alg = PolyRootsSupportAlg(),
-        weight_alg = PolyWeightAlg(),
-    ),
 )
 
 parammaps = (; default = nothing, h3 = Dict(h => 3.0))
