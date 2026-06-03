@@ -104,11 +104,11 @@ function construct_optimization_problem(
         )
     end
 
-    debug_info = Dict(
-        :expression_domain_measure => expression_domain_measure,
-        :reduced_objective => reduced_objective,
-        :decision_vars => _symbolic_decision_vars,
-        :_discrete_measure_map => _discrete_measure_map,
+    debug_info = (
+        expression_domain_measure = expression_domain_measure,
+        objective = reduced_objective,
+        decision_vars = _symbolic_decision_vars,
+        _discrete_measure_map = _discrete_measure_map,
     )
     return opt_prob, debug_info
 end

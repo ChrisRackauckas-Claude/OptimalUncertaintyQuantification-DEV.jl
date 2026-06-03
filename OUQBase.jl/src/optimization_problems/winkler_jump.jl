@@ -388,11 +388,11 @@ function construct_optimization_problem(
         oracle_or_symbolic,
         optim_to_jump_dict,
     )
-    debug_info = Dict(
-        :expression_domain_measure => expression_domain_measure,
-        :reduced_objective => reduced_objective,
-        :decision_vars => vcat(weight_vars, support_vars),
-        :_discrete_measure_map => _discrete_measure_map,
+    debug_info = (
+        expression_domain_measure = expression_domain_measure,
+        objective = reduced_objective,
+        decision_vars = vcat(weight_vars, support_vars),
+        _discrete_measure_map = _discrete_measure_map,
     )
     return optim_model, debug_info
 end

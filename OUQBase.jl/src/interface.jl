@@ -309,11 +309,11 @@ in `debug_info`.
 
 # Fields
 - `optim_model::Union{OptimizationProblem, JuMP.GenericModel{Float64}}`
-- `debug_info::Dict{Symbol, Any}`
+- `debug_info::NamedTuple`
 """
 struct OUQProblem <: AbstractOUQProblem
     optim_model::Union{OptimizationProblem,JuMP.GenericModel{Float64}}
-    debug_info::Dict{Symbol,Any}
+    debug_info::NamedTuple
 end
 
 abstract type AbstractOptimizationLanguage end

@@ -121,7 +121,8 @@ function construct_optimization_problem(
         OptimizationProblem(sys, u0_map; kwargs...) :
         OptimizationProblem(sys, u0_map, parammap; kwargs...)
     debug_info = (
-        reduced_objective = reduced_objective,
+        objective = reduced_objective,
+        decision_vars_cand = u0_map,
     )
     return opt_prob, debug_info
 end
@@ -172,11 +173,11 @@ function construct_optimization_problem(
 
     opt_f = OptimizationFunction(objective_f, adtype)
     opt_prob = OptimizationProblem(opt_f, u0, parammap; lb, ub, kwargs...)
-    debug_info = Dict{Symbol,Any}(
-        :objective_f => objective_f,
-        :reduced_objective => reduced_objective,
-        :decision_vars_cand => u0,
-        :parameter_defaults => parameter_defaults,
+    debug_info = (
+        objective_f = objective_f,
+        objective = reduced_objective,
+        decision_vars_cand = u0,
+        parameter_defaults = parameter_defaults,
     )
     return opt_prob, debug_info
 end

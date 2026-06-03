@@ -10,10 +10,11 @@ function construct_optimization_problem(ouq_sys::OUQSystem{<:Union{ProbabilityOb
 
     # Use the Winkler methods: 
     (; expression_domain_measure, reduced_objective) = convert_objective!(optim_model, ouq_sys, ouq_sys.objective, oracle_or_symbolic, optim_to_jump_dict)
-    debug_info = Dict(:expression_domain_measure => expression_domain_measure,
-        :reduced_objective => reduced_objective,
-        :decision_vars => _symbolic_decision_vars,
-        :_discrete_measure_map => _discrete_measure_map
+    debug_info = (
+        expression_domain_measure = expression_domain_measure,
+        objective = reduced_objective,
+        decision_vars = _symbolic_decision_vars,
+        _discrete_measure_map = _discrete_measure_map,
     )
     return optim_model, debug_info
 end

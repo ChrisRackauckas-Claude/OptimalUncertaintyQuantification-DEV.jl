@@ -60,11 +60,11 @@ generated_prob = OUQProblem(
     oracle_formulation = :generated,
 )
 
-partitioned_objective_f = partitioned_prob.debug_info[:objective_f]
-substitution_objective_f = substitution_prob.debug_info[:objective_f]
-generated_objective_f = generated_prob.debug_info[:objective_f]
+partitioned_objective_f = partitioned_prob.debug_info.objective_f
+substitution_objective_f = substitution_prob.debug_info.objective_f
+generated_objective_f = generated_prob.debug_info.objective_f
 
-candidate_length = length(partitioned_prob.debug_info[:decision_vars_cand])
+candidate_length = length(partitioned_prob.debug_info.decision_vars_cand)
 candidates = [
     Symbol(:candidate_, i) =>
         collect(range(0.1 + 0.04 * i, 0.9 - 0.03 * i; length = candidate_length))
