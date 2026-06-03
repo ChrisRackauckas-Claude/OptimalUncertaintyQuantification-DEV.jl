@@ -2,3 +2,5 @@ Manifest.toml
 .vscode
 *.DS_Store
 */Manifest.toml
+_agent/docs/*
+docs/build/

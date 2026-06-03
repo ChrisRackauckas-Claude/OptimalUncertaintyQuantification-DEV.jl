@@ -7,7 +7,7 @@ name = "Flood full independent"
 ouq_sys = probability_canonical_moments_problems[name]
 ouq_prob = OUQProblem(ouq_sys, OptimizationModel(), Oracle())
 
-objective_f = ouq_prob.debug_info[:objective_f]
+objective_f = ouq_prob.debug_info.objective_f
 obj_val = objective_f(
     [
         0.1

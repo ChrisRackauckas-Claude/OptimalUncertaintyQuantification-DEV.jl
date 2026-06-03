@@ -69,6 +69,24 @@ w2 = [0.4, 0.6]
 dm2 = DiscreteMeasure(x2, w2)
 
 pdm = ProductDiscreteMeasure([dm1, dm2])
+
+julia> pdm.x
+6-element Vector{Vector{Float64}}:
+ [1.0, 3.0]
+ [2.0, 3.0]
+ [3.0, 3.0]
+ [1.0, 4.0]
+ [2.0, 4.0]
+ [3.0, 4.0]
+
+julia> pdm.w
+6-element Vector{Float64}:
+ 0.12
+ 0.24
+ 0.04000000000000001
+ 0.18
+ 0.36
+ 0.06
 ```
 """
 struct ProductDiscreteMeasure{𝕄,𝕏,𝕎} <: AbstractDiscreteMeasure

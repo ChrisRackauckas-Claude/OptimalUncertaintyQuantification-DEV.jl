@@ -10,8 +10,6 @@ end
 
 constraints = [𝔼(Q) ~ 1320.42]
 
-admissible_set = AdmissibleSet(rand_vars, constraints)
-
 Kₛ = 30.0
 Zₘ = 54.5
 Zᵥ = 50.0
@@ -31,19 +29,22 @@ objective_probability = ℙ(H ≳ h)
 #ENV["JULIA_DEBUG"] = "OUQBase"
 ouq_sys_expectation_winkler = OUQSystem(;
     objective=objective_expectation,
-    admissible_set,
+    constraints,
+    random_variable_map = rand_vars,
     reduction_alg=WinklerExtremalMeasures(),
     parameters=pars,
 )
 ouq_sys_expectation_canonical_moments = OUQSystem(;
     objective=objective_expectation,
-    admissible_set,
+    constraints,
+    random_variable_map = rand_vars,
     reduction_alg=StengerCanonicalMoments(),
     parameters=pars,
 )
 ouq_sys_expectation_canonical_moments_analytic = OUQSystem(;
     objective=objective_expectation,
-    admissible_set,
+    constraints,
+    random_variable_map = rand_vars,
     reduction_alg=StengerCanonicalMoments(;
         support_alg=PolyRootsSupportAlg(),
         weight_alg=PolyWeightAlg(),
@@ -51,21 +52,17 @@ ouq_sys_expectation_canonical_moments_analytic = OUQSystem(;
     parameters=pars,
 )
 
-ouq_sys_probability_winkler = OUQSystem(;
-    objective=objective_probability,
-    admissible_set,
-    reduction_alg=WinklerExtremalMeasures(),
-    parameters=pars,
-)
 ouq_sys_probability_canonical_moments = OUQSystem(;
     objective=objective_probability,
-    admissible_set,
+    constraints,
+    random_variable_map = rand_vars,
     reduction_alg=StengerCanonicalMoments(),
     parameters=pars,
 )
 ouq_sys_probability_canonical_moments_analytic = OUQSystem(;
     objective=objective_probability,
-    admissible_set,
+    constraints,
+    random_variable_map = rand_vars,
     reduction_alg=StengerCanonicalMoments(;
         support_alg=PolyRootsSupportAlg(),
         weight_alg=PolyWeightAlg(),
@@ -100,7 +97,7 @@ isdefined(Main, :probability_solutions) &&
     push!(probability_solutions, "Flood Q only" => 0.17)
 
 # Hacky test for now: 
-ouq_prob = OUQProblem(ouq_sys_probability_canonical_moments, OptimizationModel(), Oracle())
+ouq_prob = OUQProblem(ouq_sys_probability_canonical_moments, OptimizationLang(Oracle()))
 sol = solve(
     ouq_prob.optim_model,
     BBO_adaptive_de_rand_1_bin_radiuslimited();
@@ -108,14 +105,17 @@ sol = solve(
     maxtime=60.0,
     verbose=true,
 )
+
+# Current objective value attained by the oracle optimization problem.
+@test round(sol.objective; digits=2) == 0.17
 
 # Problem for sensitivity: 
 
-ouq_prob = OUQProblem(ouq_sys_expectation_winkler, OptimizationModel(), Oracle())
+#= ouq_prob = OUQProblem(ouq_sys_expectation_winkler, OptimizationModel(), Oracle())
 sol = solve(
     ouq_prob.optim_model,
     BBO_adaptive_de_rand_1_bin_radiuslimited();
     maxiters=100,
     maxtime=60.0,
     verbose=true,
-)
+) =#

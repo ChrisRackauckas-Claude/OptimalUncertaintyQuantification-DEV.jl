@@ -17,6 +17,15 @@ function simple_real_roots(P::AbstractPolynomial, root_solver, args...; kwargs..
 end
 
 
+"""
+    quadratic_eq_sridhare(coeffs)
+
+Roots of `ax² + bx + c = 0` via the standard (Sridhara / "quadratic formula")
+expression.
+
+# Arguments
+- `coeffs`: length-3 vector `[c, b, a]` in ascending monomial order.
+"""
 function quadratic_eq_sridhare(coeffs)
     @assert length(coeffs) == 3
     c, b, a = coeffs
@@ -26,6 +35,15 @@ function quadratic_eq_sridhare(coeffs)
     X
 end
 
+"""
+    quadratic_eq_fagnano(coeffs)
+
+Roots of `ax² + bx + c = 0` via the Fagnano (citardauq) form, which is more
+numerically stable than [`quadratic_eq_sridhare`](@ref) when `|b| ≫ √(4ac)`.
+
+# Arguments
+- `coeffs`: length-3 vector `[c, b, a]` in ascending monomial order.
+"""
 function quadratic_eq_fagnano(coeffs)
     @assert length(coeffs) == 3
     c, b, a = coeffs
@@ -35,6 +53,15 @@ function quadratic_eq_fagnano(coeffs)
     X
 end
 
+"""
+    quadratic_eq_fagnano_mod(coeffs)
+
+Roots of `ax² + bx + c = 0` via a modified Fagnano form that factors `b` out
+of the discriminant; useful when `b ≠ 0` and `4ac/b²` is small.
+
+# Arguments
+- `coeffs`: length-3 vector `[c, b, a]` in ascending monomial order.
+"""
 function quadratic_eq_fagnano_mod(coeffs)
     @assert length(coeffs) == 3
     c, b, a = coeffs

@@ -69,16 +69,34 @@ function convert_to_JuMP_constraint!(
     @debug "Original constraint: $constraint"
     @debug "Random variable group: $random_variable_group"
     # Note: (args) below will the decision_variable corresponding to each support point (which may be multi-dimension for the dependent group case). WILL THIS WORK?
-    expectation_rule = @rule 𝔼(~f) => expectation(
-        (args) -> substitute(~f, Dict(random_variable_group .=> args)),
-        discrete_measure,
+    expectation_rule = @rule 𝔼(~f) => begin
+        f = ~f
+        expectation(
+            (args) -> substitute(
+                f,
+                Dict(random_variable_group .=> args);
+                filterer=ouq_substitute_filter,
+            ),
+            discrete_measure,
+        )
+    end
+    reduced_constraint = Symbolics.simplify(
+        constraint;
+        rewriter=SymbolicUtils.Postwalk(expectation_rule; filter=ouq_substitute_filter),
     )
-    reduced_constraint = Symbolics.simplify(constraint; rewriter = expectation_rule)
     @debug "Symbolics reduced constraint: $reduced_constraint"
     if isa(reduced_constraint, Equation)
         equality_lhs = reduced_constraint.lhs - reduced_constraint.rhs
-        jump_constraint_lhs =
-            only(map(identity, substitute(equality_lhs, optim_to_jump_dict)))
+        jump_constraint_lhs = only(
+            map(
+                identity,
+                substitute(
+                    equality_lhs,
+                    optim_to_jump_dict;
+                    filterer=ouq_substitute_filter,
+                ),
+            ),
+        )
         @debug "JuMP constraint: $jump_constraint_lhs == 0.0"
         @constraint(optim_model, jump_constraint_lhs == 0.0)
     elseif isa(reduced_constraint, Inequality)
@@ -96,7 +114,16 @@ function add_weight_constraints!(
     symbolics_constraint = sum(weights(discrete_measure)) ~ 1.0
     @debug "Symbolics weight constraint: $symbolics_constraint"
     symbolics_lhs = symbolics_constraint.lhs - symbolics_constraint.rhs
-    jump_weight_lhs = only(map(identity, substitute(symbolics_lhs, optim_to_jump_dict)))
+    jump_weight_lhs = only(
+        map(
+            identity,
+            substitute(
+                symbolics_lhs,
+                optim_to_jump_dict;
+                filterer=ouq_substitute_filter,
+            ),
+        ),
+    )
     @debug "JuMP weight constraint: $jump_weight_lhs == 0.0"
     @constraint(optim_model, jump_weight_lhs == 0.0)
     return nothing
@@ -111,13 +138,13 @@ function convert_objective!(
 )
     # Currently we only allow one inequality constraint on the probability. TODO: Set constraints e.g., Turret would require two inequalities. 
     # Two inequalities would just mean two more constraints per support point (one satisfying and one not satisfying the condition)
-    condition = only(arguments(objective._obj))
+    condition = SymbolicUtils.unwrap_const(only(arguments(objective._obj)))
     @debug "Probability condition: $condition"
 
     _discrete_measure_map =
         discrete_measure_map(ouq_sys, ouq_sys.reduction_data, oracle_or_symbolic)
 
-    group_names, constituent_random_variables, induced_discrete_measure =
+    group_names, constituent_random_variables, expression_domain_measure =
         process_expression(
             condition,
             ouq_sys,
@@ -147,7 +174,8 @@ function convert_objective!(
         # Having a random_variable_group as Vector{Num} works perfectly
         symbolic_constraint = substitute(
             condition,
-            Dict(constituent_random_variables .=> support(induced_discrete_measure)[i]),
+            Dict(constituent_random_variables .=> support(expression_domain_measure)[i]),
+            filterer=ouq_substitute_filter,
         )
         jump_constraint_lhs = only(
             map(
@@ -158,6 +186,7 @@ function convert_objective!(
                         complement = off_constraint,
                     ),
                     optim_to_jump_dict,
+                    filterer=ouq_substitute_filter,
                 ),
             ),
         )
@@ -178,8 +207,8 @@ function convert_objective!(
         end
     end
 
-    @debug "$(ndims(induced_discrete_measure)) dimensional discrete measure with $(DiscreteMeasures.order(induced_discrete_measure)) support points"
-    for i = 1:DiscreteMeasures.order(induced_discrete_measure)
+    @debug "$(ndims(expression_domain_measure)) dimensional discrete measure with $(DiscreteMeasures.order(expression_domain_measure)) support points"
+    for i = 1:DiscreteMeasures.order(expression_domain_measure)
         # TODO: symbolic_on_var may not be necessary, can directly substitute to JuMP.
         symbolic_on_var_name = Symbol(:on_var, i)
         symbolic_on_var = only(Symbolics.@variables $(symbolic_on_var_name))
@@ -213,30 +242,39 @@ function convert_objective!(
         =#
 
         # The dictionary below is not necessary if expectation provides us with the support index.
-        #support_to_symbolic_on_var_dict[support(induced_discrete_measure)[i]] = symbolic_on_var # TODO: For canonical moments, these are complicated expressions!
+        #support_to_symbolic_on_var_dict[support(expression_domain_measure)[i]] = symbolic_on_var # TODO: For canonical moments, these are complicated expressions!
         push!(symbolic_on_var_vec, symbolic_on_var)
         optim_to_jump_dict[symbolic_on_var] = jump_on_var
     end
-    #@show support_to_symbolic_on_var_dict
 
     # [UPDATE: No use a closure.] First substitute in the support points then replace them with the jump decision variables.
 
     # expectation((support_point_1) -> on1)
     # expectation((support_point_2) -> on2)
     send_support_index = true
-    probability_rule = @rule ℙ(~condition) => expectation(
-        (single_support, support_index) -> symbolic_on_var_vec[support_index],
-        induced_discrete_measure,
-        send_support_index,
+    probability_rule = @rule ℙ(~condition) => begin
+        condition = ~condition
+        expectation(
+            (single_support, support_index) -> symbolic_on_var_vec[support_index],
+            expression_domain_measure,
+            send_support_index,
+        )
+    end
+    reduced_objective = Symbolics.simplify(
+        objective._obj;
+        rewriter=SymbolicUtils.Postwalk(probability_rule; filter=ouq_substitute_filter),
     )
-    reduced_objective = Symbolics.simplify(objective._obj; rewriter = probability_rule)
 
     @debug "Symbolics reduced objective: $reduced_objective"
-    jump_objective = substitute(reduced_objective ~ 0.0, optim_to_jump_dict)
+    jump_objective = substitute(
+        reduced_objective ~ 0.0,
+        optim_to_jump_dict;
+        filterer=ouq_substitute_filter,
+    )
 
     @debug "JuMP objective: $(jump_objective.lhs)"
     @objective(optim_model, Min, jump_objective.lhs)
-    return (; induced_discrete_measure, reduced_objective)
+    return (; expression_domain_measure, reduced_objective)
 end
 
 function convert_objective!(
@@ -251,7 +289,7 @@ function convert_objective!(
     _discrete_measure_map =
         discrete_measure_map(ouq_sys, ouq_sys.reduction_data, oracle_or_symbolic)
 
-    group_names, constituent_random_variables, induced_discrete_measure =
+    group_names, constituent_random_variables, expression_domain_measure =
         process_expression(
             objective._obj,
             ouq_sys,
@@ -265,18 +303,31 @@ function convert_objective!(
     @debug "Constituent variable group: $constituent_random_variables"
     group_name = Symbol(group_names...)
 
-    expectation_rule = @rule 𝔼(~f) => expectation(
-        (single_support) ->
-            substitute(~f, Dict(constituent_random_variables .=> single_support)),
-        induced_discrete_measure,
+    expectation_rule = @rule 𝔼(~f) => begin
+        f = ~f
+        expectation(
+            (single_support) -> substitute(
+                f,
+                Dict(constituent_random_variables .=> single_support);
+                filterer=ouq_substitute_filter,
+            ),
+            expression_domain_measure,
+        )
+    end
+    reduced_objective = Symbolics.simplify(
+        objective._obj;
+        rewriter=SymbolicUtils.Postwalk(expectation_rule; filter=ouq_substitute_filter),
     )
-    reduced_objective = Symbolics.simplify(objective._obj; rewriter = expectation_rule)
 
     @debug "Symbolics reduced objective: $reduced_objective"
-    jump_objective = substitute(reduced_objective ~ 0.0, optim_to_jump_dict)
+    jump_objective = substitute(
+        reduced_objective ~ 0.0,
+        optim_to_jump_dict;
+        filterer=ouq_substitute_filter,
+    )
     @debug "JuMP objective: $(jump_objective.lhs)"
     @objective(optim_model, Min, jump_objective.lhs)
-    return (; induced_discrete_measure, reduced_objective) # For debugging. 
+    return (; expression_domain_measure, reduced_objective) # For debugging. 
 end
 
 # objective is dispatched on for canonical moment calses. 
@@ -286,12 +337,12 @@ function construct_optimization_problem(
         WinklerExtremalMeasures,
     },
     parammap,
-    ::JuMPModel,
-    oracle_or_symbolic::Symbolic;
+    ::JuMPLang;
     kwargs...,
 )
+    oracle_or_symbolic = Symbolic()
     if !isa(parammap, SciMLBase.NullParameters)
-        error("Parameter map not supported for JuMPModel")
+        error("Parameter map not supported for JuMPLang")
     end
     # JuMP backend is only for WinklerExtremalMeasures
     optim_model = JuMP.Model()
@@ -330,18 +381,18 @@ function construct_optimization_problem(
         )
     end
 
-    (; induced_discrete_measure, reduced_objective) = convert_objective!(
+    (; expression_domain_measure, reduced_objective) = convert_objective!(
         optim_model,
         ouq_sys,
         ouq_sys.objective,
         oracle_or_symbolic,
         optim_to_jump_dict,
     )
-    debug_info = Dict(
-        :induced_discrete_measure => induced_discrete_measure,
-        :reduced_objective => reduced_objective,
-        :decision_vars => vcat(weight_vars, support_vars),
-        :_discrete_measure_map => _discrete_measure_map,
+    debug_info = (
+        expression_domain_measure = expression_domain_measure,
+        objective = reduced_objective,
+        decision_vars = vcat(weight_vars, support_vars),
+        _discrete_measure_map = _discrete_measure_map,
     )
     return optim_model, debug_info
 end
@@ -354,104 +405,21 @@ function get_reduced_symbolic_constraint(
     @debug "Original constraint: $constraint"
     @debug "Random variable group: $random_variable_group"
 
-    expectation_rule = @rule 𝔼(~f) => expectation(
-        (args) -> substitute(~f, Dict(random_variable_group .=> args)),
-        discrete_measure,
+    expectation_rule = @rule 𝔼(~f) => begin
+        f = ~f
+        expectation(
+            (args) -> substitute(
+                f,
+                Dict(random_variable_group .=> args);
+                filterer=ouq_substitute_filter,
+            ),
+            discrete_measure,
+        )
+    end
+    reduced_constraint = Symbolics.simplify(
+        constraint;
+        rewriter=SymbolicUtils.Postwalk(expectation_rule; filter=ouq_substitute_filter),
     )
-    reduced_constraint = Symbolics.simplify(constraint; rewriter = expectation_rule)
     @debug "Symbolics reduced constraint: $reduced_constraint"
     return reduced_constraint
-end
-
-function construct_optimization_problem(
-    ouq_sys::OUQSystem{<:ProbabilityObjective,WinklerExtremalMeasures},
-    parammap,
-    ::OptimizationModel,
-    oracle_or_symbolic::Symbolic;
-    kwargs...,
-)
-    @debug "Objective: $objective.objective"
-    objective = ouq_sys.objective
-    extract_condition_rule = @rule ℙ(~condition) => ~condition
-    condition = Symbolics.simplify(objective._obj; rewriter = extract_condition_rule)
-    _discrete_measure_map =
-        discrete_measure_map(ouq_sys, ouq_sys.reduction_data, oracle_or_symbolic)
-    group_names, constituent_random_variables, induced_discrete_measure =
-        process_expression(
-            condition,
-            ouq_sys,
-            _discrete_measure_map,
-            oracle_or_symbolic;
-            ensure_singleton = false,
-            ensure_all = true,
-        )
-
-    ## In the exact case, we are using the Symbolic.evaluate function 
-    # TODO: Dispatch on Probability Function approximation here. 
-    reduced_objective = expectation(
-        (single_support) -> Symbolics.evaluate(
-            condition,
-            Dict(constituent_random_variables .=> single_support),
-        ),
-        induced_discrete_measure,
-    )
-    @debug "Symbolics reduced objective: $reduced_objective"
-
-    # Constraints: 
-    _constraints_map = constraints_map(ouq_sys)
-    _reduced_constraints = Equation[] # Currently only equalities. Should extend to Inequalities trivially in symbolics, but JuMP requires more work. 
-    for group_name in keys(_constraints_map)
-        @debug "Adding constraints for $group_name"
-        for constraint in _constraints_map[group_name]
-            push!(
-                _reduced_constraints,
-                get_reduced_symbolic_constraint(
-                    constraint,
-                    _discrete_measure_map[group_name],
-                    ouq_sys.admissible_set.random_variable_map[group_name],
-                ),
-            )
-        end
-    end
-
-    # Weights constraints: 
-    _weight_constraints = Equation[]
-    for group_name in keys(_discrete_measure_map)
-        @debug "Adding weight constraints for $group_name"
-        push!(_weight_constraints, sum(weights(_discrete_measure_map[group_name])) ~ 1.0)
-    end
-
-    all_constraints = vcat(_reduced_constraints, _weight_constraints)
-
-    _symbolic_decision_vars = extract_decision_vars(_discrete_measure_map)
-    u0_map = map(
-        v -> 0.5*(ModelingToolkit.getbounds(v)[1] .+ ModelingToolkit.getbounds(v)[2]),
-        _symbolic_decision_vars,
-    )
-
-    @named opt_sys = OptimizationSystem(
-        reduced_objective,
-        _symbolic_decision_vars,
-        ouq_sys.parameters;
-        constraints = all_constraints,
-    )
-    sys = structural_simplify(opt_sys)
-    opt_prob = OptimizationProblem(
-        sys,
-        u0_map,
-        parammap;
-        cons_j = true,
-        cons_h = true,
-        grad = true,
-        hess = true,
-        kwargs...,
-    )
-
-    debug_info = Dict(
-        :induced_discrete_measure => induced_discrete_measure,
-        :reduced_objective => reduced_objective,
-        :decision_vars => _symbolic_decision_vars,
-        :_discrete_measure_map => _discrete_measure_map,
-    )
-    return opt_prob, debug_info
 end

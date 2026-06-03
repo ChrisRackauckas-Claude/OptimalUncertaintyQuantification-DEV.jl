@@ -83,26 +83,26 @@ sol_min = solve(
 
 
 
-@show ouq_prob_max.debug_info[:objective_f]([0.5, 0.5, 0.5], [])
-@show ouq_prob_max.debug_info[:objective_f]([0.3, 0.3, 0.3], [])
-@show ouq_prob_max.debug_info[:objective_f]([0.1, 0.1, 0.1], [])
-@show ouq_prob_max.debug_info[:objective_f]([0.01, 0.01, 0.01], [])
-@show ouq_prob_min.debug_info[:objective_f]([0.5, 0.5, 0.5], [])
-@show ouq_prob_min.debug_info[:objective_f]([0.3, 0.3, 0.3], [])
-@show ouq_prob_min.debug_info[:objective_f]([0.1, 0.1, 0.1], [])
-@show ouq_prob_min.debug_info[:objective_f]([0.01, 0.01, 0.01], [])
+#= @show ouq_prob_max.debug_info.objective_f([0.5, 0.5, 0.5], [])
+@show ouq_prob_max.debug_info.objective_f([0.3, 0.3, 0.3], [])
+@show ouq_prob_max.debug_info.objective_f([0.1, 0.1, 0.1], [])
+@show ouq_prob_max.debug_info.objective_f([0.01, 0.01, 0.01], [])
+@show ouq_prob_min.debug_info.objective_f([0.5, 0.5, 0.5], [])
+@show ouq_prob_min.debug_info.objective_f([0.3, 0.3, 0.3], [])
+@show ouq_prob_min.debug_info.objective_f([0.1, 0.1, 0.1], [])
+@show ouq_prob_min.debug_info.objective_f([0.01, 0.01, 0.01], []) =#
 
 
 
 
 
-#= ouq_prob.debug_info[:objective_f](sol.u, [])
-ouq_prob.debug_info[:objective_f]([0.391771, 1.31608e-30, 0.973314], [])
+#= ouq_prob.debug_info.objective_f(sol.u, [])
+ouq_prob.debug_info.objective_f([0.391771, 1.31608e-30, 0.973314], [])
 
-ouq_prob.debug_info[:objective_f]([0.3917713794486183, 1.3160841869096968e-30, 0.9733144836140134], [])
-ouq_prob.debug_info[:objective_f]([0.3917713794486183, 1.3160841869096968e-20, 0.9733144836140134], [])
-ouq_prob.debug_info[:objective_f]([0.3917713794486183, 1.3160841869096968e-10, 0.9733144836140134], [])
-ouq_prob.debug_info[:objective_f]([0.3917713794486183, 1.3160841869096968e-7, 0.9733144836140134], [])
+ouq_prob.debug_info.objective_f([0.3917713794486183, 1.3160841869096968e-30, 0.9733144836140134], [])
+ouq_prob.debug_info.objective_f([0.3917713794486183, 1.3160841869096968e-20, 0.9733144836140134], [])
+ouq_prob.debug_info.objective_f([0.3917713794486183, 1.3160841869096968e-10, 0.9733144836140134], [])
+ouq_prob.debug_info.objective_f([0.3917713794486183, 1.3160841869096968e-7, 0.9733144836140134], [])
  =#
 ######################### JuMP Gurobi #########################################################
 
@@ -122,3 +122,7 @@ ouq_prob.debug_info[:objective_f]([0.3917713794486183, 1.3160841869096968e-7, 0.
 # ouq_prob = OUQProblem(ouq_sys_probability_winkler, JuMPModel(), Symbolic())
 # solver = optimizer_with_attributes(Gurobi.Optimizer, "TimeLimit" => 100, "Presolve" => 0)
 # set_optimizer(ouq_prob.optim_model, solver)
+
+# Current objective values attained by the oracle optimization problems.
+@test round(sol_max.objective; digits=2) == 1.0
+@test round(sol_min.objective; digits=2) == 1.0
