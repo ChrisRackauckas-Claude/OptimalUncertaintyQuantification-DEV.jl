@@ -5,50 +5,6 @@ const OUQBENCHMARK_BACKENDS = Dict{Symbol,Any}(
 )
 
 """
-    backend_language(backend_id)
-
-Return the concrete OUQBase backend marker for a benchmark backend id. Keeping
-this map in one place lets problem specs refer to stable symbolic ids while the
-harness owns the actual `OptimizationLang` or `JuMPLang` construction.
-"""
-backend_language(backend_id::Symbol) = OUQBENCHMARK_BACKENDS[backend_id]
-
-"""
-    build_ouq_system(spec, method)
-
-Construct an `OUQSystem` from a declarative benchmark problem and one method
-entry. This is the central migration point from old executable examples to the
-current `constraints` plus `random_variable_map` OUQBase API.
-"""
-function build_ouq_system(spec::OUQBenchmarkProblemSpec, method::OUQBenchmarkMethodSpec)
-    return OUQSystem(;
-        objective = spec.objectives[method.objective],
-        constraints = spec.constraints,
-        random_variable_map = spec.random_variable_map,
-        reduction_alg = spec.algorithms[method.algorithm],
-        parameters = spec.parameters,
-    )
-end
-
-"""
-    build_ouq_problem(system, spec, method)
-
-Construct an `OUQProblem` for a pre-built system and method spec. Method-level
-keyword arguments and named parameter maps are applied here so problem
-declarations stay data-like and backend construction remains uniform.
-"""
-function build_ouq_problem(system, spec::OUQBenchmarkProblemSpec, method::OUQBenchmarkMethodSpec)
-    backend = backend_language(method.backend)
-    parammap = get(spec.parammaps, method.parammap, nothing)
-    kwargs = method.kwargs
-    if parammap === nothing
-        return OUQProblem(system, backend; kwargs...)
-    else
-        return OUQProblem(system, backend; parammap, kwargs...)
-    end
-end
-
-"""
     classify_benchmark_failure(err)
 
 Classify construction failures for method-matrix assertions. `MethodError`
@@ -79,8 +35,21 @@ function construct_benchmark_method(
     method::OUQBenchmarkMethodSpec,
 )
     try
-        system = build_ouq_system(spec, method)
-        problem = build_ouq_problem(system, spec, method)
+        system = OUQSystem(;
+            objective = spec.objectives[method.objective],
+            constraints = spec.constraints,
+            random_variable_map = spec.random_variable_map,
+            reduction_alg = spec.algorithms[method.algorithm],
+            parameters = spec.parameters,
+        )
+        backend = OUQBENCHMARK_BACKENDS[method.backend]
+        parammap = get(spec.parammaps, method.parammap, nothing)
+        kwargs = method.kwargs
+        problem = if parammap === nothing
+            OUQProblem(system, backend; kwargs...)
+        else
+            OUQProblem(system, backend; parammap, kwargs...)
+        end
         return (
             status = :ok,
             failure = nothing,
