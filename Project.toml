@@ -1,7 +1,14 @@
+name = "OptimalUncertaintyQuantification"
+uuid = "6b1c76c2-251f-4679-953c-8fe9ff1c2a68"
+authors = ["Avinash Subramanian (JuliaHub), Alexander Von Moll (AFRL), Adam Gerlach (AFRL)"]
+version = "0.1.0"
+
 [workspace]
 projects = ["CanonicalMoments.jl", "DiscreteMeasures.jl", "OUQBase.jl", "OUQBenchmarks.jl"]
 
 [deps]
+ModelingToolkit = "961ee093-0014-501f-94e3-6117800e7a78"
 Optimization = "7f7a1694-90dd-40f0-9382-eb1efda571ba"
 OptimizationBBO = "3e6eede4-6085-4f62-9a71-46d9bc1eb92b"
 OptimizationBase = "bca83a33-5cc9-4baa-983d-23429ab6bcbb"
+Symbolics = "0c5d862f-8b57-4792-8d23-62f2024744c7"

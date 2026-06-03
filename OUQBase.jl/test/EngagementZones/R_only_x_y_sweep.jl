@@ -51,7 +51,7 @@ function make_ouq_problem(x, y; sense = Optimization.MaxSense)
 end
 
 function evaluate_candidates(prob, candidates)
-    [prob.debug_info[:objective_f](u, []) for u in candidates]
+    [prob.debug_info.objective_f(u, []) for u in candidates]
 end
 
 function sweep_xy(; xs = -2.0:0.25:4.0, ys = -2.0:0.25:4.0, tol = 1e-12)
