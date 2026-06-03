@@ -1,0 +1,201 @@
+using OrdinaryDiffEq
+using LazySets, TaylorModels, ReachabilityAnalysis
+using CairoMakie
+
+using Random
+Random.seed!(1235)
+
+# ============================================================
+# 1. Path setup (same RNG + params as wind-example.jl)
+# ============================================================
+N = 5
+r_max = 5.0
+r_path = rand(-r_max:0.1:r_max, N)
+Δs_path = rand(1:0.1:2, N)
+
+ix = Int(floor(N / 2))
+insert!(r_path, ix, Inf)
+insert!(Δs_path, ix, 3)
+
+cs = vcat(0.0, cumsum(Δs_path))
+Δθ_seg = Δs_path ./ r_path
+θ_all = vcat(-π / 4, -π / 4 .+ cumsum(Δθ_seg))
+
+p0 = Point2f(1.0, 1.0)
+θ0 = -π / 4
+v̄ = 1.0
+r_term = 1.0
+
+inv_r_all = [isinf(ri) ? 0.0 : 1.0 / ri for ri in r_path]
+N_seg = length(r_path)
+
+println("Path: $N_seg segments, total arc length = $(round(cs[end]; digits=2))")
+
+# ============================================================
+# 2. @taylorize dynamics for a single segment (augmented state)
+#
+#    State:  u = [t_accum, w̄, θw, θ_base, inv_r, τ]
+#    τ is carried as a state variable instead of using the integrator's
+#    internal Taylor time variable, because TMJets validation evaluates the
+#    RHS on TaylorModel states where `t * u[5]` triggers incompatible
+#    Taylor1/TaylorModel promotion.
+#
+#    Heading on segment:  θ(τ) = θ_base + τ · inv_r
+#    Ground speed (velocity triangle):
+#        g = w̄ cos(θw − θ) + √( v̄² − w̄² sin²(θw − θ) )
+#    ODE:  dt_accum / dτ = 1 / g(τ, w̄, θw)
+# ============================================================
+@taylorize function seg_dynamics!(du, u, p, t)
+    local v_sq = 1.0
+
+    τ_invr = u[6] * u[5]
+    heading = u[4] + τ_invr
+
+    delta = u[3] - heading
+    c_delta = cos(delta)
+    s_delta = sin(delta)
+
+    w_cos = u[2] * c_delta
+    w_sin = u[2] * s_delta
+    w_sin_sq = w_sin * w_sin
+    radical = v_sq - w_sin_sq
+    g_speed = w_cos + sqrt(radical)
+
+    du[1] = 1.0 / g_speed
+    du[2] = zero(u[2])
+    du[3] = zero(u[3])
+    du[4] = zero(u[4])
+    du[5] = zero(u[5])
+    du[6] = one(u[6])
+
+    return du
+end
+
+
+"""
+    state_hyperrectangle(vTM)
+
+Return a box enclosure for a TMJets reach set represented as a vector of
+`TaylorModel1{TaylorN}` entries. The reach set has two uncertainty layers: the
+TaylorModel1 time domain for the last reach-set slice and the normalized
+TaylorN state box used internally by validated integration. Evaluating both
+layers directly avoids LazySets' zonotope conversion path, which is brittle for
+constant TaylorN components in this package combination.
+"""
+function state_hyperrectangle(vTM)
+    normalized_box = symmetric_box(length(vTM), Float64)
+    bounds = [evaluate(evaluate(tm, domain(tm)), normalized_box) for tm in vTM]
+    @show bounds
+    return Hyperrectangle(; low=inf.(bounds), high=sup.(bounds))
+end
+
+
+"""
+    flowpipe_rectangles(seg_results)
+
+Project the segment-by-segment TMJets flowpipes onto global arc length and
+accumulated travel time. The local arc-length state `τ` is shifted by each
+segment's `s_offset`, while state 1 gives the accumulated time bounds.
+"""
+function flowpipe_rectangles(seg_results)
+    rects = []
+    for result in seg_results
+        s_offset = result.s_offset
+        for reachset in result.sol
+            H = state_hyperrectangle(set(reachset))
+            lo = low(H)
+            hi = high(H)
+            push!(rects, (
+                s_low = s_offset + lo[6],
+                s_high = s_offset + hi[6],
+                t_low = lo[1],
+                t_high = hi[1]))
+        end
+    end
+    return rects
+end
+
+
+"""
+    plot_time_flowpipe(seg_results)
+
+Draw the reachable accumulated-time flowpipe over global path arc length. Each
+polygon is one boxed TMJets reach set projected to `(s, t_accum)`.
+"""
+function plot_time_flowpipe(seg_results)
+    rects = flowpipe_rectangles(seg_results)
+    f = Figure()
+    ax = Axis(f[1, 1];
+        xlabel="arc length s",
+        ylabel="accumulated time",
+        title="Reachable travel-time flowpipe")
+
+    for rect in rects
+        poly!(ax,
+            Point2f[
+                (rect.s_low, rect.t_low),
+                (rect.s_high, rect.t_low),
+                (rect.s_high, rect.t_high),
+                (rect.s_low, rect.t_high)
+            ];
+            color=(:dodgerblue, 0.18),
+            strokecolor=(:dodgerblue, 0.45),
+            strokewidth=0.5)
+    end
+
+    ylims = (
+        minimum(rect.t_low for rect in rects),
+        maximum(rect.t_high for rect in rects))
+    xlims = (
+        minimum(rect.s_low for rect in rects),
+        maximum(rect.s_high for rect in rects))
+    xlims!(ax, xlims...)
+    ylims!(ax, ylims...)
+    return f
+end
+
+
+
+
+# ============================================================
+# 3. Segment-by-segment reachability solve
+# ============================================================
+w̄_lb = 0.1
+w̄_ub = 0.7
+θw_lb = π / 6
+θw_ub = π / 3
+
+X0 = Hyperrectangle(;
+    low  = [0.0, w̄_lb, θw_lb, θ_all[1], inv_r_all[1], 0.0],
+    high = [0.0, w̄_ub, θw_ub, θ_all[1], inv_r_all[1], 0.0])
+
+alg = TMJets(; abstol=1e-10, orderT=6, orderQ=2, adaptive=true)
+
+seg_results = []
+current_X0 = X0
+
+for i in 1:N_seg
+    global current_X0
+
+    r_disp = isinf(r_path[i]) ? "∞" : string(round(r_path[i]; digits=2))
+    println("  segment $i/$N_seg  Δs=$(round(Δs_path[i]; digits=2))  r=$r_disp")
+
+    sys = @system(x' = seg_dynamics!(x), dim: 6)
+    ivp = IVP(sys, current_X0)
+    @time sol_seg = solve(ivp; T=Δs_path[i], alg=alg)
+
+    push!(seg_results, (sol=sol_seg, s_offset=cs[i]))
+
+    if i < N_seg
+        R_end = state_hyperrectangle(set(sol_seg[end]))
+        lo = low(R_end)
+        hi = high(R_end)
+        current_X0 = Hyperrectangle(;
+            low  = [lo[1], lo[2], lo[3], θ_all[i + 1], inv_r_all[i + 1], 0.0],
+            high = [hi[1], hi[2], hi[3], θ_all[i + 1], inv_r_all[i + 1], 0.0])
+    end
+end
+println("All segments solved.")
+
+flowpipe_fig = plot_time_flowpipe(seg_results)
+save(joinpath(@__DIR__, "reachability_formulation_flowpipe.svg"), flowpipe_fig)
