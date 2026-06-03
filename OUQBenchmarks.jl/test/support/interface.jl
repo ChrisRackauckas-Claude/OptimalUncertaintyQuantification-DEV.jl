@@ -69,6 +69,8 @@ struct OUQBenchmarkProblemSpec
     notes::Vector{String}
 end
 
+const OUQ_BENCHMARK_PROBLEMS = OUQBenchmarkProblemSpec[]
+
 """
     benchmark_method_matrix(; objectives, algorithms, backends, expected, reasons)
 
@@ -116,4 +118,151 @@ function mark_expected!(expected, status::Symbol, objectives, algorithms, backen
         expected[(objective, algorithm, backend)] = status
     end
     return expected
+end
+
+_symbol_vector(values) = Symbol.(collect(values))
+_symbol_set(values) = Set{Symbol}(_symbol_vector(values))
+
+function _symbol_key_dict(values)
+    if values isa AbstractDict
+        return Dict{Symbol,Any}(Symbol(k) => v for (k, v) in values)
+    elseif values isa NamedTuple
+        return Dict{Symbol,Any}(Symbol(k) => v for (k, v) in pairs(values))
+    elseif values isa Pair
+        return Dict{Symbol,Any}(Symbol(first(values)) => last(values))
+    else
+        return Dict{Symbol,Any}(Symbol(k) => v for (k, v) in values)
+    end
+end
+
+"""
+    ouq_cases(; objectives, algorithms, backends)
+
+Return `(objective, algorithm, backend)` tuples for a rectangular method block.
+Problem files use this to mark supported or intentionally unsupported regions
+without spelling every single matrix entry by hand.
+"""
+function ouq_cases(; objectives, algorithms, backends)
+    cases = Tuple{Symbol,Symbol,Symbol}[]
+    for objective in _symbol_vector(objectives),
+        algorithm in _symbol_vector(algorithms),
+        backend in _symbol_vector(backends)
+        push!(cases, (objective, algorithm, backend))
+    end
+    return cases
+end
+
+function _mark_cases!(expected, status::Symbol, cases)
+    for case in cases
+        length(case) == 3 ||
+            throw(ArgumentError("Expected a 3-tuple `(objective, algorithm, backend)`, got $case"))
+        expected[(Symbol(case[1]), Symbol(case[2]), Symbol(case[3]))] = status
+    end
+    return expected
+end
+
+"""
+    ouq_method_matrix(; objectives, algorithms, backends, ok, unsupported, missing)
+
+Create a standard method matrix for one benchmark problem. Unlisted
+combinations default to `:missing`, which is the correct status for backend
+methods that have not been ported into the active OUQBase include graph yet.
+"""
+function ouq_method_matrix(;
+    objectives,
+    algorithms,
+    backends = [:optimization_oracle, :optimization_symbolic, :jump],
+    ok = (),
+    unsupported = (),
+    missing = (),
+    default_expected::Symbol = :missing,
+)
+    expected = Dict{Tuple{Symbol,Symbol,Symbol},Symbol}()
+    _mark_cases!(expected, :ok, ok)
+    _mark_cases!(expected, :unsupported, unsupported)
+    _mark_cases!(expected, :missing, missing)
+    return benchmark_method_matrix(;
+        objectives = _symbol_vector(objectives),
+        algorithms = _symbol_vector(algorithms),
+        backends = _symbol_vector(backends),
+        expected,
+        default_expected,
+    )
+end
+
+"""
+    ouq_benchmark_problem(id; family, random_variable_map, constraints, objectives,
+                          parameters, algorithms, methods, kwargs...)
+
+Register one problem in the standard test-local format. The caller writes a
+normal OUQ example first, then passes the already-defined variables,
+constraints, objectives, and relevant algorithms here. The harness, not the
+problem file, constructs `OUQSystem`, `OUQProblem`, and solver calls.
+"""
+function ouq_benchmark_problem(
+    id::Symbol;
+    family::Symbol,
+    random_variable_map,
+    constraints,
+    objectives,
+    parameters,
+    algorithms,
+    methods,
+    parammaps = (; default = nothing),
+    expectations = (;),
+    tags = Symbol[],
+    notes = String[],
+)
+    return OUQBenchmarkProblemSpec(
+        id,
+        family,
+        random_variable_map,
+        collect(constraints),
+        _symbol_key_dict(objectives),
+        parameters,
+        _symbol_key_dict(parammaps),
+        _symbol_key_dict(algorithms),
+        collect(methods),
+        _symbol_key_dict(expectations),
+        _symbol_set(tags),
+        String.(collect(notes)),
+    )
+end
+
+"""
+    register_ouq_benchmark!(id, family; kwargs...)
+
+Register one benchmark problem from the standard names used in example files:
+`rand_vars`, `constraints`, `objectives`, `pars`, `algorithms`, and `methods`.
+Problem files should stay readable as ordinary OUQ examples and use
+`@register_ouq_benchmark` as their final bookkeeping line.
+"""
+function register_ouq_benchmark!(id::Symbol, family::Symbol; kwargs...)
+    spec = ouq_benchmark_problem(id; family, kwargs...)
+    push!(OUQ_BENCHMARK_PROBLEMS, spec)
+    return spec
+end
+
+macro register_ouq_benchmark(id, family)
+    id isa QuoteNode && (id = id.value)
+    family isa QuoteNode && (family = family.value)
+    id isa Symbol || throw(ArgumentError("benchmark id must be a Symbol"))
+    family isa Symbol || throw(ArgumentError("benchmark family must be a Symbol"))
+
+    return esc(quote
+        register_ouq_benchmark!(
+            $(QuoteNode(id)),
+            $(QuoteNode(family));
+            random_variable_map = rand_vars,
+            constraints = constraints,
+            objectives = objectives,
+            parameters = pars,
+            algorithms = algorithms,
+            methods = methods,
+            parammaps = parammaps,
+            expectations = expectations,
+            tags = tags,
+            notes = notes,
+        )
+    end)
 end
