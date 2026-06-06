@@ -1,5 +1,6 @@
 using Symbolics, ModelingToolkit
 using OUQBase
+using OUQBenchmarks
 using Test
 using OptimizationBBO
 
@@ -25,13 +26,13 @@ end
 
 objective_probability = ℙ(H ≳ h)
 
-methods = ouq_method_matrix(;
+runs = ouq_method_matrix(;
     objectives = [:expectation, :probability],
-    algorithms = [:winkler, :canonical, :canonical_analytic],
+    reduction_algs = [:winkler, :canonical, :canonical_analytic],
     backends = [:optimization_oracle, :optimization_symbolic, :jump],
     ok = ouq_cases(;
         objectives = [:expectation, :probability],
-        algorithms = [:canonical, :canonical_analytic],
+        reduction_algs = [:canonical, :canonical_analytic],
         backends = [:optimization_oracle, :optimization_symbolic],
     ),
 )
@@ -41,7 +42,7 @@ objectives = (;
     probability = objective_probability,
 )
 
-algorithms = (;
+reduction_algs = (;
     winkler = WinklerExtremalMeasures(),
     canonical = StengerCanonicalMoments(),
     canonical_analytic = StengerCanonicalMoments(;
@@ -58,4 +59,17 @@ expectations = (;
 tags = [:fast, :flood, :independent]
 notes = String[]
 
-@register_ouq_benchmark :flood_q_only :flood
+OUQBenchmarkBuilder(
+    :flood_q_only,
+    :flood;
+    random_variable_map = rand_vars,
+    constraints = constraints,
+    objectives = objectives,
+    reduction_algs = reduction_algs,
+    runs = runs,
+    parameters = pars,
+    parammaps = parammaps,
+    expectations = expectations,
+    tags = tags,
+    notes = notes,
+)

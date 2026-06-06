@@ -1,21 +1,21 @@
 @testset "benchmark method matrix" begin
-    specs = problem_specs_for_group(OUQBENCHMARK_GROUP, benchmark_problem_specs())
-    @test !isempty(specs)
+    builders = benchmark_builders_for_group(OUQBENCHMARK_GROUP, OUQBENCHMARK_BUILDERS)
+    @test !isempty(builders)
 
-    for spec in specs
-        @testset "$(spec.id)" begin
-            @test validate_problem_spec(spec)
-            for method in spec.methods
-                result = construct_benchmark_method(spec, method)
-                label = "$(method.objective)/$(method.algorithm)/$(method.backend)"
-                if method.expected == :ok
+    for builder in builders
+        @testset "$(builder.id)" begin
+            @test validate_benchmark_builder(builder)
+            for run in builder.runs
+                result = construct_benchmark_run(builder, run)
+                label = "$(run.objective)/$(run.reduction_alg)/$(run.backend)"
+                if run.expected == :ok
                     @test result.status == :ok
                 else
                     @test result.status == :failed
-                    @test result.failure == method.expected
+                    @test result.failure == run.expected
                 end
-                if result.status != :ok && result.failure != method.expected
-                    @info "Unexpected benchmark method failure" spec = spec.id method = label err = result.error
+                if result.status != :ok && result.failure != run.expected
+                    @info "Unexpected benchmark method failure" builder = builder.id run = label err = result.error
                 end
             end
         end

@@ -1,5 +1,6 @@
 using Symbolics, ModelingToolkit
 using OUQBase
+using OUQBenchmarks
 using Test
 using OptimizationBBO
 
@@ -44,20 +45,20 @@ objective_f =
 
 objective_probability = ℙ(objective_f ≲ 0.0)
 
-methods = ouq_method_matrix(;
+runs = ouq_method_matrix(;
     objectives = [:probability],
-    algorithms = [:winkler, :canonical],
+    reduction_algs = [:winkler, :canonical],
     backends = [:optimization_oracle, :optimization_symbolic, :jump],
     ok = ouq_cases(;
         objectives = [:probability],
-        algorithms = [:canonical],
+        reduction_algs = [:canonical],
         backends = [:optimization_oracle, :optimization_symbolic],
     ),
 )
 
 objectives = (; probability = objective_probability)
 
-algorithms = (;
+reduction_algs = (;
     winkler = WinklerExtremalMeasures(),
     canonical = StengerCanonicalMoments(;
         support_alg = EigvalSupportAlg(),
@@ -73,4 +74,17 @@ notes = [
     "Some historical engagement-zone examples produced negative fitness values.",
 ]
 
-@register_ouq_benchmark :engagement_zone_r_only :engagement_zones
+OUQBenchmarkBuilder(
+    :engagement_zone_r_only,
+    :engagement_zones;
+    random_variable_map = rand_vars,
+    constraints = constraints,
+    objectives = objectives,
+    reduction_algs = reduction_algs,
+    runs = runs,
+    parameters = pars,
+    parammaps = parammaps,
+    expectations = expectations,
+    tags = tags,
+    notes = notes,
+)

@@ -1,5 +1,6 @@
 using Symbolics, ModelingToolkit
 using OUQBase
+using OUQBenchmarks
 using Test
 using OptimizationBBO
 
@@ -43,13 +44,13 @@ end
 
 objective_probability = ℙ(H ≳ h)
 
-methods = ouq_method_matrix(;
+runs = ouq_method_matrix(;
     objectives = [:expectation, :probability],
-    algorithms = [:winkler, :canonical],
+    reduction_algs = [:winkler, :canonical],
     backends = [:optimization_oracle, :optimization_symbolic, :jump],
     unsupported = ouq_cases(;
         objectives = [:expectation, :probability],
-        algorithms = [:canonical],
+        reduction_algs = [:canonical],
         backends = [:optimization_oracle, :optimization_symbolic, :jump],
     ),
 )
@@ -59,7 +60,7 @@ objectives = (;
     probability = objective_probability,
 )
 
-algorithms = (;
+reduction_algs = (;
     winkler = WinklerExtremalMeasures(),
     # NOTE: Cannot use canonical moments because Zᵥ and Zₘ form a dependent group.
     canonical = StengerCanonicalMoments(),
@@ -70,4 +71,17 @@ expectations = (;)
 tags = [:flood, :dependent_group]
 notes = ["Cannot use canonical moments because Zᵥ and Zₘ form a dependent group."]
 
-@register_ouq_benchmark :flood_2d_independent :flood
+OUQBenchmarkBuilder(
+    :flood_2d_independent,
+    :flood;
+    random_variable_map = rand_vars,
+    constraints = constraints,
+    objectives = objectives,
+    reduction_algs = reduction_algs,
+    runs = runs,
+    parameters = pars,
+    parammaps = parammaps,
+    expectations = expectations,
+    tags = tags,
+    notes = notes,
+)

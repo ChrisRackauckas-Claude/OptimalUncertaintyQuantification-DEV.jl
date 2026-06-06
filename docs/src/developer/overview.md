@@ -74,10 +74,10 @@ exports of the package:
 
 | Accessor              | Type                                              | What it holds                                                              |
 | --------------------- | ------------------------------------------------- | -------------------------------------------------------------------------- |
-| [`random_variable_map`](@ref) | `OrderedDict{Symbol, Union{Num,Vector{Num}}}`     | group symbol → its `Num` (independent) or `Vector{Num}` (dependent group)  |
-| [`constraints_map`](@ref)     | `OrderedDict{Symbol, Vector{Eq/Ineq}}`            | group symbol → constraints that only involve variables in that group       |
-| [`raw_moments_map`](@ref)     | `OrderedDict{Symbol, RawMomentSequence}`          | group symbol → numeric raw-moment vector with bounds (canonical only)      |
-| [`p_free_map`](@ref)          | `OrderedDict{Symbol, Vector{Num}}`                | group symbol → free decision variables `p_free<group>_i` (canonical only)  |
+| `random_variable_map` | `OrderedDict{Symbol, Union{Num,Vector{Num}}}`     | group symbol → its `Num` (independent) or `Vector{Num}` (dependent group)  |
+| `constraints_map`     | `OrderedDict{Symbol, Vector{Eq/Ineq}}`            | group symbol → constraints that only involve variables in that group       |
+| `raw_moments_map`     | `OrderedDict{Symbol, RawMomentSequence}`          | group symbol → numeric raw-moment vector with bounds (canonical only)      |
+| `p_free_map`          | `OrderedDict{Symbol, Vector{Num}}`                | group symbol → free decision variables `p_free<group>_i` (canonical only)  |
 
 For the flood example the **group key** of an independent variable is
 `Symbol(:_, nameof(var))`, so `random_variable_map` has keys
