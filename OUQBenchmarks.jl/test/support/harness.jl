@@ -1,3 +1,5 @@
+const OUQBENCHMARK_EXPECTED_STATUSES = Set([:ok, :missing, :unsupported])
+
 """
     classify_benchmark_failure(err)
 
@@ -18,21 +20,29 @@ function classify_benchmark_failure(err)
 end
 
 """
-    construct_benchmark_run(builder, run)
+    construct_benchmark_case(builder, case)
 
-Attempt the full `OUQSystem` then `OUQProblem` construction pipeline for one
-declared run. The returned named tuple preserves the failure kind so tests
-can distinguish known unsupported combinations from newly broken supported ones.
+Build one benchmark case exactly as declared by an example file. The case is a
+plain named tuple with `objective`, `reduction_alg`, `backend`, and `expected`
+fields, plus optional `parammap` and `kwargs` fields.
 """
-function construct_benchmark_run(
-    builder::OUQBenchmarkBuilder,
-    run::OUQBenchmarkRun,
-)
+function construct_benchmark_case(builder::OUQBenchmarkBuilder, case)
     try
-        system = build_ouq_system(builder, run)
-        backend = builder.backends[run.backend]
-        parammap = get(builder.parammaps, run.parammap, nothing)
-        kwargs = run.kwargs
+        system_kwargs = (;
+            objective = builder.objectives[case.objective],
+            constraints = builder.constraints,
+            random_variable_map = builder.random_variable_map,
+            reduction_alg = builder.reduction_algs[case.reduction_alg],
+        )
+        system = if builder.parameters === nothing
+            OUQSystem(; system_kwargs...)
+        else
+            OUQSystem(; system_kwargs..., parameters = builder.parameters)
+        end
+
+        backend = builder.backends[case.backend]
+        parammap = get(builder.parammaps, get(case, :parammap, :default), nothing)
+        kwargs = get(case, :kwargs, (;))
         problem = if parammap === nothing
             OUQProblem(system, backend; kwargs...)
         else
@@ -61,45 +71,25 @@ end
 
 Check that a migrated benchmark builder is internally consistent before
 construction tests run. This catches misspelled objective, reduction, backend,
-parameter-map, and solver ids at the builder boundary instead of hiding them in
-method failures.
+and parameter-map ids at the builder boundary.
 """
 function validate_benchmark_builder(builder::OUQBenchmarkBuilder)
     !isempty(builder.objectives) || throw(ArgumentError("$(builder.id) has no objectives"))
     !isempty(builder.reduction_algs) || throw(ArgumentError("$(builder.id) has no reduction algorithms"))
     !isempty(builder.backends) || throw(ArgumentError("$(builder.id) has no backends"))
-    !isempty(builder.runs) || throw(ArgumentError("$(builder.id) has no runs"))
+    !isempty(builder.cases) || throw(ArgumentError("$(builder.id) has no cases"))
 
-    for run in builder.runs
-        haskey(builder.objectives, run.objective) ||
-            throw(ArgumentError("$(builder.id) has unknown objective $(run.objective)"))
-        haskey(builder.reduction_algs, run.reduction_alg) ||
-            throw(ArgumentError("$(builder.id) has unknown reduction algorithm $(run.reduction_alg)"))
-        haskey(builder.backends, run.backend) ||
-            throw(ArgumentError("$(builder.id) has unknown backend $(run.backend)"))
-        haskey(builder.parammaps, run.parammap) ||
-            throw(ArgumentError("$(builder.id) has unknown parammap $(run.parammap)"))
-        run.solver === nothing || haskey(builder.solvers, run.solver) ||
-            throw(ArgumentError("$(builder.id) has unknown solver $(run.solver)"))
-        run.expected in OUQBenchmarks.OUQBENCHMARK_EXPECTED_STATUSES ||
-            throw(ArgumentError("$(builder.id) has unknown expected status $(run.expected)"))
+    for case in builder.cases
+        haskey(builder.objectives, case.objective) ||
+            throw(ArgumentError("$(builder.id) has unknown objective $(case.objective)"))
+        haskey(builder.reduction_algs, case.reduction_alg) ||
+            throw(ArgumentError("$(builder.id) has unknown reduction algorithm $(case.reduction_alg)"))
+        haskey(builder.backends, case.backend) ||
+            throw(ArgumentError("$(builder.id) has unknown backend $(case.backend)"))
+        haskey(builder.parammaps, get(case, :parammap, :default)) ||
+            throw(ArgumentError("$(builder.id) has unknown parammap $(get(case, :parammap, :default))"))
+        case.expected in OUQBENCHMARK_EXPECTED_STATUSES ||
+            throw(ArgumentError("$(builder.id) has unknown expected status $(case.expected)"))
     end
     return true
-end
-
-"""
-    benchmark_builders_for_group(group, builders)
-
-Filter benchmark builders for a CLI test group. `:flood` and
-`:engagement_zones` select families; matrix-oriented groups keep the full builder
-list so the same harness can be used by several CI shards.
-"""
-function benchmark_builders_for_group(group::Symbol, builders)
-    if group == :flood
-        return filter(builder -> builder.family == :flood, builders)
-    elseif group == :engagement_zones || group == Symbol("engagement-zones")
-        return filter(builder -> builder.family == :engagement_zones, builders)
-    else
-        return builders
-    end
 end
