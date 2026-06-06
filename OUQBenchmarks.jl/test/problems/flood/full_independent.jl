@@ -1,7 +1,6 @@
 using Symbolics, ModelingToolkit
 using OUQBase
 using OUQBenchmarks
-using Test
 using OptimizationBBO
 
 # Case2: Q, Kₛ, Zᵥ, and Zₘ are all independent
@@ -39,43 +38,28 @@ end
 
 objective_probability = ℙ(H ≳ h)
 
-runs = ouq_method_matrix(;
-    objectives = [:expectation, :probability],
-    reduction_algs = [:winkler, :canonical],
-    backends = [:optimization_oracle, :optimization_symbolic, :jump],
-    ok = ouq_cases(;
-        objectives = [:expectation, :probability],
-        reduction_algs = [:canonical],
-        backends = [:optimization_oracle, :optimization_symbolic],
+add_benchmark!(
+    OUQBENCHMARK_SUITE,
+    OUQBenchmarkBuilder(;
+        id = :flood_full_independent,
+        random_variable_map = rand_vars,
+        constraints = constraints,
+        objectives = Dict(
+            :expectation => objective_expectation,
+            :probability => objective_probability,
+        ),
+        reduction_algs = [
+            WinklerExtremalMeasures(),
+            StengerCanonicalMoments(),
+        ],
+        backends = [
+            OptimizationLang(Oracle()),
+            OptimizationLang(Symbolic()),
+            JuMPLang(),
+        ],
+        parameters = pars,
+        solver = BBO_adaptive_de_rand_1_bin_radiuslimited(),
+        solver_kwargs = (; maxiters = 100, maxtime = 60.0, verbose = false),
+        tests = Dict(:expectation => 2.51),
     ),
-)
-
-objectives = (;
-    expectation = objective_expectation,
-    probability = objective_probability,
-)
-
-reduction_algs = (;
-    winkler = WinklerExtremalMeasures(),
-    canonical = StengerCanonicalMoments(),
-)
-
-parammaps = (; default = nothing, h3 = Dict(h => 3.0))
-expectations = (; expectation_solution_digits2 = 2.51)
-tags = [:flood, :independent]
-notes = String[]
-
-OUQBenchmarkBuilder(
-    :flood_full_independent,
-    :flood;
-    random_variable_map = rand_vars,
-    constraints = constraints,
-    objectives = objectives,
-    reduction_algs = reduction_algs,
-    runs = runs,
-    parameters = pars,
-    parammaps = parammaps,
-    expectations = expectations,
-    tags = tags,
-    notes = notes,
 )

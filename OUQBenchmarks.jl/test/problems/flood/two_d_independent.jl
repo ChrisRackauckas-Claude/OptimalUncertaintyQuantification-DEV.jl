@@ -1,7 +1,6 @@
 using Symbolics, ModelingToolkit
 using OUQBase
 using OUQBenchmarks
-using Test
 using OptimizationBBO
 
 # Case3: Q and Kₛ are independent, while Zᵥ and Zₘ form one dependent group
@@ -44,44 +43,25 @@ end
 
 objective_probability = ℙ(H ≳ h)
 
-runs = ouq_method_matrix(;
-    objectives = [:expectation, :probability],
-    reduction_algs = [:winkler, :canonical],
-    backends = [:optimization_oracle, :optimization_symbolic, :jump],
-    unsupported = ouq_cases(;
-        objectives = [:expectation, :probability],
-        reduction_algs = [:canonical],
-        backends = [:optimization_oracle, :optimization_symbolic, :jump],
+add_benchmark!(
+    OUQBENCHMARK_SUITE,
+    OUQBenchmarkBuilder(;
+        id = :flood_2d_independent,
+        random_variable_map = rand_vars,
+        constraints = constraints,
+        objectives = Dict(
+            :expectation => objective_expectation,
+            :probability => objective_probability,
+        ),
+        # NOTE: Cannot use canonical moments because Zᵥ and Zₘ form a dependent group.
+        reduction_algs = [WinklerExtremalMeasures()],
+        backends = [
+            OptimizationLang(Oracle()),
+            OptimizationLang(Symbolic()),
+            JuMPLang(),
+        ],
+        parameters = pars,
+        solver = BBO_adaptive_de_rand_1_bin_radiuslimited(),
+        solver_kwargs = (; maxiters = 100, maxtime = 60.0, verbose = false),
     ),
-)
-
-objectives = (;
-    expectation = objective_expectation,
-    probability = objective_probability,
-)
-
-reduction_algs = (;
-    winkler = WinklerExtremalMeasures(),
-    # NOTE: Cannot use canonical moments because Zᵥ and Zₘ form a dependent group.
-    canonical = StengerCanonicalMoments(),
-)
-
-parammaps = (; default = nothing)
-expectations = (;)
-tags = [:flood, :dependent_group]
-notes = ["Cannot use canonical moments because Zᵥ and Zₘ form a dependent group."]
-
-OUQBenchmarkBuilder(
-    :flood_2d_independent,
-    :flood;
-    random_variable_map = rand_vars,
-    constraints = constraints,
-    objectives = objectives,
-    reduction_algs = reduction_algs,
-    runs = runs,
-    parameters = pars,
-    parammaps = parammaps,
-    expectations = expectations,
-    tags = tags,
-    notes = notes,
 )

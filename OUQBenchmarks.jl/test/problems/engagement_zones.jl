@@ -1,7 +1,7 @@
 using Symbolics, ModelingToolkit
 using OUQBase
 using OUQBenchmarks
-using Test
+using Optimization
 using OptimizationBBO
 
 # Case 1: R is independent.
@@ -45,46 +45,30 @@ objective_f =
 
 objective_probability = ℙ(objective_f ≲ 0.0)
 
-runs = ouq_method_matrix(;
-    objectives = [:probability],
-    reduction_algs = [:winkler, :canonical],
-    backends = [:optimization_oracle, :optimization_symbolic, :jump],
-    ok = ouq_cases(;
-        objectives = [:probability],
-        reduction_algs = [:canonical],
-        backends = [:optimization_oracle, :optimization_symbolic],
+add_benchmark!(
+    OUQBENCHMARK_SUITE,
+    OUQBenchmarkBuilder(;
+        id = :engagement_zone_r_only,
+        random_variable_map = rand_vars,
+        constraints = constraints,
+        objectives = Dict(:probability => objective_probability),
+        reduction_algs = [
+            WinklerExtremalMeasures(),
+            StengerCanonicalMoments(;
+                support_alg = EigvalSupportAlg(),
+                weight_alg = EigvecWeightAlg(),
+            ),
+        ],
+        backends = [
+            OptimizationLang(Oracle()),
+            OptimizationLang(Symbolic()),
+            JuMPLang(),
+        ],
+        parameters = pars,
+        parammap = Dict(x => 0.25, y => 1.25),
+        problem_kwargs = (; sense = Optimization.MaxSense),
+        solver = BBO_adaptive_de_rand_1_bin_radiuslimited(),
+        solver_kwargs = (; maxiters = 100, maxtime = 10.0, verbose = false),
+        tests = Dict(:probability => 1.0),
     ),
-)
-
-objectives = (; probability = objective_probability)
-
-reduction_algs = (;
-    winkler = WinklerExtremalMeasures(),
-    canonical = StengerCanonicalMoments(;
-        support_alg = EigvalSupportAlg(),
-        weight_alg = EigvecWeightAlg(),
-    ),
-)
-
-parammaps = (; default = Dict(x => 0.25, y => 1.25))
-expectations = (; probability_solution_digits2 = 1.0)
-tags = [:engagement_zones, :fast, :independent]
-notes = [
-    "Random variable bounds and mean can make the variance constraint infeasible.",
-    "Some historical engagement-zone examples produced negative fitness values.",
-]
-
-OUQBenchmarkBuilder(
-    :engagement_zone_r_only,
-    :engagement_zones;
-    random_variable_map = rand_vars,
-    constraints = constraints,
-    objectives = objectives,
-    reduction_algs = reduction_algs,
-    runs = runs,
-    parameters = pars,
-    parammaps = parammaps,
-    expectations = expectations,
-    tags = tags,
-    notes = notes,
 )
