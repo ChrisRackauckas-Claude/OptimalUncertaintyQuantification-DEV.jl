@@ -1,0 +1,33 @@
+using Test
+using OUQBenchmarks
+
+const OUQBENCHMARK_SUITE = OUQBenchmarkSuite()
+
+include("problems/flood/q_only.jl")
+include("problems/flood/full_independent.jl")
+include("problems/flood/two_d_independent.jl")
+include("problems/flood/full_dependent.jl")
+include("problems/engagement_zones.jl")
+
+const OUQBENCHMARK_BUILDERS = collect(values(OUQBENCHMARK_SUITE.benchmarks))
+
+@testset "OUQBenchmarks" begin
+    @test !isempty(OUQBENCHMARK_BUILDERS)
+    for builder in OUQBENCHMARK_BUILDERS
+        @testset "$(builder.id)" begin
+            for result in run_ouq_benchmark(builder)
+                label = "$(result.objective) / $(typeof(result.reduction_alg)) / $(typeof(result.backend))"
+                @testset "$label" begin
+                    if result.status == :ok
+                        rounded_value = round(result.value; digits = 2)
+                        @info "OUQBenchmark passed" benchmark = result.benchmark objective = result.objective reduction_alg = typeof(result.reduction_alg) backend = typeof(result.backend) value = rounded_value expected = result.expected
+                        @test rounded_value == result.expected
+                    else
+                        @info "OUQBenchmark failed" benchmark = result.benchmark objective = result.objective reduction_alg = typeof(result.reduction_alg) backend = typeof(result.backend) error = result.error
+                        @test false
+                    end
+                end
+            end
+        end
+    end
+end

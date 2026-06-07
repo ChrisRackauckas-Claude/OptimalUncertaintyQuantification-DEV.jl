@@ -18,61 +18,58 @@ concurrency:
 
 jobs:
   test:
-    name: "Test ${{ matrix.submodule }} on Julia ${{ matrix.version }}"
+    name: "Test workspace on Julia 1.12"
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        submodule:
-          - CanonicalMoments
-          - DiscreteMeasures
-          - OUQBase
-        version:
-          - '1.12'
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: "Setup Julia ${{ matrix.version }}"
+      - name: Setup Julia 1.12
         uses: julia-actions/setup-julia@v2
         with:
-          version: "${{ matrix.version }}"
+          version: '1.12'
       
       - name: Cache Julia artifacts
         uses: julia-actions/cache@v1
         with:
           token: "${{ secrets.GITHUB_TOKEN }}"
 
-      - name: "Instantiate workspace and run tests for ${{ matrix.submodule }}"
+      - name: Instantiate and precompile workspace
         run: |
           julia --project=. -e '
             using Pkg
-            Pkg.instantiate()
-            Pkg.test("${{ matrix.submodule }}")
+            Pkg.instantiate(workspace = true)
+            Pkg.precompile(workspace = true)
           '
 
-  upload-manifest:
-    name: "Upload Manifest"
-    runs-on: ubuntu-latest
-    needs: test
-    if: always()
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Julia
-        uses: julia-actions/setup-julia@v2
-        with:
-          version: '1'
-
-      - name: Generate Manifest
+      - name: Run subproject tests serially
         run: |
           julia --project=. -e '
             using Pkg
-            Pkg.instantiate()
+
+            packages = [
+                "CanonicalMoments",
+                "DiscreteMeasures",
+                "OUQBase",
+                "OUQBenchmarks",
+            ]
+            failures = String[]
+
+            for package in packages
+                @info "Testing package" package
+                try
+                    Pkg.test(package)
+                catch err
+                    push!(failures, package)
+                    @error "Package tests failed" package exception = (err, catch_backtrace())
+                end
+            end
+
+            isempty(failures) || error("Failed package tests: " * join(failures, ", "))
           '
 
       - name: Upload Manifest
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: Manifest

@@ -3,5 +3,15 @@ uuid = "c88f5a9a-c279-4429-a716-97ede9a8912e"
 version = "0.1.0"
 authors = ["avinashresearch1 <avinash.subramanian.research@gmail.com>"]
 
+[deps]
+OUQBase = "01930cae-99d2-7439-8f4f-ace2ece9f1b9"
+Optimization = "7f7a1694-90dd-40f0-9382-eb1efda571ba"
+
+[sources]
+OUQBase = {path = "../OUQBase.jl"}
+
 [workspace]
 projects = ["WindPathPlanning.jl"]
+
+[compat]
+julia = "1.12"
