@@ -22,3 +22,6 @@ ChainRulesCoreExt = "ChainRulesCore"
 ForwardDiffExt = "ForwardDiff"
 IntervalArithmeticExt = "IntervalArithmetic"
 SymbolicsExt = "Symbolics"
+
+[compat]
+julia = "1.12"

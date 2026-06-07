@@ -12,3 +12,6 @@ OUQBase = {path = "../OUQBase.jl"}
 
 [workspace]
 projects = ["WindPathPlanning.jl"]
+
+[compat]
+julia = "1.12"

@@ -92,26 +92,27 @@ expected value in `benchmark.tests`.
 """
 function run_ouq_benchmark(benchmark::OUQBenchmarkBuilder)
     isempty(benchmark.tests) && return NamedTuple[]
-    benchmark.solver === nothing &&
-        throw(ArgumentError("$(benchmark.id) has tests but no solver"))
 
     results = NamedTuple[]
     for (objective_name, expected) in pairs(benchmark.tests)
-        objective = benchmark.objectives[objective_name]
-        for reduction_alg in benchmark.reduction_algs
-            system_kwargs = (;
-                objective = objective,
-                constraints = benchmark.constraints,
-                random_variable_map = benchmark.random_variable_map,
-                reduction_alg = reduction_alg,
-            )
-            system = if benchmark.parameters === nothing
-                OUQSystem(; system_kwargs...)
-            else
-                OUQSystem(; system_kwargs..., parameters = benchmark.parameters)
-            end
+        for reduction_alg in benchmark.reduction_algs, backend in benchmark.backends
+            try
+                objective = benchmark.objectives[objective_name]
+                benchmark.solver === nothing &&
+                    throw(ArgumentError("$(benchmark.id) has tests but no solver"))
 
-            for backend in benchmark.backends
+                system_kwargs = (;
+                    objective = objective,
+                    constraints = benchmark.constraints,
+                    random_variable_map = benchmark.random_variable_map,
+                    reduction_alg = reduction_alg,
+                )
+                system = if benchmark.parameters === nothing
+                    OUQSystem(; system_kwargs...)
+                else
+                    OUQSystem(; system_kwargs..., parameters = benchmark.parameters)
+                end
+
                 problem_kwargs = if benchmark.parammap === nothing
                     benchmark.problem_kwargs
                 else
@@ -126,6 +127,7 @@ function run_ouq_benchmark(benchmark::OUQBenchmarkBuilder)
                 push!(
                     results,
                     (;
+                        status = :ok,
                         benchmark = benchmark.id,
                         objective = objective_name,
                         reduction_alg = reduction_alg,
@@ -133,6 +135,22 @@ function run_ouq_benchmark(benchmark::OUQBenchmarkBuilder)
                         expected = expected,
                         value = solution.objective,
                         solution = solution,
+                        error = nothing,
+                    ),
+                )
+            catch err
+                push!(
+                    results,
+                    (;
+                        status = :failed,
+                        benchmark = benchmark.id,
+                        objective = objective_name,
+                        reduction_alg = reduction_alg,
+                        backend = backend,
+                        expected = expected,
+                        value = nothing,
+                        solution = nothing,
+                        error = sprint(showerror, err),
                     ),
                 )
             end

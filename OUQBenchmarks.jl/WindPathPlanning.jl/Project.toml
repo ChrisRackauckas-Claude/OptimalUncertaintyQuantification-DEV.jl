@@ -12,3 +12,6 @@ Makie = "ee78f7c6-11fb-53f2-987a-cfe4a2b5a57a"
 OrdinaryDiffEq = "1dea7af3-3e70-54e6-95c3-0bf5283fa5ed"
 ReachabilityAnalysis = "1e97bd63-91d1-579d-8e8d-501d2b57c93f"
 TaylorModels = "314ce334-5f6e-57ae-acf6-00b6e903104a"
+
+[compat]
+julia = "1.12"
