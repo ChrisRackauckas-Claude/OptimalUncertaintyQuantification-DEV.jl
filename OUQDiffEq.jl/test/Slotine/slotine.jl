@@ -38,7 +38,7 @@ model_eqns = [
     D(y) ~ 3 * x - y
 ] 
 
-@named model = ODESystem(model_eqns, t, vars, [])
+@named model = System(model_eqns, t, vars, [])
 
 
 ###########################################################
@@ -49,25 +49,29 @@ rand_vars = @random_variables begin
     Independent(y0, bounds = (0.8, 1.2))
 end
 
-information_constraints = [
+constraints = [
     𝔼(x0) ~ 1.0
     𝔼(y0) ~ 1.0
 #=     𝔼(x0^2) ~ 1.0
     𝔼(y0^2) ~ 1.0 =#
 ]
 
-admissible_set = AdmissibleSet(rand_vars, information_constraints)
-
 objective = ℙ(EvalAt(2.5)(y) ≲ -3.1)
 
-# Currently only initial conditions can be uncertain. 
+# Currently only initial conditions can be uncertain.
 u0_map = Dict(x => x0, y => y0)
+flowmap = ReachabilityFlowmap(TMJets(abstol=1e-4, orderT=4, orderQ=2, adaptive=true))
+ivp_model = OUQIVPSystem(model; u0map = u0_map, tspan = (0.0, 5.0), flowmap)
 
-ouq_sys = OUQSystem(; objective, admissible_set, reduction_alg = StengerCanonicalMoments(), model, metadata = Dict(:timespan => (0.0, 5.0), :u0_map => u0_map))
+ouq_sys = OUQSystem(;
+    objective,
+    model = ivp_model,
+    constraints,
+    random_variable_map = rand_vars,
+    reduction_alg = StengerCanonicalMoments(),
+)
 
-sense = :Minimize
-range_bounding_alg = TMJets(abstol=1e-4, orderT=4, orderQ=2, adaptive=true)
-ouq_prob = OUQProblem(ouq_sys, sense, OptimizationModel(), Oracle(); range_bounding_alg)
+ouq_prob = OUQProblem(ouq_sys, OptimizationLang(Oracle()))
 
 
 # In the OptimizationBBO_Solver tests package:

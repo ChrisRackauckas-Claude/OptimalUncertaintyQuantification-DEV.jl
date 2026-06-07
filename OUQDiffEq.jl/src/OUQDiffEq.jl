@@ -2,8 +2,8 @@ module OUQDiffEq
 
 using OUQBase
 using OUQBase: OUQSystem, ProbabilityObjective, ExpectationObjective,
-    StengerCanonicalMoments, OptimizationModel, Oracle,
-    raw_moments_map, p_free_map, anydict,
+    StengerReductionData, OptimizationLang, Oracle,
+    anydict,
     𝔼, ℙ, ℙ_
 
 using ModelingToolkit
@@ -21,6 +21,8 @@ using LazySets
 using Optimization
 
 const RA = ReachabilityAnalysis
+
+export AbstractOUQFlowmap, ReachabilityFlowmap, PointwiseSolveFlowmap, OUQIVPSystem
 
 include("interface.jl")
 

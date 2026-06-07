@@ -4,7 +4,7 @@ authors = ["Avinash Subramanian (JuliaHub), Alexander Von Moll (AFRL), Adam Gerl
 version = "0.1.0"
 
 [workspace]
-projects = ["CanonicalMoments.jl", "DiscreteMeasures.jl", "OUQBase.jl", "OUQBenchmarks.jl"]
+projects = ["CanonicalMoments.jl", "DiscreteMeasures.jl", "OUQBase.jl", "OUQBenchmarks.jl", "OUQDiffEq.jl"]
 
 [deps]
 ModelingToolkit = "961ee093-0014-501f-94e3-6117800e7a78"
