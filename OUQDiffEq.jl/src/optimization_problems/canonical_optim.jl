@@ -52,28 +52,26 @@ function map_unknowns_to_reach_sol(ouq_sys, model::OUQIVPModel, timeslice)
     return map_unknowns_to_reach_sol(ouq_sys, model, model.flowmap_alg, timeslice)
 end
 
-function map_unknowns_to_reach_sol(
+function OUQDiffEq.map_unknowns_to_reach_sol(
     ouq_sys,
-    model::OUQIVPModel,
-    flowmap_alg::ReachabilityFlowmapAlgorithm,
     timeslice,
 )
-    model_prob = get_model_prob(ouq_sys, model)
 
     function prob_f_iip!(dx, x, p, t)
-        model_prob.f.f.f_iip(dx, x, p, t)
+        ouq_sys.model.problem.f.f.f_iip(dx, x, p, t)
         return dx
     end
 
     # Note: Both ordered unknowns and rand_vars are ordered but this order may not be the same.
     # We always need to use the model.u0map for this.
-    ordered_unknowns = unknowns(model_prob.f.sys)
+    ordered_unknowns = unknowns(ouq_sys.model.problem.f.sys)
+
     # TODO: Deal with the case where some of the u0s are not random variables?
-    var_u0_bounds = Dict(var => _ivp_initial_bounds(initial_value) for (var, initial_value) in model.u0map)
+    var_u0_bounds = Dict(var => ModelingToolkit.getbounds(initial_value) for (var, initial_value) in ouq_sys.model.u0map)
 
     low = [var_u0_bounds[ordered_unknowns[i]][1] for i in 1:length(ordered_unknowns)]
     high = [var_u0_bounds[ordered_unknowns[i]][2] for i in 1:length(ordered_unknowns)]
-    _dim = length(model_prob.u0)
+    _dim = length(ouq_sys.model.problem.u0)
 
     dom_orig = Hyperrectangle(; low, high)  #define from LazySets.jl
     # Construct BlackBoxContinuousSystem directly instead of @system macro,
@@ -82,7 +80,7 @@ function map_unknowns_to_reach_sol(
     prob = IVP(sys, dom_orig)
 
     # Solve for an enclosure of the flow map using the configured algorithm.
-    reach_sol = solve(prob; T = model.problem.tspan[2], alg = flowmap_alg.alg, params = model_prob.p);
+    reach_sol = solve(prob; T = ouq_sys.model.problem.tspan[2], alg = ouq_sys.model.flowmap_alg.alg, params = ouq_sys.model.problem.p);
     reach_sol_normalized_t = evaluate(reach_sol(timeslice), timeslice)
     unknowns_to_reach_sol_dict = OrderedDict(ordered_unknowns .=> reach_sol_normalized_t)
     return reach_sol, unknowns_to_reach_sol_dict, dom_orig, low, high
