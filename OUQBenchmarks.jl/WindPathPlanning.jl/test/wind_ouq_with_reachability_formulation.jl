@@ -199,3 +199,40 @@ println("All segments solved.")
 
 flowpipe_fig = plot_time_flowpipe(seg_results)
 save(joinpath(@__DIR__, "reachability_formulation_flowpipe.svg"), flowpipe_fig)
+
+# OUQ formulation :
+using OUQBase
+using Symbolics, ModelingToolkit
+
+rand_vars = @random_variables begin
+    Independent(w̄, bounds = (w̄_lb, w̄_ub))
+    Independent(θw, bounds = (θw_lb, θw_ub))
+end
+
+constraints = [
+    𝔼(w̄) ~ 0.4
+    𝔼(θw) ~ 2*π/9
+]
+
+reach_sol_normalized_1 = TaylorModels.evaluate(seg_results[1].sol(Δs_path[1]), Δs_path[1])
+reach_sol_normalized_2 = TaylorModels.evaluate(seg_results[2].sol(Δs_path[2]), Δs_path[2])
+reach_sol_normalized_end = TaylorModels.evaluate(seg_results[end].sol(Δs_path[end]), Δs_path[end])
+
+x_cand_1 = [
+    0.0
+    w̄
+    θw
+    0.5
+    0.5
+    0.5
+]
+
+x_cand_1 = fill(0.5, 6)
+
+
+
+time_to_go_1 = inf(reach_sol_normalized_1[1](x_cand_1))
+
+H = (Q / (300 * Kₛ * ((Zₘ - Zᵥ) / 5000)^(0.5)))^(3 / 5)
+
+objective_expectation = 𝔼(H)
