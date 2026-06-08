@@ -62,6 +62,5 @@ ouq_sys = OUQSystem(;
 
 ouq_prob = OUQProblem(ouq_sys, OptimizationLang(Oracle()))
 
-
 # In the OptimizationBBO_Solver tests package:
 @time sol = solve(ouq_prob.optim_model, BBO_adaptive_de_rand_1_bin_radiuslimited(); maxiters = 1000, maxtime = 20.0, verbose = true)
