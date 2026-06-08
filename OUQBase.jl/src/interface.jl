@@ -46,7 +46,7 @@ function _build_independent_expr(line::Expr)
     var_names = line.args[2]
     if var_names isa Symbol
         @assert length(line.args) == 3 && line.args[3].args[1] == :bounds "Bounds must be specified for each variable"
-        var_bound = (line.args[3].args[2].args[1], line.args[3].args[2].args[2])
+        var_bound = line.args[3].args[2]
         # Use esc() to evaluate @variables in the caller's scope
         return quote
             var_binding =

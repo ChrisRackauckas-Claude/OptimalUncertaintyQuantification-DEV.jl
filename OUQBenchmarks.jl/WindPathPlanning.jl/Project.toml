@@ -9,17 +9,19 @@ GLMakie = "e9467ef8-e4e7-5192-8a1a-b1aee30e663a"
 GeometryBasics = "5c1252a2-5f33-56bf-86c9-59e7332b4326"
 LazySets = "b4f0291d-fe17-52bc-9479-3d1a343d9043"
 Makie = "ee78f7c6-11fb-53f2-987a-cfe4a2b5a57a"
+ModelingToolkit = "961ee093-0014-501f-94e3-6117800e7a78"
 OUQBase = "01930cae-99d2-7439-8f4f-ace2ece9f1b9"
-OrdinaryDiffEq = "1dea7af3-3e70-54e6-95c3-0bf5283fa5ed"
-ReachabilityAnalysis = "1e97bd63-91d1-579d-8e8d-501d2b57c93f"
-TaylorModels = "314ce334-5f6e-57ae-acf6-00b6e903104a"
 Optimization = "7f7a1694-90dd-40f0-9382-eb1efda571ba"
 OptimizationBBO = "3e6eede4-6085-4f62-9a71-46d9bc1eb92b"
+OrdinaryDiffEq = "1dea7af3-3e70-54e6-95c3-0bf5283fa5ed"
+ReachabilityAnalysis = "1e97bd63-91d1-579d-8e8d-501d2b57c93f"
 Symbolics = "0c5d862f-8b57-4792-8d23-62f2024744c7"
-ModelingToolkit = "961ee093-0014-501f-94e3-6117800e7a78"
+TaylorModels = "314ce334-5f6e-57ae-acf6-00b6e903104a"
+TaylorSeries = "6aa5eb33-94cf-58f4-a9d0-e4b2c4fc25ea"
 
 [sources]
 OUQBase = {path = "../../OUQBase.jl"}
 
 [compat]
+TaylorSeries = "0.21.10"
 julia = "1.12"

@@ -1,6 +1,11 @@
 using OrdinaryDiffEq
 using LazySets, TaylorModels, ReachabilityAnalysis
 using CairoMakie
+using OUQBase
+using Symbolics, ModelingToolkit
+using TaylorSeries
+using Optimization
+using OptimizationBBO
 
 using Random
 Random.seed!(1235)
@@ -201,8 +206,6 @@ flowpipe_fig = plot_time_flowpipe(seg_results)
 save(joinpath(@__DIR__, "reachability_formulation_flowpipe.svg"), flowpipe_fig)
 
 # OUQ formulation :
-using OUQBase
-using Symbolics, ModelingToolkit
 
 rand_vars = @random_variables begin
     Independent(w̄, bounds = (w̄_lb, w̄_ub))
@@ -215,6 +218,10 @@ constraints = [
 ]
 
 reach_sol_normalized_1 = TaylorModels.evaluate(seg_results[1].sol(Δs_path[1]), Δs_path[1])
+
+p_1 = TaylorModels.polynomial(reach_sol_normalized_1[1])       # TaylorN polynomial
+rem = TaylorModels.remainder(reach_sol_normalized_1[1])      # interval remainder
+
 reach_sol_normalized_2 = TaylorModels.evaluate(seg_results[2].sol(Δs_path[2]), Δs_path[2])
 reach_sol_normalized_end = TaylorModels.evaluate(seg_results[end].sol(Δs_path[end]), Δs_path[end])
 
@@ -227,12 +234,40 @@ x_cand_1 = [
     0.5
 ]
 
-x_cand_1 = fill(0.5, 6)
+#x_cand_1 = fill(0.5, 6)
 
+time_to_go_1 = TaylorSeries.evaluate(p_1, x_cand_1; sorting = false)
 
+#time_to_go_1 = inf(reach_sol_normalized_1[1](x_cand_1))
 
-time_to_go_1 = inf(reach_sol_normalized_1[1](x_cand_1))
+#H = (Q / (300 * Kₛ * ((Zₘ - Zᵥ) / 5000)^(0.5)))^(3 / 5)
 
-H = (Q / (300 * Kₛ * ((Zₘ - Zᵥ) / 5000)^(0.5)))^(3 / 5)
+objective_expectation = 𝔼(time_to_go_1) + sup(rem)
 
-objective_expectation = 𝔼(H)
+ouq_sys_expectation_canonical_moments = OUQSystem(;
+    objective=objective_expectation,
+    constraints,
+    random_variable_map = rand_vars,
+    reduction_alg=StengerCanonicalMoments())
+
+ouq_prob = OUQProblem(ouq_sys_expectation_canonical_moments, OptimizationLang(Oracle()))
+sol = solve(
+    ouq_prob.optim_model,
+    BBO_adaptive_de_rand_1_bin_radiuslimited();
+    maxiters=500,
+    maxtime=60.0,
+    verbose=true,
+)
+
+sol.objective
+
+R1 = seg_results[1].sol(Δs_path[1])
+H1 = state_hyperrectangle(set(R1))
+
+# OUQ objective of expected time to go after 1st segment: 
+sol.objective 
+
+# Get reachable set: 
+t1_lower = low(H1)[1]
+t1_upper = high(H1)[1]
+
