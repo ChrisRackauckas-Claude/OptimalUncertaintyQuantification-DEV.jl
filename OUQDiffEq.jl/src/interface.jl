@@ -3,8 +3,8 @@
 #
 # Restrictions:
 # 1. Only single time slice allowed (extracted from EvalAt in the objective).
-# 2. Only initial conditions can be uncertain. The mapping is specified in OUQIVPSystem.u0map.
-# 3. OUQIVPSystem.system must be an ODESystem and remain so after MTK compilation.
+# 2. Only initial conditions can be uncertain. The mapping is specified in OUQIVPModel.u0map.
+# 3. OUQIVPModel.system must be an ODESystem and remain so after MTK compilation.
 
 """
     AbstractOUQFlowmap
@@ -22,7 +22,7 @@ abstract type AbstractOUQFlowmap end
 Flowmap strategy that encloses the IVP solution map with a reachability
 algorithm such as `TMJets`. This replaces the old loose
 `metadata[:range_bounding_alg]`-style coupling with an explicit object stored
-on `OUQIVPSystem`.
+on `OUQIVPModel`.
 """
 struct ReachabilityFlowmap{A} <: AbstractOUQFlowmap
     "Reachability algorithm used to enclose `u0 -> u(t)`."
@@ -50,14 +50,14 @@ function PointwiseSolveFlowmap(alg; kwargs...)
 end
 
 """
-    OUQIVPSystem(system::ODESystem; u0map, tspan, flowmap)
+    OUQIVPModel(system::ODESystem; u0map, tspan, flowmap)
 
 Typed model object for dynamic OUQ initial-value problems. It stores the ODE
 system, the map from ODE states to primitive random variables or deterministic
 initial values, the integration time span, and the flowmap strategy used to
 obtain observables at objective times.
 """
-struct OUQIVPSystem{S,U,T,F<:AbstractOUQFlowmap}
+struct OUQIVPModel{S,U,T,F<:AbstractOUQFlowmap}
     "ModelingToolkit ODE system whose states appear in `EvalAt` objectives."
     system::S
     "Map from ODE state variables to random variables or deterministic initial values."
@@ -68,13 +68,13 @@ struct OUQIVPSystem{S,U,T,F<:AbstractOUQFlowmap}
     flowmap::F
 end
 
-function OUQIVPSystem(
+function OUQIVPModel(
     system::ODESystem;
     u0map,
     tspan,
     flowmap::AbstractOUQFlowmap,
 )
-    return OUQIVPSystem(system, u0map, tspan, flowmap)
+    return OUQIVPModel(system, u0map, tspan, flowmap)
 end
 
 """
@@ -120,13 +120,13 @@ end
 
 
 """
-    get_model_prob(ouq_sys, model::OUQIVPSystem)
+    get_model_prob(ouq_sys, model::OUQIVPModel)
 
 Build the SciML `ODEProblem` used by the current reachability flowmap path.
 Random-variable initial conditions are replaced by midpoint defaults so MTK can
 compile the ODE before the reachability domain is constructed from bounds.
 """
-function get_model_prob(ouq_sys, model::OUQIVPSystem)
+function get_model_prob(ouq_sys, model::OUQIVPModel)
     ssys = mtkcompile(model.system)
     rand_vars = reduce(vcat, values(ouq_sys.random_variable_map); init = Num[])
     rand_var_bounds = ModelingToolkit.getbounds.(rand_vars)
@@ -136,19 +136,19 @@ function get_model_prob(ouq_sys, model::OUQIVPSystem)
 end
 
 """
-    map_unknowns_to_reach_sol(ouq_sys, model::OUQIVPSystem, timeslice)
+    map_unknowns_to_reach_sol(ouq_sys, model::OUQIVPModel, timeslice)
 
 Build a reachability problem from the IVP system, solve it, and evaluate the reach set
 at the given `timeslice`. Returns (reach_sol, unknowns_to_reach_sol_dict, dom_orig, low, high).
 `timeslice` is extracted from the EvalAt expression in the objective.
 """
-function map_unknowns_to_reach_sol(ouq_sys, model::OUQIVPSystem, timeslice)
+function map_unknowns_to_reach_sol(ouq_sys, model::OUQIVPModel, timeslice)
     return map_unknowns_to_reach_sol(ouq_sys, model, model.flowmap, timeslice)
 end
 
 function map_unknowns_to_reach_sol(
     ouq_sys,
-    model::OUQIVPSystem,
+    model::OUQIVPModel,
     flowmap::ReachabilityFlowmap,
     timeslice,
 )
@@ -184,11 +184,11 @@ end
 
 function map_unknowns_to_reach_sol(
     ouq_sys,
-    model::OUQIVPSystem,
+    model::OUQIVPModel,
     flowmap::PointwiseSolveFlowmap,
     timeslice,
 )
-    throw(ArgumentError("PointwiseSolveFlowmap is part of the OUQIVPSystem interface, but its optimisation path is not implemented yet."))
+    throw(ArgumentError("PointwiseSolveFlowmap is part of the OUQIVPModel interface, but its optimisation path is not implemented yet."))
 end
 
 
@@ -200,7 +200,7 @@ function OUQBase.construct_optimization_problem(
     reduction_data::StengerReductionData,
     parammap,
     ::OptimizationLang{Oracle},
-    model::OUQIVPSystem;
+    model::OUQIVPModel;
     adtype::AbstractADType = SciMLBase.NoAD(),
     sense::Symbol = :Minimize,
     kwargs...)
@@ -297,6 +297,61 @@ function OUQBase.construct_optimization_problem(
         obj_expression = obj_expression_in_terms_of_states,
         timeslice = timeslice,
         flowmap = model.flowmap,
+    )
+    return opt_prob, debug_info
+end
+
+function construct_optimization_problem(
+    ouq_sys,
+    reduction_data::StengerReductionData,
+    parammap,
+    ::OptimizationLang{Oracle},
+    model::OUQIVPModel;
+    adtype::AbstractADType = SciMLBase.NoAD(),
+    kwargs...,
+)
+    decision_vars = reduction_data.decision_vars
+    reduced_objective = reduce_compound_objective(ouq_sys)
+    parameters = ouq_sys.parameters
+    parameter_defaults =
+        parameters isa SciMLBase.NullParameters ? Dict() :
+        Dict(parameter => ModelingToolkit.getdefault(parameter) for parameter in parameters)
+
+    objective_f = if parameters isa SciMLBase.NullParameters
+        objective_eval = Symbolics.build_function(
+            reduced_objective,
+            decision_vars;
+            expression = Val(false),
+        )
+
+        (candidate, ps) -> objective_eval(candidate)
+    else
+        objective_eval = Symbolics.build_function(
+            reduced_objective,
+            decision_vars,
+            parameters;
+            expression = Val(false),
+        )
+
+        function (candidate, ps)
+            parameter_map = merge(parameter_defaults, anydict(ps))
+            parameter_values = [parameter_map[parameter] for parameter in parameters]
+            return objective_eval(candidate, parameter_values)
+        end
+    end
+
+    decision_var_bounds = ModelingToolkit.getbounds.(decision_vars)
+    lb = first.(decision_var_bounds)
+    ub = last.(decision_var_bounds)
+    u0 = 0.5 .* (lb .+ ub)
+
+    opt_f = OptimizationFunction(objective_f, adtype)
+    opt_prob = OptimizationProblem(opt_f, u0, parammap; lb, ub, kwargs...)
+    debug_info = (
+        objective_f = objective_f,
+        objective = reduced_objective,
+        decision_vars_cand = u0,
+        parameter_defaults = parameter_defaults,
     )
     return opt_prob, debug_info
 end

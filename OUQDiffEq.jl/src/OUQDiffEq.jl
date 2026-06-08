@@ -22,7 +22,7 @@ using Optimization
 
 const RA = ReachabilityAnalysis
 
-export AbstractOUQFlowmap, ReachabilityFlowmap, PointwiseSolveFlowmap, OUQIVPSystem
+export AbstractOUQFlowmap, ReachabilityFlowmap, PointwiseSolveFlowmap, OUQIVPModel
 
 include("interface.jl")
 

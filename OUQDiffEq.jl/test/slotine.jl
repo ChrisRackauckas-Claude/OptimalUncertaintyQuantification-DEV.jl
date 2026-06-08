@@ -47,13 +47,10 @@ constraints = [
 
 objective = ℙ(EvalAt(2.5)(y) ≲ -3.1)
 
-
-
-
 # Currently only initial conditions can be uncertain.
 u0_map = Dict(x => x0, y => y0)
 flowmap = ReachabilityFlowmap(TMJets(abstol=1e-4, orderT=4, orderQ=2, adaptive=true))
-ivp_model = OUQIVPSystem(model; u0map = u0_map, tspan = (0.0, 5.0), flowmap)
+ivp_model = OUQIVPModel(model; u0map = u0_map, tspan = (0.0, 5.0), flowmap)
 
 ouq_sys = OUQSystem(;
     objective,
