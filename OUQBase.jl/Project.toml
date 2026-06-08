@@ -1,6 +1,6 @@
 name = "OUQBase"
 uuid = "01930cae-99d2-7439-8f4f-ace2ece9f1b9"
-version = "0.2.0"
+version = "0.1.0"
 authors = ["Avinash Subramanian (JuliaHub), Benjamin Chung (JuliaHub), Adam Gerlach (AFRL)"]
 
 [workspace]

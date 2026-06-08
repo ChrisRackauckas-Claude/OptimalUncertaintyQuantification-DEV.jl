@@ -9,9 +9,13 @@ projects = ["CanonicalMoments.jl", "DiscreteMeasures.jl", "OUQBase.jl", "OUQBenc
 [deps]
 ModelingToolkit = "961ee093-0014-501f-94e3-6117800e7a78"
 Optimization = "7f7a1694-90dd-40f0-9382-eb1efda571ba"
-OptimizationBBO = "3e6eede4-6085-4f62-9a71-46d9bc1eb92b"
 OptimizationBase = "bca83a33-5cc9-4baa-983d-23429ab6bcbb"
+OrderedCollections = "bac558e1-5e72-5ebc-8fee-abe8a469f55d"
 Symbolics = "0c5d862f-8b57-4792-8d23-62f2024744c7"
 
 [compat]
 julia = "1.12"
+ModelingToolkit = "11"
+Optimization = "5.5.0"
+Symbolics = "7"
+
