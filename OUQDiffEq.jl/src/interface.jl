@@ -29,8 +29,6 @@ struct ReachabilityFlowmap{A} <: AbstractOUQFlowmap
     alg::A
 end
 
-ReachabilityFlowmap(alg) = ReachabilityFlowmap{typeof(alg)}(alg)
-
 """
     PointwiseSolveFlowmap(alg; kwargs...)
 
