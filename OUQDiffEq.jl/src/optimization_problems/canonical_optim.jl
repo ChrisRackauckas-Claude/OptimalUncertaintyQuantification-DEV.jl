@@ -43,17 +43,13 @@ end
 """
     get_model_prob(ouq_sys, model::OUQIVPModel)
 
-Build the SciML `ODEProblem` used by the current reachability flowmap path.
-Random-variable initial conditions are replaced by midpoint defaults so MTK can
-compile the ODE before the reachability domain is constructed from bounds.
+Return the compiled SciML `ODEProblem` stored by the IVP model. The
+`OUQIVPModel` constructor has already replaced bounded random-variable initial
+conditions with midpoint defaults so downstream flowmap algorithms do not
+recompile the ModelingToolkit system.
 """
 function get_model_prob(ouq_sys, model::OUQIVPModel)
-    ssys = mtkcompile(model.system)
-    rand_vars = reduce(vcat, values(ouq_sys.random_variable_map); init = Num[])
-    rand_var_bounds = ModelingToolkit.getbounds.(rand_vars)
-    rand_var_defaults = Dict(r => 0.5 * (rand_var_bounds[i][1] + rand_var_bounds[i][2]) for (i, r) in enumerate(rand_vars))
-    u0_map_subbed = Dict(var => get(rand_var_defaults, rand_var, rand_var) for (var, rand_var) in model.u0map)
-    ODEProblem(ssys, u0_map_subbed, model.tspan)
+    return model.problem
 end
 
 """
@@ -64,13 +60,13 @@ at the given `timeslice`. Returns (reach_sol, unknowns_to_reach_sol_dict, dom_or
 `timeslice` is extracted from the EvalAt expression in the objective.
 """
 function map_unknowns_to_reach_sol(ouq_sys, model::OUQIVPModel, timeslice)
-    return map_unknowns_to_reach_sol(ouq_sys, model, model.flowmap, timeslice)
+    return map_unknowns_to_reach_sol(ouq_sys, model, model.flowmap_alg, timeslice)
 end
 
 function map_unknowns_to_reach_sol(
     ouq_sys,
     model::OUQIVPModel,
-    flowmap::ReachabilityFlowmap,
+    flowmap_alg::ReachabilityFlowmapAlgorithm,
     timeslice,
 )
     model_prob = get_model_prob(ouq_sys, model)
@@ -84,7 +80,7 @@ function map_unknowns_to_reach_sol(
     # We always need to use the model.u0map for this.
     ordered_unknowns = unknowns(model_prob.f.sys)
     # TODO: Deal with the case where some of the u0s are not random variables?
-    var_u0_bounds = Dict(var => ModelingToolkit.getbounds(rand_var) for (var, rand_var) in model.u0map)
+    var_u0_bounds = Dict(var => _ivp_initial_bounds(initial_value) for (var, initial_value) in model.u0map)
 
     low = [var_u0_bounds[ordered_unknowns[i]][1] for i in 1:length(ordered_unknowns)]
     high = [var_u0_bounds[ordered_unknowns[i]][2] for i in 1:length(ordered_unknowns)]
@@ -96,8 +92,8 @@ function map_unknowns_to_reach_sol(
     sys = MathematicalSystems.BlackBoxContinuousSystem(prob_f_iip!, _dim)
     prob = IVP(sys, dom_orig)
 
-    # Solve for flowmap
-    reach_sol = solve(prob; T = model.tspan[2], alg = flowmap.alg, params = model_prob.p);
+    # Solve for an enclosure of the flow map using the configured algorithm.
+    reach_sol = solve(prob; T = model.problem.tspan[2], alg = flowmap_alg.alg, params = model_prob.p);
     reach_sol_normalized_t = evaluate(reach_sol(timeslice), timeslice)
     unknowns_to_reach_sol_dict = OrderedDict(ordered_unknowns .=> reach_sol_normalized_t)
     return reach_sol, unknowns_to_reach_sol_dict, dom_orig, low, high
@@ -106,15 +102,15 @@ end
 function map_unknowns_to_reach_sol(
     ouq_sys,
     model::OUQIVPModel,
-    flowmap::PointwiseSolveFlowmap,
+    flowmap_alg::PointwiseSolveFlowmapAlgorithm,
     timeslice,
 )
-    throw(ArgumentError("PointwiseSolveFlowmap is part of the OUQIVPModel interface, but its optimisation path is not implemented yet."))
+    throw(ArgumentError("PointwiseSolveFlowmapAlgorithm is part of the OUQIVPModel interface, but its optimisation path is not implemented yet."))
 end
 
 
 # Extends OUQBase.construct_optimization_problem for IVP models with an
-# explicit flowmap object. This method follows OUQBase's current five-argument
+# explicit flowmap algorithm object. This method follows OUQBase's current five-argument
 # internal dispatch path so callers can use OUQProblem(ouq_sys, OptimizationLang(Oracle())).
 function OUQBase.construct_optimization_problem(
     ouq_sys::OUQSystem,
@@ -152,7 +148,7 @@ function OUQBase.construct_optimization_problem(
 
     # Extract timeslice from EvalAt in the objective, then solve reachability at that time
     # We need ordered_unknowns to identify which symbolic functions are state variables.
-    # get_model_prob builds the simplified ODE; its unknowns tell us the state variable symbols.
+    # The stored ODEProblem's compiled system tells us the state variable symbols.
     model_prob = get_model_prob(ouq_sys, model)
     ordered_unknowns = unknowns(model_prob.f.sys)
     timeslice = extract_timeslice(obj_expression_in_terms_of_states, ordered_unknowns)
@@ -217,7 +213,7 @@ function OUQBase.construct_optimization_problem(
         parammap = parammap,
         obj_expression = obj_expression_in_terms_of_states,
         timeslice = timeslice,
-        flowmap = model.flowmap,
+        flowmap_alg = model.flowmap_alg,
     )
     return opt_prob, debug_info
 end
