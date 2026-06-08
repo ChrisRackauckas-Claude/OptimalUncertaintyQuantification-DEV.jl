@@ -1,4 +1,4 @@
-using Symbolics, ModelingToolkit
+using ModelingToolkit
 using TaylorModels
 using ReachabilityAnalysis
 using OUQBase, OUQDiffEq
@@ -6,16 +6,8 @@ using OUQBase, OUQDiffEq
 using OrdinaryDiffEqRosenbrock
 using Plots
 using ModelingToolkit: t_nounits as t, D_nounits as D
-using SciMLBase
-
-const RA = ReachabilityAnalysis
-
-using LazySets
 
 using Test
-
-using OrderedCollections
-
 
 using Optimization, OptimizationBBO
 
