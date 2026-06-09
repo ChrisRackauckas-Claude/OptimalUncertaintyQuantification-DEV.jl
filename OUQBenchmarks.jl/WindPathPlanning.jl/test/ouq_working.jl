@@ -272,7 +272,7 @@ ouq_sys_expectation_canonical_moments = OUQSystem(;
     random_variable_map = rand_vars,
     reduction_alg=StengerCanonicalMoments())
 
-ouq_prob = OUQProblem(ouq_sys_expectation_canonical_moments, OptimizationLang(Oracle()))
+ouq_prob = OUQProblem(ouq_sys_expectation_canonical_moments, OptimizationLang(Oracle()); sense=Optimization.MaxSense)
 sol = solve(
     ouq_prob.optim_model,
     BBO_adaptive_de_rand_1_bin_radiuslimited();
