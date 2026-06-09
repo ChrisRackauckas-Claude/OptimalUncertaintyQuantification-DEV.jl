@@ -282,3 +282,23 @@ sol = solve(
 )
 
 sol.objective
+
+# Probability: 
+objective_probability = ℙ(time_to_go_upper > 16.5)
+
+ouq_sys_probability_canonical_moments = OUQSystem(;
+    objective=objective_probability,
+    constraints,
+    random_variable_map = rand_vars,
+    reduction_alg=StengerCanonicalMoments())
+
+ouq_prob_P = OUQProblem(ouq_sys_probability_canonical_moments, OptimizationLang(Oracle()); sense=Optimization.MaxSense)
+sol = solve(
+    ouq_prob.optim_model,
+    BBO_adaptive_de_rand_1_bin_radiuslimited();
+    maxiters=1000,
+    maxtime=60.0,
+    verbose=true,
+)
+
+sol.objective
