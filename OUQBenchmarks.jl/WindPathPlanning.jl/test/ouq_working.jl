@@ -217,62 +217,6 @@ constraints = [
     𝔼(θw) ~ 2*π/9
 ]
 
-reach_sol_normalized_1 = TaylorModels.evaluate(seg_results[1].sol(Δs_path[1]), Δs_path[1])
-
-p_1 = TaylorModels.polynomial(reach_sol_normalized_1[1])       # TaylorN polynomial
-rem = TaylorModels.remainder(reach_sol_normalized_1[1])      # interval remainder
-
-reach_sol_normalized_2 = TaylorModels.evaluate(seg_results[2].sol(Δs_path[2]), Δs_path[2])
-reach_sol_normalized_end = TaylorModels.evaluate(seg_results[end].sol(Δs_path[end]), Δs_path[end])
-
-x_cand_1 = [
-    0.0
-    w̄
-    θw
-    0.5
-    0.5
-    0.5
-]
-
-#x_cand_1 = fill(0.5, 6)
-
-time_to_go_1 = TaylorSeries.evaluate(p_1, x_cand_1; sorting = false)
-
-#time_to_go_1 = inf(reach_sol_normalized_1[1](x_cand_1))
-
-#H = (Q / (300 * Kₛ * ((Zₘ - Zᵥ) / 5000)^(0.5)))^(3 / 5)
-
-objective_expectation = 𝔼(time_to_go_1) + sup(rem)
-
-ouq_sys_expectation_canonical_moments = OUQSystem(;
-    objective=objective_expectation,
-    constraints,
-    random_variable_map = rand_vars,
-    reduction_alg=StengerCanonicalMoments())
-
-ouq_prob = OUQProblem(ouq_sys_expectation_canonical_moments, OptimizationLang(Oracle()))
-sol = solve(
-    ouq_prob.optim_model,
-    BBO_adaptive_de_rand_1_bin_radiuslimited();
-    maxiters=1000,
-    maxtime=60.0,
-    verbose=true,
-)
-
-sol.objective
-
-R1 = seg_results[1].sol(Δs_path[1])
-H1 = state_hyperrectangle(set(R1))
-
-# OUQ objective of expected time to go after 1st segment: 
-sol.objective 
-
-# Get reachable set: 
-t1_lower = low(H1)[1]
-t1_upper = high(H1)[1]
-
-# For all segments: 
-
 # Reconstruct the exact segment input boxes used by the reachability solve.
 segment_X0s = Any[X0]
 
@@ -322,46 +266,6 @@ end
 time_to_go_upper = time_to_go + remainder_sup
 objective_expectation = 𝔼(time_to_go_upper)
 
-
-#= 
-time_to_go = nothing
-remainder_sup = 0.0
-
-for i in 1:N_seg
-    reach_sol_i = TaylorModels.evaluate(seg_results[i].sol(Δs_path[i]), Δs_path[i])
-
-    tm_i = reach_sol_i[1]
-    p_i = TaylorModels.polynomial(tm_i)
-    rem_i = TaylorModels.remainder(tm_i)
-
-    x_cand_i = if i == 1
-        [
-            0.0
-            w̄
-            θw
-            0.5
-            0.5
-            0.5
-        ]
-    else
-        [
-            time_to_go
-            w̄
-            θw
-            0.5
-            0.5
-            0.5
-        ]
-    end
-
-    time_to_go = TaylorSeries.evaluate(p_i, x_cand_i; sorting = false)
-    remainder_sup += sup(rem_i)
-end
-
-time_to_go_upper = time_to_go + remainder_sup
-
-objective_expectation = 𝔼(time_to_go_upper)
- =#
 ouq_sys_expectation_canonical_moments = OUQSystem(;
     objective=objective_expectation,
     constraints,
@@ -372,7 +276,7 @@ ouq_prob = OUQProblem(ouq_sys_expectation_canonical_moments, OptimizationLang(Or
 sol = solve(
     ouq_prob.optim_model,
     BBO_adaptive_de_rand_1_bin_radiuslimited();
-    maxiters=500,
+    maxiters=1000,
     maxtime=60.0,
     verbose=true,
 )
