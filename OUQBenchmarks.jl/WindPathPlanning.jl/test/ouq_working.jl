@@ -1,6 +1,11 @@
 using OrdinaryDiffEq
 using LazySets, TaylorModels, ReachabilityAnalysis
 using CairoMakie
+using OUQBase
+using Symbolics, ModelingToolkit
+using TaylorSeries
+using Optimization
+using OptimizationBBO
 
 using Random
 Random.seed!(1235)
@@ -199,3 +204,101 @@ println("All segments solved.")
 
 flowpipe_fig = plot_time_flowpipe(seg_results)
 save(joinpath(@__DIR__, "reachability_formulation_flowpipe.svg"), flowpipe_fig)
+
+# OUQ formulation :
+
+rand_vars = @random_variables begin
+    Independent(w̄, bounds = (w̄_lb, w̄_ub))
+    Independent(θw, bounds = (θw_lb, θw_ub))
+end
+
+constraints = [
+    𝔼(w̄) ~ 0.4
+    𝔼(θw) ~ 2*π/9
+]
+
+# Reconstruct the exact segment input boxes used by the reachability solve.
+segment_X0s = Any[X0]
+
+for i in 1:(N_seg - 1)
+    R_end = state_hyperrectangle(set(seg_results[i].sol[end]))
+    lo = low(R_end)
+    hi = high(R_end)
+
+    push!(segment_X0s, Hyperrectangle(;
+        low  = [lo[1], lo[2], lo[3], θ_all[i + 1], inv_r_all[i + 1], 0.0],
+        high = [hi[1], hi[2], hi[3], θ_all[i + 1], inv_r_all[i + 1], 0.0],
+    ))
+end
+
+normalize_or_zero(z, lo, hi) = isapprox(lo, hi; atol = 0.0, rtol = 0.0) ?
+    0.0 :
+    (z - 0.5 * (lo + hi)) / (0.5 * (hi - lo))
+
+time_to_go = nothing
+remainder_sup = 0.0
+
+for i in 1:N_seg
+    reach_sol_i = TaylorModels.evaluate(seg_results[i].sol(Δs_path[i]), Δs_path[i])
+
+    tm_i = reach_sol_i[1]
+    p_i = TaylorModels.polynomial(tm_i)
+    rem_i = TaylorModels.remainder(tm_i)
+
+    lo = low(segment_X0s[i])
+    hi = high(segment_X0s[i])
+
+    t_initial = i == 1 ? 0.0 : time_to_go
+
+    x_cand_i = [
+        normalize_or_zero(t_initial, lo[1], hi[1])
+        normalize_or_zero(w̄,        lo[2], hi[2])
+        normalize_or_zero(θw,        lo[3], hi[3])
+        0.0
+        0.0
+        0.0
+    ]
+
+    time_to_go = TaylorSeries.evaluate(p_i, x_cand_i; sorting = false)
+    remainder_sup += sup(rem_i)
+end
+
+time_to_go_upper = time_to_go + remainder_sup
+objective_expectation = 𝔼(time_to_go_upper)
+
+ouq_sys_expectation_canonical_moments = OUQSystem(;
+    objective=objective_expectation,
+    constraints,
+    random_variable_map = rand_vars,
+    reduction_alg=StengerCanonicalMoments())
+
+ouq_prob = OUQProblem(ouq_sys_expectation_canonical_moments, OptimizationLang(Oracle()); sense=Optimization.MaxSense)
+sol = solve(
+    ouq_prob.optim_model,
+    BBO_adaptive_de_rand_1_bin_radiuslimited();
+    maxiters=1000,
+    maxtime=60.0,
+    verbose=true,
+)
+
+sol.objective
+
+# Probability: 
+objective_probability = ℙ(time_to_go_upper > 16.5)
+
+ouq_sys_probability_canonical_moments = OUQSystem(;
+    objective=objective_probability,
+    constraints,
+    random_variable_map = rand_vars,
+    reduction_alg=StengerCanonicalMoments())
+
+ouq_prob_P = OUQProblem(ouq_sys_probability_canonical_moments, OptimizationLang(Oracle()); sense=Optimization.MaxSense)
+sol = solve(
+    ouq_prob.optim_model,
+    BBO_adaptive_de_rand_1_bin_radiuslimited();
+    maxiters=1000,
+    maxtime=60.0,
+    verbose=true,
+)
+
+sol.objective

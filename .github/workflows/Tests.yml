@@ -19,7 +19,7 @@ concurrency:
 jobs:
   test:
     name: "Test workspace on Julia 1.12"
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
