@@ -165,8 +165,12 @@ sol_expectation_winkler_oracle =
 # constructed oracle at the analytic extremal candidate: H(Q) is increasing in Q,
 # so min ℙ(H ≥ h) puts one support just below the threshold Q* = H⁻¹(h) and the
 # other at the upper bound, with weights fixed by 𝔼(Q) = 1320.42.
+# Construction warns that ℙ × Winkler is not solvable by smooth NLP solvers:
 ouq_prob_probability_winkler_oracle =
-    OUQProblem(ouq_sys_probability_winkler, OptimizationLang(Oracle()))
+    @test_logs (:warn, r"piecewise-constant") match_mode = :any OUQProblem(
+        ouq_sys_probability_winkler,
+        OptimizationLang(Oracle()),
+    )
 Q_star = 300 * Kₛ * ((Zₘ - Zᵥ) / 5000)^0.5 * 2.0^(5 / 3) # H(Q_star) == h default (2.0)
 Q_low = Q_star - 1e-6 # strictly below the threshold so its indicator is off
 w_low = (3580.0 - 1320.42) / (3580.0 - Q_low) # from 𝔼(Q) = 1320.42 and Σw = 1
@@ -216,3 +220,69 @@ ouq_prob_dependent_winkler.debug_info.cons_f(
     nothing,
 )
 @test all(isfinite, dependent_residual)
+
+############################################################################
+# JuMPLang backend: symbolic reductions bridged onto JuMP expressions.
+# 𝔼 objectives are NLPs solved with Ipopt; ℙ objectives use the indicator-MIP
+# formulation solved with SCIP — the backend that attains the extremal
+# probability exactly (the smooth formulations cannot cross the indicator jump).
+using JuMP, SCIP
+
+ipopt_jump_optimizer = optimizer_with_attributes(
+    Ipopt.Optimizer,
+    "print_level" => 0,
+    "max_cpu_time" => 100.0,
+)
+scip_jump_optimizer = optimizer_with_attributes(SCIP.Optimizer, "limits/time" => 100.0)
+
+function solve_jump!(model, optimizer)
+    set_optimizer(model, optimizer)
+    set_silent(model)
+    optimize!(model)
+    return objective_value(model)
+end
+
+# 𝔼 × Winkler × JuMP (cross-checks the two Optimization backends):
+ouq_prob_expectation_winkler_jump = OUQProblem(ouq_sys_expectation_winkler, JuMPLang())
+@test round(
+    solve_jump!(ouq_prob_expectation_winkler_jump.optim_model, ipopt_jump_optimizer);
+    digits=2,
+) == 2.08
+
+# ℙ × Winkler × JuMP: extremal probability via the indicator MIP:
+ouq_prob_probability_winkler_jump = OUQProblem(ouq_sys_probability_winkler, JuMPLang())
+@test round(
+    solve_jump!(ouq_prob_probability_winkler_jump.optim_model, scip_jump_optimizer);
+    digits=2,
+) == 0.17
+
+# StengerCanonicalMoments × JuMP requires the algebraic (polynomial) recovery
+# algorithms: the eigen-based defaults enter the expression as opaque numeric
+# functions and must raise an informative error:
+@test_throws "numeric linear algebra" OUQProblem(
+    ouq_sys_expectation_canonical_moments,
+    JuMPLang(),
+)
+
+# 𝔼 × StengerCanonicalMoments (PolyRoots/PolyWeight) × JuMP:
+ouq_prob_expectation_cm_jump =
+    OUQProblem(ouq_sys_expectation_canonical_moments_analytic, JuMPLang())
+@test round(
+    solve_jump!(ouq_prob_expectation_cm_jump.optim_model, ipopt_jump_optimizer);
+    digits=2,
+) == 2.08
+
+# ℙ × StengerCanonicalMoments (PolyRoots/PolyWeight) × JuMP: SCIP finds the
+# extremal incumbent within seconds but cannot certify optimality on the
+# nonconvex quadratic-root expressions (its dual bound stays at -Inf), so this
+# accepts the TIME_LIMIT incumbent at the 100s cap.
+ouq_prob_probability_cm_jump =
+    OUQProblem(ouq_sys_probability_canonical_moments_analytic, JuMPLang())
+@test round(
+    solve_jump!(ouq_prob_probability_cm_jump.optim_model, scip_jump_optimizer);
+    digits=2,
+) == 0.17
+
+# Dependent-group JuMP construction smoke test (9 decision variables bridged):
+ouq_prob_dependent_jump = OUQProblem(ouq_sys_dependent_winkler, JuMPLang())
+@test num_variables(ouq_prob_dependent_jump.optim_model) == 9

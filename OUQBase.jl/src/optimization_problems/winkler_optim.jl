@@ -13,6 +13,20 @@
 # indicator jump, so gradient-based solvers cannot traverse it. A smooth indicator
 # approximation would make ℙ × Winkler amenable to NLP solvers.
 
+# ℙ objectives reduce to exact 0/1 indicator terms (`isless`) via
+# reduce_compound_objective, so the reduced objective is piecewise-constant in the
+# support variables with its optimum at an indicator jump. Winkler's equality
+# constraints require gradient-based solvers (e.g. Ipopt), which cannot make
+# progress on such an objective — construction is still supported (evaluating
+# candidates, external solvers), but a plain `solve` result must not be mistaken
+# for the extremal probability.
+function warn_winkler_probability_objective(ouq_sys)
+    if ouq_sys.objective isa ProbabilityObjective
+        @warn "ℙ objectives with WinklerExtremalMeasures reduce to 0/1 indicator terms: the objective is piecewise-constant in the support variables, so smooth constrained solvers (e.g. Ipopt) will generally NOT find the extremal probability. The problem is constructed anyway (e.g. for evaluating candidate measures); use the JuMP indicator-MIP backend (once available) for extremal ℙ × Winkler values." maxlog = 1
+    end
+    return nothing
+end
+
 """
     reduce_winkler_constraints(ouq_sys)
 
@@ -95,6 +109,7 @@ function construct_optimization_problem(
     model::Nothing;
     kwargs...,
 )
+    warn_winkler_probability_objective(ouq_sys)
     decision_vars = reduction_data.decision_vars
     reduced_objective = reduce_compound_objective(ouq_sys)
     reduced_constraints = reduce_winkler_constraints(ouq_sys)
@@ -159,6 +174,7 @@ function construct_optimization_problem(
     adtype::AbstractADType = SciMLBase.NoAD(),
     kwargs...,
 )
+    warn_winkler_probability_objective(ouq_sys)
     decision_vars = reduction_data.decision_vars
     reduced_objective = reduce_compound_objective(ouq_sys)
     reduced_constraints = reduce_winkler_constraints(ouq_sys)
