@@ -44,23 +44,36 @@ However, this summation through all support points can be done inside expecation
 The pattern of expectation is you need to provide a lambda expression of the form ([xi_Q1, xj_Q2]) -> xi_Q1 ^ 2 + x_j_Q2
 crucially, this is a lambda expression should only care about one single support
 =#
+"""
+    expectation_rewrite_rule(ouq_sys)
+
+Rewrite rule mapping `𝔼(f)` to the weighted sum `Σᵢ wᵢ f(xᵢ)` over the symbolic
+discrete measure(s) of the randvargroups appearing in `f` (resolved through
+`process_expression`). Extracted verbatim from the `ExpectationObjective` branch
+of [`reduce_compound_objective`](@ref) so the Winkler constraint reduction
+(`reduce_winkler_constraints`) can reuse the exact same rewrite.
+"""
+function expectation_rewrite_rule(ouq_sys)
+    @rule 𝔼(~f) => begin
+        _, constituent_random_variables, expression_domain_measure =
+            process_expression(~f, ouq_sys; ensure_singleton = false)
+
+        expectation(
+            single_support -> substitute(
+                ~f,
+                Dict(constituent_random_variables .=> single_support);
+                filterer = ouq_substitute_filter, # is this actually necessary since ~f already peers into the E[~f] so we don't have to worry about atomic?
+            ),
+            expression_domain_measure,
+        )
+    end
+end
+
 function reduce_compound_objective(ouq_sys)
     objective = ouq_sys.objective
 
     if objective isa ExpectationObjective
-        objective_rule = @rule 𝔼(~f) => begin
-            _, constituent_random_variables, expression_domain_measure =
-                process_expression(~f, ouq_sys; ensure_singleton = false)
-
-            expectation(
-                single_support -> substitute(
-                    ~f,
-                    Dict(constituent_random_variables .=> single_support);
-                    filterer = ouq_substitute_filter, # is this actually necessary since ~f already peers into the E[~f] so we don't have to worry about atomic?
-                ),
-                expression_domain_measure,
-            )
-        end
+        objective_rule = expectation_rewrite_rule(ouq_sys)
     elseif objective isa ProbabilityObjective
         objective_rule = @rule ℙ(~condition) => begin
             _, constituent_random_variables, expression_domain_measure =
