@@ -61,5 +61,6 @@ add_benchmark!(
         solver = BBO_adaptive_de_rand_1_bin_radiuslimited(),
         solver_kwargs = (; maxiters = 100, maxtime = 60.0, verbose = false),
         tests = Dict(:expectation => 2.51),
+        overrides = static_solver_overrides,
     ),
 )

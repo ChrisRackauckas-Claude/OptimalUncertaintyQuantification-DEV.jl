@@ -63,5 +63,6 @@ add_benchmark!(
         parameters = pars,
         solver = BBO_adaptive_de_rand_1_bin_radiuslimited(),
         solver_kwargs = (; maxiters = 100, maxtime = 60.0, verbose = false),
+        overrides = static_solver_overrides,
     ),
 )

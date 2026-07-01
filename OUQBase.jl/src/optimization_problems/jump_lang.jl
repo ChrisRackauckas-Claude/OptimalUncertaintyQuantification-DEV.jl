@@ -205,6 +205,16 @@ function convert_objective!(
     return (; condition, expression_domain_measure, on_vars, jump_objective)
 end
 
+# JuMP expects an MOI.OptimizationSense; benchmark problem_kwargs carry the
+# SciMLBase senses (e.g. Optimization.MaxSense) shared with the Optimization
+# backends, so both are accepted.
+jump_objective_sense(sense::JuMP.MOI.OptimizationSense) = sense
+function jump_objective_sense(sense)
+    sense === SciMLBase.MinSense && return MIN_SENSE
+    sense === SciMLBase.MaxSense && return MAX_SENSE
+    error("Unsupported objective sense $sense for the JuMPLang backend.")
+end
+
 # Shared model assembly: the two reductions differ only in their reduced equality
 # constraints (Winkler: moments + normalization; Stenger: none — canonical
 # moments encode them) and their initial candidate.
@@ -216,6 +226,7 @@ function build_jump_model(
     sense,
     indicator_tol,
 )
+    sense = jump_objective_sense(sense)
     optim_model = JuMP.Model()
     decision_vars = ouq_sys.reduction_data.decision_vars
     optim_to_jump_dict = add_optim_vars!(optim_model, decision_vars)

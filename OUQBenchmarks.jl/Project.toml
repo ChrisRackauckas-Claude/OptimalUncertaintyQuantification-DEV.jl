@@ -4,6 +4,7 @@ version = "0.1.0"
 authors = ["avinashresearch1 <avinash.subramanian.research@gmail.com>"]
 
 [deps]
+JuMP = "4076af6c-e467-56ae-b986-b466b2749572"
 OUQBase = "01930cae-99d2-7439-8f4f-ace2ece9f1b9"
 Optimization = "7f7a1694-90dd-40f0-9382-eb1efda571ba"
 

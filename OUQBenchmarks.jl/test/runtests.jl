@@ -3,6 +3,7 @@ using OUQBenchmarks
 
 const OUQBENCHMARK_SUITE = OUQBenchmarkSuite()
 
+include("problems/solver_overrides.jl")
 include("problems/flood/q_only.jl")
 include("problems/flood/full_independent.jl")
 include("problems/flood/two_d_independent.jl")
@@ -22,6 +23,8 @@ const OUQBENCHMARK_BUILDERS = collect(values(OUQBENCHMARK_SUITE.benchmarks))
                         rounded_value = round(result.value; digits = 2)
                         @info "OUQBenchmark passed" benchmark = result.benchmark objective = result.objective reduction_alg = typeof(result.reduction_alg) backend = typeof(result.backend) value = rounded_value expected = result.expected
                         @test rounded_value == result.expected
+                    elseif result.status == :skipped
+                        @info "OUQBenchmark skipped" benchmark = result.benchmark objective = result.objective reduction_alg = typeof(result.reduction_alg) backend = typeof(result.backend) reason = result.error
                     else
                         @info "OUQBenchmark failed" benchmark = result.benchmark objective = result.objective reduction_alg = typeof(result.reduction_alg) backend = typeof(result.backend) error = result.error
                         @test false
