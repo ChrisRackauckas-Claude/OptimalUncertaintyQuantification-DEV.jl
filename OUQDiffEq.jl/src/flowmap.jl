@@ -51,10 +51,16 @@ struct ReachabilityFlowmapEvaluator{S,D,U}
     uncertain_positions::Vector{Int}
 end
 
-# Normalization into the TaylorModel domain [-1,1]^n. The small pad keeps
-# boundary points strictly inside the domain (carried from the PR #51
-# implementation) and maps zero-radius (deterministic) dimensions to 0.
-normalize_to_dom(x, dom) = (x .- RA.center(dom)) ./ (RA.radius_hyperrectangle(dom) .+ 1e-4)
+# Normalization into the TaylorModel domain [-1,1]^n. Boundary points are kept
+# inside the domain by CLAMPING (ulp-scale effect for supports at the bounds),
+# replacing PR #51's `+1e-4` radius pad, which distorted off-center coordinates
+# by up to ~radius·1e-4. Zero-radius (deterministic) dimensions have a zero
+# numerator by construction and map to 0 through the eps floor.
+function normalize_to_dom(x, dom)
+    normalized =
+        (x .- RA.center(dom)) ./ max.(RA.radius_hyperrectangle(dom), eps(Float64))
+    return clamp.(normalized, -1.0, 1.0)
+end
 
 """
     evalat_f(τ, evaluator, state_ref, u0_values...)
