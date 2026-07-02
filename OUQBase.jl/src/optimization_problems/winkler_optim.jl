@@ -124,13 +124,19 @@ function construct_optimization_problem(
     candidate = winkler_initial_candidate(ouq_sys)
     u0_map = map(v -> v => candidate[v], unknowns(sys))
 
+    # Symbolic cost derivatives are generated for 𝔼 objectives only: ℙ objectives
+    # reduce to piecewise-constant indicator sums whose symbolic Hessians are
+    # useless to smooth solvers AND overflow the stack during symbolic
+    # differentiation at product-measure scale (bisected to `hess = true`,
+    # 2026-07-02). Constraint derivatives are smooth polynomials and always safe.
+    cost_derivatives = ouq_sys.objective isa ExpectationObjective
     opt_prob =
         parammap isa SciMLBase.NullParameters ?
         OptimizationProblem(
             sys,
             u0_map;
-            grad = true,
-            hess = true,
+            grad = cost_derivatives,
+            hess = cost_derivatives,
             cons_j = true,
             cons_h = true,
             kwargs...,
@@ -139,8 +145,8 @@ function construct_optimization_problem(
             sys,
             u0_map,
             parammap;
-            grad = true,
-            hess = true,
+            grad = cost_derivatives,
+            hess = cost_derivatives,
             cons_j = true,
             cons_h = true,
             kwargs...,

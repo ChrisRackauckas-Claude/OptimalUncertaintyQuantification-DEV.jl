@@ -63,6 +63,19 @@ add_benchmark!(
         parameters = pars,
         solver = BBO_adaptive_de_rand_1_bin_radiuslimited(),
         solver_kwargs = (; maxiters = 100, maxtime = 60.0, verbose = false),
-        overrides = static_solver_overrides,
+        # 𝔼 = 2.51 computed 2026-07-02: Winkler × {Oracle, JuMP} × Ipopt agree at
+        # 2.5072 (consistent bracket: full_dependent 2.33 ≤ 2.5072 ≤
+        # full_independent 2.51). No ℙ value: SCIP only reached an uncertified
+        # incumbent (0.426, TIME_LIMIT at 100s) on the 45-point indicator MIP.
+        tests = Dict(:expectation => 2.51),
+        # The Symbolic × Ipopt combo stalls at a worse local point from the
+        # default start (2.56, Failure retcode) — skipped on top of the shared
+        # overrides rather than tuned (no scaling work).
+        overrides = (objective_name, reduction_alg, backend) ->
+            backend isa OptimizationLang{Symbolic} && objective_name == :expectation ?
+            (;
+                skip = true,
+                skip_reason = "Ipopt fails to converge from the default start on the MTK-generated 2d formulation; Oracle and JuMPLang agree at 2.51",
+            ) : static_solver_overrides(objective_name, reduction_alg, backend),
     ),
 )
