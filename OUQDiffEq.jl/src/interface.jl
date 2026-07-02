@@ -31,10 +31,9 @@ end
 """
     PointwiseSolveFlowmapAlgorithm(alg; kwargs...)
 
-Algorithm wrapper reserved for evaluating `u0 -> sol(t)` by solving an ODE for
-each candidate initial condition. The type is part of the public interface now;
-the optimisation internals still need a follow-up implementation for this
-algorithm.
+Algorithm wrapper for evaluating `u0 -> sol(t)` by solving the ODE for each
+support point of the candidate measure (no reachability machinery). `alg` is the
+ODE solver (e.g. `Rodas5P()`); keyword arguments are forwarded to each `solve`.
 """
 struct PointwiseSolveFlowmapAlgorithm{A,K} <: AbstractOUQFlowmapAlgorithm
     "ODE solver algorithm used for pointwise flowmap evaluations."
@@ -49,7 +48,7 @@ function PointwiseSolveFlowmapAlgorithm(alg; kwargs...)
 end
 
 """
-    OUQIVPModel(system::ODESystem; u0map, tspan, flowmap_alg)
+    OUQIVPModel(system::ModelingToolkit.AbstractSystem; u0map, tspan, flowmap_alg)
     OUQIVPModel(problem::ODEProblem; u0map, flowmap_alg)
 
 Typed model object for dynamic OUQ initial-value problems. It stores the
@@ -66,8 +65,11 @@ struct OUQIVPModel{P<:ODEProblem,U,F<:AbstractOUQFlowmapAlgorithm}
     flowmap_alg::F
 end
 
+# Signature is AbstractSystem: on MTK v11 `System(...)` is not a subtype of the
+# deprecated `ODESystem` shim (an abstract IntermediateDeprecationSystem), so the
+# old `system::ODESystem` annotation could never match user models.
 function OUQIVPModel(
-    system::ODESystem;
+    system::ModelingToolkit.AbstractSystem;
     u0map,
     tspan,
     flowmap_alg::AbstractOUQFlowmapAlgorithm,

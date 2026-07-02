@@ -140,18 +140,25 @@ function construct_optimization_problem(
     return opt_prob, debug_info
 end
 
-function construct_optimization_problem(
-    ouq_sys,
-    reduction_data::StengerReductionData,
-    parammap,
-    ::OptimizationLang{Oracle},
-    model::Nothing;
+"""
+    compile_oracle_optimization_problem(reduced_objective, decision_vars,
+                                        parameters, parammap; adtype, kwargs...)
+
+Compile a reduced scalar symbolic objective into an oracle `OptimizationProblem`:
+two-branch `build_function` over the decision variables (with or without
+parameters), box bounds and midpoint start from the decision-variable bounds.
+Extracted verbatim from the Stenger `OptimizationLang{Oracle}` method (which now
+calls it) so dynamic problems (OUQDiffEq) can reuse the identical compilation
+tail after their own objective reduction.
+"""
+function compile_oracle_optimization_problem(
+    reduced_objective,
+    decision_vars,
+    parameters,
+    parammap;
     adtype::AbstractADType = SciMLBase.NoAD(),
     kwargs...,
 )
-    decision_vars = reduction_data.decision_vars
-    reduced_objective = reduce_compound_objective(ouq_sys)
-    parameters = ouq_sys.parameters
     parameter_defaults =
         parameters isa SciMLBase.NullParameters ? Dict() :
         Dict(parameter => ModelingToolkit.getdefault(parameter) for parameter in parameters)
@@ -193,4 +200,24 @@ function construct_optimization_problem(
         parameter_defaults = parameter_defaults,
     )
     return opt_prob, debug_info
+end
+
+function construct_optimization_problem(
+    ouq_sys,
+    reduction_data::StengerReductionData,
+    parammap,
+    ::OptimizationLang{Oracle},
+    model::Nothing;
+    adtype::AbstractADType = SciMLBase.NoAD(),
+    kwargs...,
+)
+    reduced_objective = reduce_compound_objective(ouq_sys)
+    return compile_oracle_optimization_problem(
+        reduced_objective,
+        reduction_data.decision_vars,
+        ouq_sys.parameters,
+        parammap;
+        adtype,
+        kwargs...,
+    )
 end
