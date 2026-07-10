@@ -8,7 +8,7 @@ An [`OUQSystem`](@ref) stores its `reduction_data` — a `WinklerReductionData` 
 `StengerReductionData` (both subtypes of `AbstractReductionData`) — which holds the
 per-group maps the rest of the pipeline consumes. This page documents those
 fields. The running example is the one-variable flood problem from
-[`OUQBase.jl/test/FloodProblem/Q_only.jl`](https://github.com/juliahub/OptimalUncertaintyQuantification.jl/blob/main/OUQBase.jl/test/FloodProblem/Q_only.jl)
+[`OUQBase.jl/test/FloodProblem/Q_only.jl`](https://github.com/SciML/OptimalUncertaintyQuantification-DEV.jl/blob/main/OUQBase.jl/test/FloodProblem/Q_only.jl)
 with a single mean constraint `𝔼(Q) ~ 1320.42`.
 
 ## The randvargroup key
@@ -21,7 +21,7 @@ Every map is **keyed by the same group symbol**:
 
 The keys are produced by [`@random_variables`](@ref) and never invented
 downstream. `var_to_randvargroup` (in
-[`populate_reduction_data.jl`](https://github.com/juliahub/OptimalUncertaintyQuantification.jl/blob/main/OUQBase.jl/src/populate_reduction_data.jl))
+[`populate_reduction_data.jl`](https://github.com/SciML/OptimalUncertaintyQuantification-DEV.jl/blob/main/OUQBase.jl/src/populate_reduction_data.jl))
 enforces that each variable belongs to exactly one group. The leading underscore
 avoids collision with the variable's own `nameof`.
 
