@@ -35,8 +35,6 @@ constraints = [
     𝔼(R^2) ~ 1.1^2 + 0.03
 ]
 
-admissible_set = AdmissibleSet(rand_vars, constraints)
-
 # Single case: 
 pars = @parameters begin
     x = 0.25, [bounds = (-2.0, 2.0)]
@@ -53,10 +51,18 @@ objective_probability = ℙ(objective_f ≲ 0.0)
 # objective_probability = -1. * ℙ(objective_f ≲ 0.0)
 
 
-ouq_sys_probability_canonical_moments = OUQSystem(; objective=objective_probability, admissible_set, reduction_alg=StengerCanonicalMoments(; support_alg=EigvalSupportAlg(), weight_alg=EigvecWeightAlg()), parameters=pars)
+# Ported from the retired AdmissibleSet API: constraints and the random-variable
+# map are now passed to OUQSystem directly.
+ouq_sys_probability_canonical_moments = OUQSystem(;
+    objective=objective_probability,
+    constraints,
+    random_variable_map = rand_vars,
+    reduction_alg=StengerCanonicalMoments(; support_alg=EigvalSupportAlg(), weight_alg=EigvecWeightAlg()),
+    parameters=pars,
+)
 #parammap = Dict()
 parammap = Dict(x => 0.25, y => 1.25)
-ouq_prob_max = OUQProblem(ouq_sys_probability_canonical_moments, OptimizationModel(), Oracle(); sense=Optimization.MaxSense, parammap)
+ouq_prob_max = OUQProblem(ouq_sys_probability_canonical_moments, OptimizationLang(Oracle()); sense=Optimization.MaxSense, parammap)
 sol_max = solve(
     ouq_prob_max.optim_model,
     BBO_adaptive_de_rand_1_bin_radiuslimited();
@@ -70,7 +76,7 @@ sol_max = solve(
 # Minimization Problem: 
 #parammap = Dict(x => 2.0, y => 0.0)
 parammap = Dict(x => 0.25, y => 1.25)
-ouq_prob_min = OUQProblem(ouq_sys_probability_canonical_moments, OptimizationModel(), Oracle(); sense=Optimization.MinSense, parammap)
+ouq_prob_min = OUQProblem(ouq_sys_probability_canonical_moments, OptimizationLang(Oracle()); sense=Optimization.MinSense, parammap)
 
 sol_min = solve(
     ouq_prob_min.optim_model,
@@ -91,7 +97,6 @@ sol_min = solve(
 @show ouq_prob_min.debug_info.objective_f([0.3, 0.3, 0.3], [])
 @show ouq_prob_min.debug_info.objective_f([0.1, 0.1, 0.1], [])
 @show ouq_prob_min.debug_info.objective_f([0.01, 0.01, 0.01], []) =#
-
 
 
 

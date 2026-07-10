@@ -50,10 +50,13 @@ add_benchmark!(
         ],
         parameters = pars,
         solver = BBO_adaptive_de_rand_1_bin_radiuslimited(),
-        solver_kwargs = (; maxiters = 100, maxtime = 60.0, verbose = false),
+        # maxiters=100 under-converges the ℙ×Stenger×BBO combos intermittently
+        # (observed 0.18-0.20); 1000 iterations reach 0.17 reliably in seconds.
+        solver_kwargs = (; maxiters = 1000, maxtime = 60.0, verbose = false),
         tests = Dict(
             :expectation => 2.08,
             :probability => 0.17,
         ),
+        overrides = static_solver_overrides,
     ),
 )

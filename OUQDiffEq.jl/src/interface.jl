@@ -22,6 +22,18 @@ Algorithm wrapper for enclosing the IVP solution map with a reachability
 method such as `TMJets`. This replaces the old loose
 `metadata[:range_bounding_alg]`-style coupling with an explicit object stored
 on `OUQIVPModel`.
+
+!!! warning "Approximate flowmap surrogate"
+    Point-evaluating the TMJets flowpipe in the initial-condition variables is
+    NOT a certified flowmap query: the TaylorModel remainder validates the time
+    direction, but the flowmap's spatial polynomial truncation is not covered.
+    Measured on the slotine problem, containment violations grow from ~1e-10 at
+    the domain center to O(radius^(orderQ+1)) at the corners (5e-3 for
+    orderQ = 2; 5e-5 for orderQ = 4 with abstol = 1e-10, non-adaptive). Raise
+    `orderQ`/tighten `abstol` for accuracy; for certified per-support bounds use
+    `PointwiseSolveFlowmapAlgorithm` (exact up to ODE-solver tolerances) or a
+    future validated-per-support mode. The sense-conservative resolvers in the
+    optimization layer are exact *relative to this surrogate*.
 """
 struct ReachabilityFlowmapAlgorithm{A} <: AbstractOUQFlowmapAlgorithm
     "Reachability algorithm used to enclose `u0 -> u(t)`."
@@ -31,10 +43,9 @@ end
 """
     PointwiseSolveFlowmapAlgorithm(alg; kwargs...)
 
-Algorithm wrapper reserved for evaluating `u0 -> sol(t)` by solving an ODE for
-each candidate initial condition. The type is part of the public interface now;
-the optimisation internals still need a follow-up implementation for this
-algorithm.
+Algorithm wrapper for evaluating `u0 -> sol(t)` by solving the ODE for each
+support point of the candidate measure (no reachability machinery). `alg` is the
+ODE solver (e.g. `Rodas5P()`); keyword arguments are forwarded to each `solve`.
 """
 struct PointwiseSolveFlowmapAlgorithm{A,K} <: AbstractOUQFlowmapAlgorithm
     "ODE solver algorithm used for pointwise flowmap evaluations."
@@ -49,7 +60,7 @@ function PointwiseSolveFlowmapAlgorithm(alg; kwargs...)
 end
 
 """
-    OUQIVPModel(system::ODESystem; u0map, tspan, flowmap_alg)
+    OUQIVPModel(system::ModelingToolkit.AbstractSystem; u0map, tspan, flowmap_alg)
     OUQIVPModel(problem::ODEProblem; u0map, flowmap_alg)
 
 Typed model object for dynamic OUQ initial-value problems. It stores the
@@ -66,8 +77,11 @@ struct OUQIVPModel{P<:ODEProblem,U,F<:AbstractOUQFlowmapAlgorithm}
     flowmap_alg::F
 end
 
+# Signature is AbstractSystem: on MTK v11 `System(...)` is not a subtype of the
+# deprecated `ODESystem` shim (an abstract IntermediateDeprecationSystem), so the
+# old `system::ODESystem` annotation could never match user models.
 function OUQIVPModel(
-    system::ODESystem;
+    system::ModelingToolkit.AbstractSystem;
     u0map,
     tspan,
     flowmap_alg::AbstractOUQFlowmapAlgorithm,

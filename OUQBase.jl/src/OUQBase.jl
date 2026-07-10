@@ -34,6 +34,14 @@ include("populate_reduction_data.jl")
 
 include("optimization_problems/canonical_optim.jl")
 
+# Winkler extremal-measure formulations (uses expectation_rewrite_rule from
+# canonical_optim.jl):
+include("optimization_problems/winkler_optim.jl")
+
+# JuMPLang backend for both reductions (uses the reduction helpers from the two
+# files above):
+include("optimization_problems/jump_lang.jl")
+
 #include("reduction_transformations/winkler_extremal_measures.jl")
 
 # Canonical Moments methods: 

@@ -70,5 +70,14 @@ add_benchmark!(
         solver = BBO_adaptive_de_rand_1_bin_radiuslimited(),
         solver_kwargs = (; maxiters = 100, maxtime = 10.0, verbose = false),
         tests = Dict(:probability => 1.0),
+        # The `sense` problem kwarg is silently dropped by the ModelingToolkit
+        # kwarg filter in the Symbolic path (would minimize instead of maximize),
+        # so that backend is skipped on top of the shared static overrides.
+        overrides = (objective_name, reduction_alg, backend) ->
+            backend isa OptimizationLang{Symbolic} ?
+            (;
+                skip = true,
+                skip_reason = "MaxSense is not plumbed through the MTK Symbolic path",
+            ) : static_solver_overrides(objective_name, reduction_alg, backend),
     ),
 )

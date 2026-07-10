@@ -44,23 +44,52 @@ However, this summation through all support points can be done inside expecation
 The pattern of expectation is you need to provide a lambda expression of the form ([xi_Q1, xj_Q2]) -> xi_Q1 ^ 2 + x_j_Q2
 crucially, this is a lambda expression should only care about one single support
 =#
+"""
+    expectation_rewrite_rule(ouq_sys)
+
+Rewrite rule mapping `𝔼(f)` to the weighted sum `Σᵢ wᵢ f(xᵢ)` over the symbolic
+discrete measure(s) of the randvargroups appearing in `f` (resolved through
+`process_expression`). Extracted verbatim from the `ExpectationObjective` branch
+of [`reduce_compound_objective`](@ref) so the Winkler constraint reduction
+(`reduce_winkler_constraints`) can reuse the exact same rewrite.
+"""
+function expectation_rewrite_rule(ouq_sys)
+    @rule 𝔼(~f) => begin
+        _, constituent_random_variables, expression_domain_measure =
+            process_expression(~f, ouq_sys; ensure_singleton = false)
+
+        expectation(
+            single_support -> substitute(
+                ~f,
+                Dict(constituent_random_variables .=> single_support);
+                filterer = ouq_substitute_filter, # is this actually necessary since ~f already peers into the E[~f] so we don't have to worry about atomic?
+            ),
+            expression_domain_measure,
+        )
+    end
+end
+
+"""
+    reduce_compound_objective(ouq_sys)
+
+Reduce an OUQ objective to a closed symbolic expression in the reduction's
+decision variables.
+
+Depending on the objective type a rewrite rule is selected — the shared
+[`expectation_rewrite_rule`](@ref) for an `ExpectationObjective`, or (for a
+`ProbabilityObjective`) a rule that evaluates the condition's 0/1 indicator over
+the induced discrete measure. The rule is applied with a
+`SymbolicUtils.Postwalk` over the objective expression, so *compound* objectives
+— sums of several `𝔼`/`ℙ` terms — reduce node by node. Returns the reduced `Num`.
+
+Shared by the Stenger and Winkler symbolic/oracle optimisation builders and the
+JuMP expectation path.
+"""
 function reduce_compound_objective(ouq_sys)
     objective = ouq_sys.objective
 
     if objective isa ExpectationObjective
-        objective_rule = @rule 𝔼(~f) => begin
-            _, constituent_random_variables, expression_domain_measure =
-                process_expression(~f, ouq_sys; ensure_singleton = false)
-
-            expectation(
-                single_support -> substitute(
-                    ~f,
-                    Dict(constituent_random_variables .=> single_support);
-                    filterer = ouq_substitute_filter, # is this actually necessary since ~f already peers into the E[~f] so we don't have to worry about atomic?
-                ),
-                expression_domain_measure,
-            )
-        end
+        objective_rule = expectation_rewrite_rule(ouq_sys)
     elseif objective isa ProbabilityObjective
         objective_rule = @rule ℙ(~condition) => begin
             _, constituent_random_variables, expression_domain_measure =
@@ -127,18 +156,25 @@ function construct_optimization_problem(
     return opt_prob, debug_info
 end
 
-function construct_optimization_problem(
-    ouq_sys,
-    reduction_data::StengerReductionData,
-    parammap,
-    ::OptimizationLang{Oracle},
-    model::Nothing;
+"""
+    compile_oracle_optimization_problem(reduced_objective, decision_vars,
+                                        parameters, parammap; adtype, kwargs...)
+
+Compile a reduced scalar symbolic objective into an oracle `OptimizationProblem`:
+two-branch `build_function` over the decision variables (with or without
+parameters), box bounds and midpoint start from the decision-variable bounds.
+Extracted verbatim from the Stenger `OptimizationLang{Oracle}` method (which now
+calls it) so dynamic problems (OUQDiffEq) can reuse the identical compilation
+tail after their own objective reduction.
+"""
+function compile_oracle_optimization_problem(
+    reduced_objective,
+    decision_vars,
+    parameters,
+    parammap;
     adtype::AbstractADType = SciMLBase.NoAD(),
     kwargs...,
 )
-    decision_vars = reduction_data.decision_vars
-    reduced_objective = reduce_compound_objective(ouq_sys)
-    parameters = ouq_sys.parameters
     parameter_defaults =
         parameters isa SciMLBase.NullParameters ? Dict() :
         Dict(parameter => ModelingToolkit.getdefault(parameter) for parameter in parameters)
@@ -180,4 +216,24 @@ function construct_optimization_problem(
         parameter_defaults = parameter_defaults,
     )
     return opt_prob, debug_info
+end
+
+function construct_optimization_problem(
+    ouq_sys,
+    reduction_data::StengerReductionData,
+    parammap,
+    ::OptimizationLang{Oracle},
+    model::Nothing;
+    adtype::AbstractADType = SciMLBase.NoAD(),
+    kwargs...,
+)
+    reduced_objective = reduce_compound_objective(ouq_sys)
+    return compile_oracle_optimization_problem(
+        reduced_objective,
+        reduction_data.decision_vars,
+        ouq_sys.parameters,
+        parammap;
+        adtype,
+        kwargs...,
+    )
 end

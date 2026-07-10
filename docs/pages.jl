@@ -1,15 +1,19 @@
 pages = [
     "Home" => "index.md",
     "Tutorials" => [
-        "tutorials/getting_started.md",
+        "Getting Started"      => "tutorials/getting_started.md",
+        "Static OUQ: Flood"    => "tutorials/flood_static.md",
+        "Dynamic OUQ: Slotine" => "tutorials/slotine_dynamic.md",
     ],
     "API" => [
         "OUQBase"          => "api/ouqbase.md",
+        "OUQDiffEq"        => "api/ouqdiffeq.md",
         "CanonicalMoments" => "api/canonical_moments.md",
         "DiscreteMeasures" => "api/discrete_measures.md",
     ],
     "Developer Docs" => [
-        "Overview"               => "developer/overview.md",
+        "Overview"                 => "developer/overview.md",
         "Internal Data Structures" => "developer/internals.md",
+        "Dynamic OUQ Internals"    => "developer/dynamic.md",
     ],
 ]
