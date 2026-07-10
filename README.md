@@ -2,6 +2,7 @@
 
 **DISTRIBUTION STATEMENT A. Approved for public release: distribution unlimited. Case Number: AFRL-2024-5455. Cleared 10/2/2024.**
 
+Docs available at: https://sciml.github.io/OptimalUncertaintyQuantification-DEV.jl/dev/ 
 The Optimal Uncertainty Quantification (OUQ) algorithm [1] provides a means computing the bounds of the expectations of quantities of interest despite not having complete knowledge of the probability distribution of the uncertain variables. This is achieved by finding the worst/best case distributions in some set $\mathcal{A}$ of possible distributions given the knowledge available, i.e.,
 
 <img width="484" height="85" alt="image" src="https://github.com/user-attachments/assets/47a0794b-29d9-4c96-90ee-5c37d8b8db1a" />
