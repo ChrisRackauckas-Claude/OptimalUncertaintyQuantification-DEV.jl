@@ -156,8 +156,12 @@ Skips the symbolic substitution: it builds a **closure** `objective_f(candidate,
 ps)` that, per optimiser call, runs each group's canonical moments through its
 `DiscreteMeasureTransform1` to get a numeric measure, combines them into a
 `ProductDiscreteMeasure`, and returns `expectation(ouq_obj_f, joint_law)`. This
-is the path OUQDiffEq reuses via `compile_oracle_optimization_problem`. It is
-also the only Stenger path that supports `ProbabilityObjective` directly.
+is the path OUQDiffEq reuses via `compile_oracle_optimization_problem`. For
+`ProbabilityObjective`s it is the only `OptimizationLang` path that *solves* to
+the extremal value (with a global, box-constrained optimiser — the Symbolic path
+constructs the `isless`-indicator problem but smooth solvers cannot cross the
+indicator jumps); the JuMP indicator-MIP is the other solving backend, for the
+algebraic Stenger variant.
 
 ### 4c. The Winkler paths
 
