@@ -26,6 +26,7 @@ A static OUQ problem is assembled from:
 mandatory.
 
 ```julia
+using Symbolics, ModelingToolkit   # `~`, `≲`/`≳`, and @parameters come from here
 using OUQBase
 
 rand_vars = @random_variables begin

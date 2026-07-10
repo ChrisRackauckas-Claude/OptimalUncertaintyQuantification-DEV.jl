@@ -12,12 +12,16 @@ makedocs(;
     linkcheck = false,
     format = Documenter.HTML(;
         prettyurls = get(ENV, "CI", nothing) == "true",
-        canonical  = "https://juliahub.github.io/OptimalUncertaintyQuantification.jl/stable/",
+        canonical  = "https://sciml.github.io/OptimalUncertaintyQuantification-DEV.jl/stable/",
     ),
     pages = pages,
 )
 
+# Deploy target must be THIS repository: the workflow authenticates with
+# GITHUB_TOKEN, which can only push to the repo the workflow runs in (the
+# previous juliahub/... target would fail auth).
 deploydocs(;
-    repo = "github.com/juliahub/OptimalUncertaintyQuantification.jl.git",
+    repo = "github.com/SciML/OptimalUncertaintyQuantification-DEV.jl.git",
+    devbranch = "main",
     push_preview = true,
 )

@@ -224,6 +224,14 @@ bracket the exact value:
 \mathbb{P}_{\text{possibly}}.
 ```
 
+This conservatism extends to *compound* objectives — `1 - ℙ(A)`,
+`𝔼(EvalAt(τ₁)(y)) - 𝔼(EvalAt(τ₂)(x))`, and so on: the 𝔼/ℙ terms stay
+interval-valued, interval arithmetic carries a guaranteed enclosure through the
+surrounding expression, and the collapse to a number happens once, at the
+objective root, in the direction of `sense`. So a subtracted term automatically
+contributes its *opposite* bound, as a valid bound of the whole expression
+requires (see [Dynamic OUQ Internals](@ref)).
+
 The reachability path additionally requires **one distinct random variable per
 uncertain state** (so the initial set is a hyperrectangle); sharing a random
 variable across states is accepted by the pointwise path but rejected by the
