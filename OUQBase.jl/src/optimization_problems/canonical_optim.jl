@@ -69,6 +69,22 @@ function expectation_rewrite_rule(ouq_sys)
     end
 end
 
+"""
+    reduce_compound_objective(ouq_sys)
+
+Reduce an OUQ objective to a closed symbolic expression in the reduction's
+decision variables.
+
+Depending on the objective type a rewrite rule is selected — the shared
+[`expectation_rewrite_rule`](@ref) for an `ExpectationObjective`, or (for a
+`ProbabilityObjective`) a rule that evaluates the condition's 0/1 indicator over
+the induced discrete measure. The rule is applied with a
+`SymbolicUtils.Postwalk` over the objective expression, so *compound* objectives
+— sums of several `𝔼`/`ℙ` terms — reduce node by node. Returns the reduced `Num`.
+
+Shared by the Stenger and Winkler symbolic/oracle optimisation builders and the
+JuMP expectation path.
+"""
 function reduce_compound_objective(ouq_sys)
     objective = ouq_sys.objective
 

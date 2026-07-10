@@ -1,12 +1,12 @@
 using Documenter
-using OUQBase, CanonicalMoments, DiscreteMeasures
+using OUQBase, CanonicalMoments, DiscreteMeasures, OUQDiffEq
 
 include("pages.jl")
 
 makedocs(;
     sitename = "OptimalUncertaintyQuantification.jl",
     authors  = "JuliaHub, AFRL",
-    modules  = [OUQBase, CanonicalMoments, DiscreteMeasures],
+    modules  = [OUQBase, CanonicalMoments, DiscreteMeasures, OUQDiffEq],
     clean    = true,
     doctest  = false,
     linkcheck = false,

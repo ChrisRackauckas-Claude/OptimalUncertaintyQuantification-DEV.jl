@@ -52,6 +52,7 @@ jobs:
                 "DiscreteMeasures",
                 "OUQBase",
                 "OUQBenchmarks",
+                "OUQDiffEq",
             ]
             failures = String[]
 

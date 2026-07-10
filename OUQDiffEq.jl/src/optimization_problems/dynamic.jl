@@ -43,37 +43,47 @@ Dynamic counterpart of `OUQBase.reduce_compound_objective`, differing in three
 places: the measure is inferred from `dependency_expr` (the sum of the uncertain
 u0 random variables) rather than from the 𝔼/ℙ body; the body is passed through
 `lower` (EvalAt → evalat_f) before supports are substituted; and interval-valued
-enclosures are collapsed *conservatively for `sense`* — ℙ conditions are put in
-≤-normal-form (Δ ≤ 0) and resolved with the possibly (max) / certainly (min)
-indicator, 𝔼 integrands with their upper (max) / lower (min) bound — instead of
-the static path's exact `isless`. Compound objectives — several 𝔼/ℙ terms with
-different `EvalAt` times and states — reduce node by node through the Postwalk
-exactly as in the static case.
+enclosures are collapsed *conservatively for `sense`* — ONCE, at the objective
+root. 𝔼/ℙ nodes stay interval-valued (ℙ conditions are put in ≤-normal-form
+Δ ≤ 0 and mapped through the `[certainly, possibly]` `indicator_enclosure`; 𝔼
+integrands keep their raw enclosure), interval arithmetic propagates a
+guaranteed enclosure through the compound expression, and the root applies
+`interval_upper_value` (MaxSense) / `interval_lower_value` (MinSense).
+
+Collapsing at the root rather than per node is what makes negative-polarity
+compounds sound: maximizing `𝔼(a) - 𝔼(b)` needs `sup(a) - inf(b)` (which
+interval subtraction gives), not the per-node `sup(a) - sup(b)`; `1 - ℙ(A)`
+likewise resolves `A` with the correct endpoint automatically. The cost is
+standard interval dependency widening when the same node value is reused
+(`𝔼(x) - 𝔼(x)` has the enclosure's width instead of being 0) — conservative,
+never direction-reversed. Pointwise flowmaps are unaffected: their `evalat_f`
+returns exact Floats, so no interval is ever created and the root collapse is
+the identity. Compound objectives — several 𝔼/ℙ terms with different `EvalAt`
+times and states — reduce node by node through the Postwalk exactly as in the
+static case.
 """
 function reduce_dynamic_objective(ouq_sys, dependency_expr, lower, sense)
     objective = ouq_sys.objective
     maximizing = sense === Optimization.MaxSense
 
     if objective isa ExpectationObjective
-        integrand_bound = maximizing ? interval_upper_value : interval_lower_value
+        # No per-node bound (was: sense-picked interval_upper/lower_value): the
+        # integrand's enclosure flows into the weighted sum untouched.
         objective_rule = @rule 𝔼(~f) => begin
             _, constituent_random_variables, expression_domain_measure =
                 process_expression(dependency_expr, ouq_sys; ensure_singleton = false)
             lowered = lower(~f)
             expectation(
-                single_support -> opaque_scalar_term(
-                    integrand_bound,
-                    Symbolics.substitute(
-                        lowered,
-                        Dict(constituent_random_variables .=> single_support);
-                        filterer = ouq_substitute_filter,
-                    ),
+                single_support -> Symbolics.substitute(
+                    lowered,
+                    Dict(constituent_random_variables .=> single_support);
+                    filterer = ouq_substitute_filter,
                 ),
                 expression_domain_measure,
             )
         end
     elseif objective isa ProbabilityObjective
-        event_indicator = maximizing ? possibly_indicator : certainly_indicator
+        # Interval-valued indicator (was: sense-picked possibly/certainly):
         objective_rule = @rule ℙ(~condition) => begin
             _, constituent_random_variables, expression_domain_measure =
                 process_expression(dependency_expr, ouq_sys; ensure_singleton = false)
@@ -85,7 +95,7 @@ function reduce_dynamic_objective(ouq_sys, dependency_expr, lower, sense)
             event_leq_lhs = convert_inequality_to_jump_leq_lhs(lowered)
             expectation(
                 single_support -> opaque_scalar_term(
-                    event_indicator,
+                    indicator_enclosure,
                     Symbolics.substitute(
                         event_leq_lhs,
                         Dict(constituent_random_variables .=> single_support);
@@ -99,10 +109,14 @@ function reduce_dynamic_objective(ouq_sys, dependency_expr, lower, sense)
         error("Objective is not a ProbabilityObjective or ExpectationObjective")
     end
 
-    return Symbolics.simplify(
+    reduced = Symbolics.simplify(
         objective._obj;
         rewriter = SymbolicUtils.Postwalk(objective_rule; filter = ouq_substitute_filter),
     )
+    # The single sense-collapse: sup for MaxSense, inf for MinSense (identity on
+    # the pointwise path's exact Floats).
+    root_bound = maximizing ? interval_upper_value : interval_lower_value
+    return Symbolics.wrap(opaque_scalar_term(root_bound, reduced))
 end
 
 """
@@ -117,9 +131,10 @@ time) → lower the objective's `EvalAt` terms → reduce over the u0-induced
 measure → compile with the shared OUQBase oracle tail. `sense` (e.g.
 `Optimization.MaxSense`; the legacy hard-coded `-1.0` maximization is gone) is
 needed at construction: besides being forwarded to `OptimizationProblem`, it
-selects the conservative enclosure resolution (possibly/certainly indicators
-for ℙ, upper/lower integrand bound for 𝔼 — see flowmap.jl), so the computed
-extremal value always bounds the true one from the safe side.
+selects the conservative root-level collapse of the interval-valued reduced
+objective (sup for max, inf for min — see `reduce_dynamic_objective` and
+flowmap.jl), so the computed extremal value always bounds the true one from the
+safe side.
 """
 function OUQBase.construct_optimization_problem(
     ouq_sys::OUQSystem,

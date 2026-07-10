@@ -99,19 +99,39 @@ end
 #
 # The reachability evalat_f yields intervals; the pointwise evalat_f yields
 # exact reals — and `inf(x::Real) == x == sup(x)`, so BOTH evaluators flow
-# through the same resolvers (possibly ≡ certainly ≡ exact for points).
+# through the same functions (possibly ≡ certainly ≡ exact for points).
+#
+# The sense-collapse happens ONCE, at the objective ROOT (see
+# `reduce_dynamic_objective`): 𝔼/ℙ nodes stay interval-valued — ℙ through
+# `indicator_enclosure` below, 𝔼 by leaving the integrand enclosure untouched —
+# and ordinary interval arithmetic (Interval <: Real) carries a guaranteed
+# enclosure through ANY compound expression, after which the root applies
+# `interval_upper_value` (MaxSense) / `interval_lower_value` (MinSense).
+# Previously the collapse was applied PER NODE with a resolver picked from the
+# global sense (possibly/certainly for ℙ, sup/inf for 𝔼), which reverses the
+# conservatism for negative-polarity terms — maximizing 𝔼(a) − 𝔼(b) took
+# sup(a) − sup(b) where an upper bound needs sup(a) − inf(b), and 1 − ℙ(A)
+# resolved A with the wrong endpoint (pr_review.md P1, fixed 2026-07-04).
+#
 # For the event written in ≤-normal-form (Δ ≤ 0):
-#   - maximizing ℙ needs an over-approximation → count "possibly in the event";
-#   - minimizing ℙ needs an under-approximation → count "certainly in the event".
-# For 𝔼, maximizing uses the integrand's upper bound, minimizing its lower
-# bound (weights are nonnegative, so per-support bounding is sound). The
-# computed extremal value therefore always bounds the true one from the
-# conservative side. Comparisons are done through inf/sup explicitly because
-# IntervalArithmetic errors on ambiguous `isless(::Interval, ...)`.
+#   - possibly:  the enclosure ADMITS the event   (inf(Δ) ≤ 0) — over-approx.;
+#   - certainly: the enclosure IMPLIES the event  (sup(Δ) ≤ 0) — under-approx.
+# Comparisons are done through inf/sup explicitly because IntervalArithmetic
+# errors on ambiguous `isless(::Interval, ...)`.
 possibly_indicator(Δ) = inf(Δ) <= 0.0
 certainly_indicator(Δ) = sup(Δ) <= 0.0
 interval_upper_value(v) = sup(v)
 interval_lower_value(v) = inf(v)
+
+# Tightest interval enclosure of the event indicator 𝟙(Δ ≤ 0):
+# [certainly, possibly] — thin 1 when the enclosure clears the threshold, thin 0
+# when it misses it, [0, 1] when Δ straddles 0. Pointwise (exact Float) Δ takes
+# the fast path so the pointwise pipeline never manufactures intervals (interval
+# arithmetic's outward rounding would otherwise perturb exact values by ulps).
+# `interval` is IntervalArithmetic's constructor (in scope like inf/sup above).
+indicator_enclosure(Δ) =
+    interval(float(certainly_indicator(Δ)), float(possibly_indicator(Δ)))
+indicator_enclosure(Δ::AbstractFloat) = float(Δ <= 0.0)
 
 # Opaque scalar call term (constant metadata mirrors evalat_term):
 function opaque_scalar_term(f, arg)
@@ -133,6 +153,7 @@ SymbolicUtils.promote_symtype(::typeof(possibly_indicator), args...) = Real
 SymbolicUtils.promote_symtype(::typeof(certainly_indicator), args...) = Real
 SymbolicUtils.promote_symtype(::typeof(interval_upper_value), args...) = Real
 SymbolicUtils.promote_symtype(::typeof(interval_lower_value), args...) = Real
+SymbolicUtils.promote_symtype(::typeof(indicator_enclosure), args...) = Real
 
 #########################################################################
 # EvalAt term discovery and lowering:

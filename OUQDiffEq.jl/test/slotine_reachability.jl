@@ -169,6 +169,112 @@ for candidate in ([0.2, 0.2, 0.2, 0.2], [0.5, 0.5, 0.5, 0.5], [0.8, 0.8, 0.8, 0.
     @test e_exact <= e_upper + 1e-3
 end
 
+# Root-level (polarity-safe) sense collapse — pr_review.md P1 fix (2026-07-04).
+# The per-node collapse applied ONE sense-picked endpoint to every 𝔼/ℙ node,
+# which reverses conservatism under negative polarity (max 𝔼(a)-𝔼(b) took
+# sup(a)-sup(b) where an upper bound needs sup(a)-inf(b); 1-ℙ(A) resolved A with
+# the wrong endpoint). Nodes now stay interval-valued and a single sup/inf is
+# applied at the objective root (reduce_dynamic_objective).
+using Symbolics
+using DiscreteMeasures
+
+# (a) 𝔼-difference compound (negative polarity on the second term) brackets the
+#     exact pointwise value from both senses; tolerance = enclosure slack, as in
+#     the single-𝔼 bound test above:
+compound_diff = 𝔼(EvalAt(2.5)(y)) - 𝔼(EvalAt(4.5)(x))
+make_compound(ivp, sense) = OUQProblem(
+    OUQSystem(;
+        objective = compound_diff,
+        model = ivp,
+        constraints,
+        random_variable_map = rand_vars,
+        reduction_alg = StengerCanonicalMoments(),
+    ),
+    OptimizationLang(Oracle());
+    sense,
+)
+compound_reach_max = make_compound(ivp_model, Optimization.MaxSense)
+compound_reach_min = make_compound(ivp_model, Optimization.MinSense)
+compound_pw_max = make_compound(ivp_model_pointwise, Optimization.MaxSense)
+compound_pw_min = make_compound(ivp_model_pointwise, Optimization.MinSense)
+for candidate in ([0.2, 0.2, 0.2, 0.2], [0.5, 0.5, 0.5, 0.5], [0.8, 0.8, 0.8, 0.8])
+    e_exact = compound_pw_max.debug_info.objective_f(candidate, nothing)
+    e_lower = compound_reach_min.debug_info.objective_f(candidate, nothing)
+    e_upper = compound_reach_max.debug_info.objective_f(candidate, nothing)
+    @test e_lower <= e_exact + 1e-3
+    @test e_exact <= e_upper + 1e-3
+    # (b) the pointwise path never manufactures intervals, so its root collapse
+    #     is the identity and the sense cannot change the compound VALUE:
+    @test compound_pw_min.debug_info.objective_f(candidate, nothing) == e_exact
+end
+
+# (c) Discriminating straddle: place the ℙ threshold at the midpoint of one
+#     support's y(2.5) enclosure, so possibly > certainly by that support's
+#     weight — the regime where the per-node and root collapses actually differ.
+straddle_candidate = [0.5, 0.5, 0.5, 0.5]
+reduction_data_straddle = ouq_sys.reduction_data
+function numeric_measure_straddle(discrete_measure, decision_vars, candidate)
+    support_f = Symbolics.build_function(
+        support(discrete_measure), decision_vars; expression = Val(false))[1]
+    weight_f = Symbolics.build_function(
+        weights(discrete_measure), decision_vars; expression = Val(false))[1]
+    return DiscreteMeasure(float.(support_f(candidate)), float.(weight_f(candidate)))
+end
+measure_x0 = numeric_measure_straddle(
+    reduction_data_straddle.discrete_measure_map[:_x0],
+    reduction_data_straddle.decision_vars, straddle_candidate)
+measure_y0 = numeric_measure_straddle(
+    reduction_data_straddle.discrete_measure_map[:_y0],
+    reduction_data_straddle.decision_vars, straddle_candidate)
+straddle_weight = weights(measure_x0)[1] * weights(measure_y0)[1]
+@test straddle_weight > 0.01
+# The support's enclosure, through the same internals the lowering uses:
+ordered_unknowns_s, uncertain_states_s, uncertain_rvs_s, uncertain_positions_s =
+    OUQDiffEq.uncertain_initial_conditions(ouq_sys, ivp_model)
+evaluator_for_s, _ = OUQDiffEq.build_flowmap_evaluators(
+    ivp_model, ivp_model.flowmap_alg, [2.5],
+    ordered_unknowns_s, uncertain_states_s, uncertain_positions_s)
+support_values = Dict(x0 => support(measure_x0)[1], y0 => support(measure_y0)[1])
+u0_values = [support_values[rv] for rv in uncertain_rvs_s]
+y_unknown = ordered_unknowns_s[findfirst(
+    u -> isequal(Symbolics.wrap(u), y), ordered_unknowns_s)]
+support_enclosure = OUQDiffEq.evalat_f(
+    2.5, evaluator_for_s(2.5), OUQDiffEq.StateRef(y_unknown), u0_values...)
+@test OUQDiffEq.sup(support_enclosure) > OUQDiffEq.inf(support_enclosure)
+straddle_threshold =
+    (OUQDiffEq.inf(support_enclosure) + OUQDiffEq.sup(support_enclosure)) / 2
+
+make_thr(obj, sense) = OUQProblem(
+    OUQSystem(;
+        objective = obj,
+        model = ivp_model,
+        constraints,
+        random_variable_map = rand_vars,
+        reduction_alg = StengerCanonicalMoments(),
+    ),
+    OptimizationLang(Oracle());
+    sense,
+)
+leq_thr = ℙ(EvalAt(2.5)(y) ≲ straddle_threshold)
+p_possibly_thr = make_thr(leq_thr, Optimization.MaxSense)
+p_certainly_thr = make_thr(leq_thr, Optimization.MinSense)
+possibly_value = p_possibly_thr.debug_info.objective_f(straddle_candidate, nothing)
+certainly_value = p_certainly_thr.debug_info.objective_f(straddle_candidate, nothing)
+@test possibly_value - certainly_value >= straddle_weight / 2   # straddle exercised
+
+# (d) Complement identities at the straddling candidate: maximizing 1-ℙ(A) must
+#     resolve A with its CERTAINLY endpoint (upper bound of the complement) and
+#     minimizing with POSSIBLY — the per-node collapse used the opposite ones,
+#     so these fail by ≈ straddle_weight on the pre-fix code:
+complement_max = make_thr(1 - leq_thr, Optimization.MaxSense)
+complement_min = make_thr(1 - leq_thr, Optimization.MinSense)
+@test isapprox(
+    complement_max.debug_info.objective_f(straddle_candidate, nothing),
+    1 - certainly_value; atol = 1e-9)
+@test isapprox(
+    complement_min.debug_info.objective_f(straddle_candidate, nothing),
+    1 - possibly_value; atol = 1e-9)
+
 # A shared random variable across states cannot form a hyperrectangular initial
 # set — the reachability path must reject it:
 rand_vars_shared = @random_variables begin
