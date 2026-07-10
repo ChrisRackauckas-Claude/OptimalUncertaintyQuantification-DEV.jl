@@ -10,9 +10,9 @@ observation times*, and OUQ optimises over all initial-condition distributions
 consistent with the given moment constraints.
 
 The code below is taken from the package tests
-[`OUQDiffEq.jl/test/slotine_ode_in_loop.jl`](https://github.com/juliahub/OptimalUncertaintyQuantification.jl/blob/main/OUQDiffEq.jl/test/slotine_ode_in_loop.jl)
+[`OUQDiffEq.jl/test/slotine_ode_in_loop.jl`](https://github.com/SciML/OptimalUncertaintyQuantification-DEV.jl/blob/main/OUQDiffEq.jl/test/slotine_ode_in_loop.jl)
 (pointwise flow map) and
-[`OUQDiffEq.jl/test/slotine_reachability.jl`](https://github.com/juliahub/OptimalUncertaintyQuantification.jl/blob/main/OUQDiffEq.jl/test/slotine_reachability.jl)
+[`OUQDiffEq.jl/test/slotine_reachability.jl`](https://github.com/SciML/OptimalUncertaintyQuantification-DEV.jl/blob/main/OUQDiffEq.jl/test/slotine_reachability.jl)
 (reachability flow map), which are the executable source of truth.
 
 ## The model

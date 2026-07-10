@@ -6,7 +6,7 @@ CurrentModule = OUQBase
 
 A tour of how a user-level OUQ problem turns into a numeric optimisation problem.
 The running example is the flood model from
-[`OUQBase.jl/test/FloodProblem/Q_only.jl`](https://github.com/juliahub/OptimalUncertaintyQuantification.jl/blob/main/OUQBase.jl/test/FloodProblem/Q_only.jl)
+[`OUQBase.jl/test/FloodProblem/Q_only.jl`](https://github.com/SciML/OptimalUncertaintyQuantification-DEV.jl/blob/main/OUQBase.jl/test/FloodProblem/Q_only.jl)
 (see the [Static OUQ: Flood](@ref) tutorial). The dynamic (ODE) pipeline is
 covered separately in [Dynamic OUQ Internals](@ref).
 
@@ -56,7 +56,7 @@ Five conceptual ingredients: a **random-variable map**, an **information set**
 ## 2. Symbolic operators (`𝔼`, `ℙ`)
 
 Defined in
-[`OUQBase.jl/src/operators.jl`](https://github.com/juliahub/OptimalUncertaintyQuantification.jl/blob/main/OUQBase.jl/src/operators.jl).
+[`OUQBase.jl/src/operators.jl`](https://github.com/SciML/OptimalUncertaintyQuantification-DEV.jl/blob/main/OUQBase.jl/src/operators.jl).
 [`𝔼`](@ref) and [`ℙ`](@ref) are `Symbolics.Operator` singletons (`𝔼_` / `ℙ_`).
 They construct ordinary `Symbolics.term` nodes — there is no special "expectation
 type" flowing through the IR; expectations are unevaluated symbolic terms whose
@@ -64,7 +64,7 @@ head is `𝔼_` / `ℙ_`. `ouq_substitute_filter` / `ouq_is_atomic` teach the
 SymbolicUtils traversal to recurse *into* these operators.
 
 `process_objective` (in
-[`interface.jl`](https://github.com/juliahub/OptimalUncertaintyQuantification.jl/blob/main/OUQBase.jl/src/interface.jl))
+[`interface.jl`](https://github.com/SciML/OptimalUncertaintyQuantification-DEV.jl/blob/main/OUQBase.jl/src/interface.jl))
 inspects the top operator and wraps the objective as `ExpectationObjective` or
 `ProbabilityObjective`.
 
@@ -85,7 +85,7 @@ consumes are built. Every map is keyed by the same *randvargroup* symbol:
 member names for a dependent group (`:_QKₛ`). The keys come from
 [`@random_variables`](@ref) and are never invented downstream; `var_to_randvargroup`
 (in
-[`populate_reduction_data.jl`](https://github.com/juliahub/OptimalUncertaintyQuantification.jl/blob/main/OUQBase.jl/src/populate_reduction_data.jl))
+[`populate_reduction_data.jl`](https://github.com/SciML/OptimalUncertaintyQuantification-DEV.jl/blob/main/OUQBase.jl/src/populate_reduction_data.jl))
 enforces that a variable belongs to exactly one group.
 
 The fields of the reduction data are documented under
@@ -102,7 +102,7 @@ sol      = solve(ouq_prob.optim_model, BBO_adaptive_de_rand_1_bin_radiuslimited(
 
 [`OUQProblem`](@ref) forwards to `construct_optimization_problem(ouq_sys,
 parammap, backend; kwargs...)`, a thin wrapper (in
-[`canonical_optim.jl`](https://github.com/juliahub/OptimalUncertaintyQuantification.jl/blob/main/OUQBase.jl/src/optimization_problems/canonical_optim.jl))
+[`canonical_optim.jl`](https://github.com/SciML/OptimalUncertaintyQuantification-DEV.jl/blob/main/OUQBase.jl/src/optimization_problems/canonical_optim.jl))
 that re-dispatches on the three axes stored on the system:
 
 ```
@@ -122,17 +122,17 @@ The implemented static combinations:
 
 | Reduction | Backend                       | Notes                                                                                             |
 | --------- | ----------------------------- | ------------------------------------------------------------------------------------------------- |
-| Winkler   | `OptimizationLang{Symbolic}`  | [`winkler_optim.jl`](https://github.com/juliahub/OptimalUncertaintyQuantification.jl/blob/main/OUQBase.jl/src/optimization_problems/winkler_optim.jl); hard moment + `Σw = 1` constraints (Ipopt) |
+| Winkler   | `OptimizationLang{Symbolic}`  | [`winkler_optim.jl`](https://github.com/SciML/OptimalUncertaintyQuantification-DEV.jl/blob/main/OUQBase.jl/src/optimization_problems/winkler_optim.jl); hard moment + `Σw = 1` constraints (Ipopt) |
 | Winkler   | `OptimizationLang{Oracle}`    | same file; compiled objective/constraint oracles                                                   |
-| Winkler   | `JuMPLang`                    | [`jump_lang.jl`](https://github.com/juliahub/OptimalUncertaintyQuantification.jl/blob/main/OUQBase.jl/src/optimization_problems/jump_lang.jl); 𝔼 algebraic NLP, ℙ indicator-MIP |
-| Stenger   | `OptimizationLang{Symbolic}`  | [`canonical_optim.jl`](https://github.com/juliahub/OptimalUncertaintyQuantification.jl/blob/main/OUQBase.jl/src/optimization_problems/canonical_optim.jl); 𝔼 (ℙ uses `isless` indicators) |
+| Winkler   | `JuMPLang`                    | [`jump_lang.jl`](https://github.com/SciML/OptimalUncertaintyQuantification-DEV.jl/blob/main/OUQBase.jl/src/optimization_problems/jump_lang.jl); 𝔼 algebraic NLP, ℙ indicator-MIP |
+| Stenger   | `OptimizationLang{Symbolic}`  | [`canonical_optim.jl`](https://github.com/SciML/OptimalUncertaintyQuantification-DEV.jl/blob/main/OUQBase.jl/src/optimization_problems/canonical_optim.jl); 𝔼 (ℙ uses `isless` indicators) |
 | Stenger   | `OptimizationLang{Oracle}`    | same file; closure evaluates the measure numerically per candidate                                 |
 | Stenger   | `JuMPLang`                    | `jump_lang.jl`; requires the algebraic `PolyRoots`/`PolyWeight` recovery (eigen variant errors)   |
 
 ### 4a. The Symbolic path (Stenger + Optimization)
 
 In
-[`canonical_optim.jl`](https://github.com/juliahub/OptimalUncertaintyQuantification.jl/blob/main/OUQBase.jl/src/optimization_problems/canonical_optim.jl):
+[`canonical_optim.jl`](https://github.com/SciML/OptimalUncertaintyQuantification-DEV.jl/blob/main/OUQBase.jl/src/optimization_problems/canonical_optim.jl):
 
 1. **Discrete-measure map.** `reduction_data.discrete_measure_map[k]` holds, per
    group, a `DiscreteMeasure` whose weights `w` and supports `x` are *symbolic
@@ -173,7 +173,7 @@ constraint LHS. For JuMP, expectation objectives are bridged algebraically, and
 probability objectives are encoded with one binary indicator per support point and
 a pair of on/off indicator constraints (`convert_inequality_to_jump_leq_lhs` /
 `convert_objective!` in
-[`jump_lang.jl`](https://github.com/juliahub/OptimalUncertaintyQuantification.jl/blob/main/OUQBase.jl/src/optimization_problems/jump_lang.jl)).
+[`jump_lang.jl`](https://github.com/SciML/OptimalUncertaintyQuantification-DEV.jl/blob/main/OUQBase.jl/src/optimization_problems/jump_lang.jl)).
 
 ## 5. Solving
 
@@ -187,11 +187,11 @@ objective/constraint callables, decision-variable metadata, etc.).
 
 | File | Role |
 | ---- | ---- |
-| [`OUQBase.jl/src/OUQBase.jl`](https://github.com/juliahub/OptimalUncertaintyQuantification.jl/blob/main/OUQBase.jl/src/OUQBase.jl) | Module: includes + re-exports |
-| [`OUQBase.jl/src/operators.jl`](https://github.com/juliahub/OptimalUncertaintyQuantification.jl/blob/main/OUQBase.jl/src/operators.jl) | `𝔼`, `ℙ` operators; `ouq_is_atomic` / `ouq_substitute_filter` |
-| [`OUQBase.jl/src/interface.jl`](https://github.com/juliahub/OptimalUncertaintyQuantification.jl/blob/main/OUQBase.jl/src/interface.jl) | `@random_variables`, `OUQSystem`, `OUQProblem`, backends, dispatch |
-| [`OUQBase.jl/src/populate_reduction_data.jl`](https://github.com/juliahub/OptimalUncertaintyQuantification.jl/blob/main/OUQBase.jl/src/populate_reduction_data.jl) | Reduction-data construction; `process_expression`, group-key helpers |
-| [`OUQBase.jl/src/optimization_problems/canonical_optim.jl`](https://github.com/juliahub/OptimalUncertaintyQuantification.jl/blob/main/OUQBase.jl/src/optimization_problems/canonical_optim.jl) | Stenger symbolic + oracle; `reduce_compound_objective`, `expectation_rewrite_rule`, `compile_oracle_optimization_problem` |
-| [`OUQBase.jl/src/optimization_problems/winkler_optim.jl`](https://github.com/juliahub/OptimalUncertaintyQuantification.jl/blob/main/OUQBase.jl/src/optimization_problems/winkler_optim.jl) | Winkler symbolic + oracle; constraint reduction |
-| [`OUQBase.jl/src/optimization_problems/jump_lang.jl`](https://github.com/juliahub/OptimalUncertaintyQuantification.jl/blob/main/OUQBase.jl/src/optimization_problems/jump_lang.jl) | JuMP backend for both reductions; 𝔼 NLP + ℙ indicator-MIP |
-| [`OUQBase.jl/test/FloodProblem/Q_only.jl`](https://github.com/juliahub/OptimalUncertaintyQuantification.jl/blob/main/OUQBase.jl/test/FloodProblem/Q_only.jl) | The flood example used throughout these docs |
+| [`OUQBase.jl/src/OUQBase.jl`](https://github.com/SciML/OptimalUncertaintyQuantification-DEV.jl/blob/main/OUQBase.jl/src/OUQBase.jl) | Module: includes + re-exports |
+| [`OUQBase.jl/src/operators.jl`](https://github.com/SciML/OptimalUncertaintyQuantification-DEV.jl/blob/main/OUQBase.jl/src/operators.jl) | `𝔼`, `ℙ` operators; `ouq_is_atomic` / `ouq_substitute_filter` |
+| [`OUQBase.jl/src/interface.jl`](https://github.com/SciML/OptimalUncertaintyQuantification-DEV.jl/blob/main/OUQBase.jl/src/interface.jl) | `@random_variables`, `OUQSystem`, `OUQProblem`, backends, dispatch |
+| [`OUQBase.jl/src/populate_reduction_data.jl`](https://github.com/SciML/OptimalUncertaintyQuantification-DEV.jl/blob/main/OUQBase.jl/src/populate_reduction_data.jl) | Reduction-data construction; `process_expression`, group-key helpers |
+| [`OUQBase.jl/src/optimization_problems/canonical_optim.jl`](https://github.com/SciML/OptimalUncertaintyQuantification-DEV.jl/blob/main/OUQBase.jl/src/optimization_problems/canonical_optim.jl) | Stenger symbolic + oracle; `reduce_compound_objective`, `expectation_rewrite_rule`, `compile_oracle_optimization_problem` |
+| [`OUQBase.jl/src/optimization_problems/winkler_optim.jl`](https://github.com/SciML/OptimalUncertaintyQuantification-DEV.jl/blob/main/OUQBase.jl/src/optimization_problems/winkler_optim.jl) | Winkler symbolic + oracle; constraint reduction |
+| [`OUQBase.jl/src/optimization_problems/jump_lang.jl`](https://github.com/SciML/OptimalUncertaintyQuantification-DEV.jl/blob/main/OUQBase.jl/src/optimization_problems/jump_lang.jl) | JuMP backend for both reductions; 𝔼 NLP + ℙ indicator-MIP |
+| [`OUQBase.jl/test/FloodProblem/Q_only.jl`](https://github.com/SciML/OptimalUncertaintyQuantification-DEV.jl/blob/main/OUQBase.jl/test/FloodProblem/Q_only.jl) | The flood example used throughout these docs |

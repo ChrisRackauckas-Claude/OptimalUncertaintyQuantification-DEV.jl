@@ -6,7 +6,7 @@ CurrentModule = OUQBase
 
 This tutorial poses a static OUQ problem end-to-end and solves it on all three
 optimisation backends. The code is taken verbatim from the package test
-[`OUQBase.jl/test/FloodProblem/Q_only.jl`](https://github.com/juliahub/OptimalUncertaintyQuantification.jl/blob/main/OUQBase.jl/test/FloodProblem/Q_only.jl),
+[`OUQBase.jl/test/FloodProblem/Q_only.jl`](https://github.com/SciML/OptimalUncertaintyQuantification-DEV.jl/blob/main/OUQBase.jl/test/FloodProblem/Q_only.jl),
 which is the executable source of truth — run it to reproduce every number below.
 
 ## The model
@@ -270,5 +270,5 @@ The same pattern scales to the multi-variable flood problems (independent,
 partially dependent, fully dependent groups) used as benchmarks in
 `OUQBenchmarks.jl`. Construction of every backend × objective combination for
 those shapes is exercised by
-[`OUQBase.jl/test/FloodProblem/construction_matrix.jl`](https://github.com/juliahub/OptimalUncertaintyQuantification.jl/blob/main/OUQBase.jl/test/FloodProblem/construction_matrix.jl);
+[`OUQBase.jl/test/FloodProblem/construction_matrix.jl`](https://github.com/SciML/OptimalUncertaintyQuantification-DEV.jl/blob/main/OUQBase.jl/test/FloodProblem/construction_matrix.jl);
 the solved benchmark values live in `OUQBenchmarks.jl`.

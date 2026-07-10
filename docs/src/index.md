@@ -44,7 +44,7 @@ The repository is a Julia workspace of four packages:
 
 ```julia
 using Pkg
-Pkg.add(url = "https://github.com/juliahub/OptimalUncertaintyQuantification.jl")
+Pkg.add(url = "https://github.com/SciML/OptimalUncertaintyQuantification-DEV.jl")
 ```
 
 ## Where to go next

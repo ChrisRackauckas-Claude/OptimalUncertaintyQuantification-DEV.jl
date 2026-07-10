@@ -15,7 +15,7 @@ architecture.
 
 The uncertain inputs are (a subset of) the ODE's **initial conditions**. An
 [`OUQIVPModel`](@ref) stores three things (in
-[`interface.jl`](https://github.com/juliahub/OptimalUncertaintyQuantification.jl/blob/main/OUQDiffEq.jl/src/interface.jl)):
+[`interface.jl`](https://github.com/SciML/OptimalUncertaintyQuantification-DEV.jl/blob/main/OUQDiffEq.jl/src/interface.jl)):
 
 - `problem::ODEProblem` — the compiled SciML problem;
 - `u0map` — a map from each ODE state to either a random variable (uncertain) or a
@@ -38,7 +38,7 @@ Two subtypes of [`AbstractOUQFlowmapAlgorithm`](@ref):
 | [`ReachabilityFlowmapAlgorithm`](@ref)   | Encloses the whole solution set once (e.g. `TMJets`), then evaluates the Taylor-model enclosure per support. | one reachability solve at construction  | approximate surrogate (see below) |
 
 Both are unified behind a single opaque call term (in
-[`flowmap.jl`](https://github.com/juliahub/OptimalUncertaintyQuantification.jl/blob/main/OUQDiffEq.jl/src/flowmap.jl)):
+[`flowmap.jl`](https://github.com/SciML/OptimalUncertaintyQuantification-DEV.jl/blob/main/OUQDiffEq.jl/src/flowmap.jl)):
 
 ```julia
 evalat_f(τ, evaluator, StateRef(state), u0_values...)
@@ -71,7 +71,7 @@ operator). Reduction proceeds in two symbolic passes:
 ## Sense-conservative objective reduction
 
 `reduce_dynamic_objective(ouq_sys, dependency_expr, lower, sense)` (in
-[`dynamic.jl`](https://github.com/juliahub/OptimalUncertaintyQuantification.jl/blob/main/OUQDiffEq.jl/src/optimization_problems/dynamic.jl))
+[`dynamic.jl`](https://github.com/SciML/OptimalUncertaintyQuantification-DEV.jl/blob/main/OUQDiffEq.jl/src/optimization_problems/dynamic.jl))
 is the dynamic counterpart of OUQBase's `reduce_compound_objective`, differing in
 three ways:
 
