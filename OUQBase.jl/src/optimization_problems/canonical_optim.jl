@@ -136,7 +136,9 @@ function construct_optimization_problem(
     @named opt_sys = OptimizationSystem(
         reduced_objective,
         decision_vars,
-        ouq_sys.parameters;
+        # MTK v11 `collect`s the `ps` argument, so the NullParameters default of
+        # OUQSystem (no `parameters` kwarg) must be lowered to an empty list here:
+        ouq_sys.parameters isa SciMLBase.NullParameters ? Num[] : ouq_sys.parameters;
         kwargs...,
     )
     sys = mtkcompile(opt_sys)
