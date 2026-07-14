@@ -203,7 +203,7 @@ flowmap_alg = ReachabilityFlowmapAlgorithm(
 ivp_model = OUQIVPModel(model; u0map, tspan = (0.0, 5.0), flowmap_alg)
 
 ouq_sys = OUQSystem(;
-    objective,   # ℙ(EvalAt(2.5)(y) ≲ -3.1)
+    objective = objective_probability,   # ℙ(EvalAt(2.5)(y) ≲ -3.1)
     model = ivp_model,
     constraints,
     random_variable_map = rand_vars,
