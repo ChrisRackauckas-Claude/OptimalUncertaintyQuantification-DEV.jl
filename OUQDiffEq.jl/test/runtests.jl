@@ -1,3 +1,5 @@
-include("slotine_ode_in_loop.jl")
-include("slotine_reachability.jl")
-include("mixed_initial_conditions.jl")
+using SciMLTesting
+
+run_tests(; core = joinpath(@__DIR__, "core_tests.jl"),
+    qa = (; env = "qa", body = joinpath(@__DIR__, "qa", "qa.jl")),
+)

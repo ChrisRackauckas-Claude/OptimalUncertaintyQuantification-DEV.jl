@@ -1,14 +1,14 @@
 using Documenter
-using OUQBase, CanonicalMoments, DiscreteMeasures, OUQDiffEq
+using OUQBase, CanonicalMoments, DiscreteMeasures, OUQBenchmarks, OUQDiffEq
 
 include("pages.jl")
 
 makedocs(;
     sitename = "OptimalUncertaintyQuantification.jl",
     authors  = "JuliaHub, AFRL",
-    modules  = [OUQBase, CanonicalMoments, DiscreteMeasures, OUQDiffEq],
+    modules  = [OUQBase, CanonicalMoments, DiscreteMeasures, OUQBenchmarks, OUQDiffEq],
     clean    = true,
-    doctest  = false,
+    doctest  = true,
     linkcheck = false,
     format = Documenter.HTML(;
         prettyurls = get(ENV, "CI", nothing) == "true",

@@ -7,6 +7,7 @@ pages = [
     ],
     "API" => [
         "OUQBase"          => "api/ouqbase.md",
+        "OUQBenchmarks"   => "api/ouqbenchmarks.md",
         "OUQDiffEq"        => "api/ouqdiffeq.md",
         "CanonicalMoments" => "api/canonical_moments.md",
         "DiscreteMeasures" => "api/discrete_measures.md",

@@ -1,4 +1,5 @@
-include("FloodProblem/Q_only.jl")
-include("FloodProblem/no_parameters.jl")
-include("FloodProblem/construction_matrix.jl")
-include("EngagementZones/R_only.jl")
+using SciMLTesting
+
+run_tests(; core = joinpath(@__DIR__, "core_tests.jl"),
+    qa = (; env = "qa", body = joinpath(@__DIR__, "qa", "qa.jl")),
+)
