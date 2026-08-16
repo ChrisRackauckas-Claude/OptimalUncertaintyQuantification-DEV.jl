@@ -5,14 +5,14 @@ include("pages.jl")
 
 makedocs(;
     sitename = "OptimalUncertaintyQuantification.jl",
-    authors  = "JuliaHub, AFRL",
-    modules  = [OUQBase, CanonicalMoments, DiscreteMeasures, OUQBenchmarks, OUQDiffEq],
-    clean    = true,
-    doctest  = true,
+    authors = "JuliaHub, AFRL",
+    modules = [OUQBase, CanonicalMoments, DiscreteMeasures, OUQBenchmarks, OUQDiffEq],
+    clean = true,
+    doctest = true,
     linkcheck = false,
     format = Documenter.HTML(;
         prettyurls = get(ENV, "CI", nothing) == "true",
-        canonical  = "https://sciml.github.io/OptimalUncertaintyQuantification-DEV.jl/stable/",
+        canonical = "https://sciml.github.io/OptimalUncertaintyQuantification-DEV.jl/stable/",
     ),
     pages = pages,
 )

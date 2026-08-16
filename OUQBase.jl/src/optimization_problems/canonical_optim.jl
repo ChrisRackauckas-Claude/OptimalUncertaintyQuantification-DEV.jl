@@ -1,10 +1,10 @@
 # Thin wrapper to dispatch on the reduction data and model stored in `ouq_sys`.
 function construct_optimization_problem(
-    ouq_sys,
-    parammap,
-    backend;
-    kwargs...,
-)
+        ouq_sys,
+        parammap,
+        backend;
+        kwargs...,
+    )
     return construct_optimization_problem(
         ouq_sys,
         ouq_sys.reduction_data,
@@ -49,7 +49,7 @@ of [`reduce_compound_objective`](@ref) so the Winkler constraint reduction
 (`reduce_winkler_constraints`) can reuse the exact same rewrite.
 """
 function expectation_rewrite_rule(ouq_sys)
-    @rule 𝔼(~f) => begin
+    return @rule 𝔼(~f) => begin
         _, constituent_random_variables, expression_domain_measure =
             process_expression(~f, ouq_sys; ensure_singleton = false)
 
@@ -119,13 +119,13 @@ function reduce_compound_objective(ouq_sys)
 end
 
 function construct_optimization_problem(
-    ouq_sys,
-    reduction_data::StengerReductionData,
-    parammap,
-    ::OptimizationLang{Symbolic},
-    model::Nothing;
-    kwargs...,
-)
+        ouq_sys,
+        reduction_data::StengerReductionData,
+        parammap,
+        ::OptimizationLang{Symbolic},
+        model::Nothing;
+        kwargs...,
+    )
     decision_vars = reduction_data.decision_vars
     reduced_objective = reduce_compound_objective(ouq_sys)
     @named opt_sys = OptimizationSystem(
@@ -165,13 +165,13 @@ calls it) so dynamic problems (OUQDiffEq) can reuse the identical compilation
 tail after their own objective reduction.
 """
 function compile_oracle_optimization_problem(
-    reduced_objective,
-    decision_vars,
-    parameters,
-    parammap;
-    adtype::AbstractADType = SciMLBase.NoAD(),
-    kwargs...,
-)
+        reduced_objective,
+        decision_vars,
+        parameters,
+        parammap;
+        adtype::AbstractADType = SciMLBase.NoAD(),
+        kwargs...,
+    )
     parameter_defaults =
         parameters isa SciMLBase.NullParameters ? Dict() :
         Dict(parameter => ModelingToolkit.getdefault(parameter) for parameter in parameters)
@@ -216,14 +216,14 @@ function compile_oracle_optimization_problem(
 end
 
 function construct_optimization_problem(
-    ouq_sys,
-    reduction_data::StengerReductionData,
-    parammap,
-    ::OptimizationLang{Oracle},
-    model::Nothing;
-    adtype::AbstractADType = SciMLBase.NoAD(),
-    kwargs...,
-)
+        ouq_sys,
+        reduction_data::StengerReductionData,
+        parammap,
+        ::OptimizationLang{Oracle},
+        model::Nothing;
+        adtype::AbstractADType = SciMLBase.NoAD(),
+        kwargs...,
+    )
     reduced_objective = reduce_compound_objective(ouq_sys)
     return compile_oracle_optimization_problem(
         reduced_objective,

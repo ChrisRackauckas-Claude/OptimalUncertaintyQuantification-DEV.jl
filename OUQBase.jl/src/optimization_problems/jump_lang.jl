@@ -17,7 +17,7 @@
 # with the nonlinearity confined to an `aux == condition(xᵢ)` equality so the
 # indicator constraints themselves stay linear, as MIP solvers require.
 
-function get_finite_bounds(optim_vars; min_bound = -1e10, max_bound = 1e10)
+function get_finite_bounds(optim_vars; min_bound = -1.0e10, max_bound = 1.0e10)
     all_bounds = ModelingToolkit.getbounds.(optim_vars)
 
     lower_bound = map(x -> x[1] != -Inf ? x[1] : min_bound, all_bounds)
@@ -38,14 +38,14 @@ function add_optim_vars!(optim_model, optim_vars)
 
     jump_vars = @variable(optim_model, [1:length(optim_vars)])
 
-    for i = 1:length(optim_vars)
+    for i in 1:length(optim_vars)
         set_name(jump_vars[i], String(optim_var_names[i]))
         optim_model[optim_var_names[i]] = jump_vars[i]
     end
     set_lower_bound.(jump_vars, lower_bounds)
     set_upper_bound.(jump_vars, upper_bounds)
     optim_to_jump_dict =
-        OrderedDict(optim_vars[i] => jump_vars[i] for i = 1:length(optim_vars))
+        OrderedDict(optim_vars[i] => jump_vars[i] for i in 1:length(optim_vars))
     return optim_to_jump_dict
 end
 
@@ -59,7 +59,7 @@ neither a `parammap` entry nor a default.
 """
 function parameter_substitution(ouq_sys, parammap)
     parameters = ouq_sys.parameters
-    substitution = Dict{Num,Float64}()
+    substitution = Dict{Num, Float64}()
     parameters isa SciMLBase.NullParameters && return substitution
     provided = anydict(parammap)
     for parameter in parameters
@@ -101,10 +101,10 @@ function make_jump_bridge(decision_vars, jump_vars, parameter_values)
 end
 
 function convert_inequality_to_jump_leq_lhs(
-    ineq::Inequality;
-    complement = false,
-    tol = 1e-10,
-)
+        ineq::Inequality;
+        complement = false,
+        tol = 1.0e-10,
+    )
     if ineq.relational_op == Symbolics.leq
         jump_leq_lhs = complement ? ineq.rhs - ineq.lhs + tol : ineq.lhs - ineq.rhs
     elseif ineq.relational_op == Symbolics.geq
@@ -122,13 +122,13 @@ end
 verbatim; only the final translation to a JuMP expression is backend-specific.
 """
 function convert_objective!(
-    optim_model,
-    ouq_sys,
-    ::ExpectationObjective,
-    to_jump;
-    sense,
-    indicator_tol = 1e-10,
-)
+        optim_model,
+        ouq_sys,
+        ::ExpectationObjective,
+        to_jump;
+        sense,
+        indicator_tol = 1.0e-10,
+    )
     reduced_objective = reduce_compound_objective(ouq_sys)
     jump_objective = to_jump(reduced_objective)
     @objective(optim_model, sense, jump_objective)
@@ -148,16 +148,18 @@ threshold are attainable — unlike the smooth 0/1-indicator formulations. The
 objective is `Σᵢ wᵢ·onᵢ`.
 """
 function convert_objective!(
-    optim_model,
-    ouq_sys,
-    objective::ProbabilityObjective,
-    to_jump;
-    sense,
-    indicator_tol = 1e-10,
-)
+        optim_model,
+        ouq_sys,
+        objective::ProbabilityObjective,
+        to_jump;
+        sense,
+        indicator_tol = 1.0e-10,
+    )
     probability_expr = objective._obj isa Num ? Symbolics.value(objective._obj) : objective._obj
-    (SymbolicUtils.iscall(probability_expr) &&
-     SymbolicUtils.operation(probability_expr) isa ℙ_) ||
+    (
+        SymbolicUtils.iscall(probability_expr) &&
+            SymbolicUtils.operation(probability_expr) isa ℙ_
+    ) ||
         error("The JuMPLang backend expects a single top-level probability objective of the form ℙ(condition).")
     condition = SymbolicUtils.unwrap_const(only(SymbolicUtils.arguments(probability_expr)))
     condition isa Inequality ||
@@ -218,13 +220,13 @@ end
 # constraints (Winkler: moments + normalization; Stenger: none — canonical
 # moments encode them) and their initial candidate.
 function build_jump_model(
-    ouq_sys,
-    parammap;
-    reduced_constraints,
-    start_values,
-    sense,
-    indicator_tol,
-)
+        ouq_sys,
+        parammap;
+        reduced_constraints,
+        start_values,
+        sense,
+        indicator_tol,
+    )
     sense = jump_objective_sense(sense)
     optim_model = JuMP.Model()
     decision_vars = ouq_sys.reduction_data.decision_vars
@@ -276,15 +278,15 @@ weights/supports, reduced moment + weight-normalization equality constraints
 probabilities, unlike the smooth formulations).
 """
 function construct_optimization_problem(
-    ouq_sys,
-    reduction_data::WinklerReductionData,
-    parammap,
-    ::JuMPLang,
-    model::Nothing;
-    sense = MIN_SENSE,
-    indicator_tol = 1e-10,
-    kwargs...,
-)
+        ouq_sys,
+        reduction_data::WinklerReductionData,
+        parammap,
+        ::JuMPLang,
+        model::Nothing;
+        sense = MIN_SENSE,
+        indicator_tol = 1.0e-10,
+        kwargs...,
+    )
     return build_jump_model(
         ouq_sys,
         parammap;
@@ -319,25 +321,27 @@ expressions are nonlinear. Requires the algebraic recovery algorithms
 cannot be bridged (see `supports_jump_algebra`).
 """
 function construct_optimization_problem(
-    ouq_sys,
-    reduction_data::StengerReductionData,
-    parammap,
-    ::JuMPLang,
-    model::Nothing;
-    sense = MIN_SENSE,
-    indicator_tol = 1e-10,
-    kwargs...,
-)
-    (supports_jump_algebra(reduction_data.support_alg) &&
-     supports_jump_algebra(reduction_data.weight_alg)) || error(
-        "StengerCanonicalMoments with $(nameof(typeof(reduction_data.support_alg)))/" *
-        "$(nameof(typeof(reduction_data.weight_alg))) recovers supports/weights through " *
-        "numeric linear algebra (registered opaque symbolic functions), which cannot be " *
-        "expressed in an algebraic modeling language. Use StengerCanonicalMoments(; " *
-        "support_alg = PolyRootsSupportAlg(), weight_alg = PolyWeightAlg()) for the JuMP " *
-        "backend, or an OptimizationLang backend for the eigen-based algorithms.",
+        ouq_sys,
+        reduction_data::StengerReductionData,
+        parammap,
+        ::JuMPLang,
+        model::Nothing;
+        sense = MIN_SENSE,
+        indicator_tol = 1.0e-10,
+        kwargs...,
     )
-    start_values = Dict{Num,Float64}()
+    (
+        supports_jump_algebra(reduction_data.support_alg) &&
+            supports_jump_algebra(reduction_data.weight_alg)
+    ) || error(
+        "StengerCanonicalMoments with $(nameof(typeof(reduction_data.support_alg)))/" *
+            "$(nameof(typeof(reduction_data.weight_alg))) recovers supports/weights through " *
+            "numeric linear algebra (registered opaque symbolic functions), which cannot be " *
+            "expressed in an algebraic modeling language. Use StengerCanonicalMoments(; " *
+            "support_alg = PolyRootsSupportAlg(), weight_alg = PolyWeightAlg()) for the JuMP " *
+            "backend, or an OptimizationLang backend for the eigen-based algorithms.",
+    )
+    start_values = Dict{Num, Float64}()
     for decision_var in reduction_data.decision_vars
         lb, ub = ModelingToolkit.getbounds(decision_var)
         start_values[decision_var] = 0.5 * (lb + ub)

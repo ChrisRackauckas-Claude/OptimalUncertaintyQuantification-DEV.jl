@@ -55,13 +55,13 @@ const ℙ = ℙ_() # To get same object
 Base.nameof(::ℙ_) = :ℙ
 SymbolicUtils.isbinop(::ℙ_) = false
 
-# Symbolics v7 requires the following since Operator is now atomic by default: 
+# Symbolics v7 requires the following since Operator is now atomic by default:
 # This custom function should be used in get_variables/get_variables!/search_variables/search_variables!
-# with the `is_atomic` keyword. 
+# with the `is_atomic` keyword.
 function ouq_is_atomic(ex)
     # Override: 𝔼/ℙ are NOT atomic — recurse into them
     if SymbolicUtils.iscall(ex) &&
-       SymbolicUtils.operation(ex) isa Union{𝔼_, ℙ_}
+            SymbolicUtils.operation(ex) isa Union{𝔼_, ℙ_}
         return false
     end
     # Everyone else: defer to the default
@@ -71,7 +71,7 @@ end
 function ouq_substitute_filter(ex)
     # Override: 𝔼/ℙ — DO recurse
     if SymbolicUtils.iscall(ex) &&
-       SymbolicUtils.operation(ex) isa Union{𝔼_, ℙ_}
+            SymbolicUtils.operation(ex) isa Union{𝔼_, ℙ_}
         return true
     end
     # Everyone else: default

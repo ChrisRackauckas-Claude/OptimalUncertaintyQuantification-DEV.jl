@@ -11,11 +11,11 @@ function var_to_randvargroup(var, random_variable_map)
 end
 
 function expression_to_randvargroups(
-    expression,
-    random_variable_map;
-    ensure_singleton = true,
-    ensure_coverage = false,
-)
+        expression,
+        random_variable_map;
+        ensure_singleton = true,
+        ensure_coverage = false,
+    )
 
     vars = Symbolics.get_variables(expression; is_atomic = ouq_is_atomic)
     vars = filter(v -> !ModelingToolkit.isparameter(v), vars)
@@ -41,12 +41,12 @@ function expression_to_randvargroups(
 end
 
 #########################################################################
-# Logic to construct reduction_data maps: 
-# 1. constraints_map 
+# Logic to construct reduction_data maps:
+# 1. constraints_map
 # Populate reduction data maps:
 function create_constraints_map(random_variable_map, constraints)
     constraints_map = OrderedDict(
-        var => Union{Equation,Inequality}[] for var in keys(random_variable_map)
+        var => Union{Equation, Inequality}[] for var in keys(random_variable_map)
     )
     for c in constraints
         randvargroups = expression_to_randvargroups(
@@ -61,16 +61,16 @@ function create_constraints_map(random_variable_map, constraints)
 end
 
 
-# 2. discrete_measure_map 
+# 2. discrete_measure_map
 
 # Creates a DiscreteMeasure for a randvargroup with `n_supports` supports.
 # The supports `x` and weights `w` are vectors of symbolic variables.
 function create_discrete_measure(
-    randvargroup::Symbol,
-    random_variable::Num,
-    group_constraints,
-    ::WinklerExtremalMeasures,
-)
+        randvargroup::Symbol,
+        random_variable::Num,
+        group_constraints,
+        ::WinklerExtremalMeasures,
+    )
     n_supports = length(group_constraints) + 1
     supports = Num[]
     weight_vars_vec = Num[]
@@ -78,7 +78,7 @@ function create_discrete_measure(
 
     # Don't use symbolic arrays!
     # Each of these is a vector of vectors
-    for i = 1:n_supports
+    for i in 1:n_supports
         weight_name = Symbol(:w, randvargroup, :_, i)
         support_name = Symbol(:x, randvargroup, :_, i)
         support_var =
@@ -110,18 +110,18 @@ If you have 2 random variables x_a, x_b with 3 supports (each is 2 dimensional -
 =#
 
 function create_discrete_measure(
-    randvargroup::Symbol,
-    random_variables::Vector{Num},
-    group_constraints,
-    ::WinklerExtremalMeasures,
-)
+        randvargroup::Symbol,
+        random_variables::Vector{Num},
+        group_constraints,
+        ::WinklerExtremalMeasures,
+    )
     n_supports = length(group_constraints) + 1
     supports = Vector{Num}[]
     weight_vars_vec = Num[]
     support_vars_vec = Num[]
 
     # Each of these is a vector of vectors
-    for i = 1:n_supports
+    for i in 1:n_supports
         weight_name = Symbol(:w, randvargroup, :_, i)
         single_supports_vec = Num[]
         for (j, var) in enumerate(random_variables)
@@ -138,16 +138,16 @@ function create_discrete_measure(
 end
 
 function create_discrete_measure(
-    randvargroup::Symbol,
-    random_variable::Num,
-    group_constraints,
-    alg::StengerCanonicalMoments,
-)
+        randvargroup::Symbol,
+        random_variable::Num,
+        group_constraints,
+        alg::StengerCanonicalMoments,
+    )
     raw_moments = get_raw_moment_sequence(group_constraints, random_variable)
     p_free_vars = Num[]
     for i in 1:(length(group_constraints) + 1)
         p_free_name = Symbol(:p_free, randvargroup, :_, i)
-        push!(p_free_vars, only(Symbolics.@variables $p_free_name, [bounds = (1e-5, 1.0)]))
+        push!(p_free_vars, only(Symbolics.@variables $p_free_name, [bounds = (1.0e-5, 1.0)]))
     end
 
     transform_functor = DiscreteMeasureTransform1(raw_moments)
@@ -160,21 +160,21 @@ function create_discrete_measure(
 end
 
 function create_discrete_measure(
-    randvargroup::Symbol,
-    random_variables::Vector{Num},
-    group_constraints,
-    ::StengerCanonicalMoments,
-)
+        randvargroup::Symbol,
+        random_variables::Vector{Num},
+        group_constraints,
+        ::StengerCanonicalMoments,
+    )
     error("Group is not independent, cannot use canonical moments")
 end
 
 function create_discrete_measure_map(
-    random_variable_map,
-    constraints_map,
-    alg::AbstractReductionAlgorithm,
-)
-    discrete_measure_map = OrderedDict{Symbol,DiscreteMeasure}()
-    decision_vars_map = OrderedDict{Symbol,Vector{Num}}()
+        random_variable_map,
+        constraints_map,
+        alg::AbstractReductionAlgorithm,
+    )
+    discrete_measure_map = OrderedDict{Symbol, DiscreteMeasure}()
+    decision_vars_map = OrderedDict{Symbol, Vector{Num}}()
     for (randvargroup, group_constraints) in constraints_map
         @debug "Creating discrete measure for $randvargroup with $(length(group_constraints) + 1) supports"
         discrete_measure, decision_vars = create_discrete_measure(
@@ -189,12 +189,12 @@ function create_discrete_measure_map(
     return discrete_measure_map, decision_vars_map
 end
 
-# For canonical moments: raw_moments_map, p_free_map: 
+# For canonical moments: raw_moments_map, p_free_map:
 function get_raw_moment_order(constraint, random_var)
     remove_expectation_rule = @rule 𝔼(~f) => ~f
     extract_moment_rule = @rule ^(~base, ~exponent) => ~exponent
     combined_rule = Chain([remove_expectation_rule, extract_moment_rule])
-    _eq = Symbolics.simplify(constraint; rewriter=combined_rule)
+    _eq = Symbolics.simplify(constraint; rewriter = combined_rule)
     if Symbolics.wrap(_eq.lhs) === random_var
         return 1
     end
@@ -223,7 +223,7 @@ function get_raw_moment_sequence(group_constraints, random_variable)
 end
 
 #######################################################
-# For compound expressions: 
+# For compound expressions:
 
 """
     process_expression(expression, ouq_sys::OUQSystem; ensure_singleton = false, ensure_coverage = false)
@@ -244,20 +244,22 @@ For example, if `random_variable_map` contains `:_Q => Q` and `:_K => K`, then
 product measure formed from the two independent group measures.
 """
 function process_expression(
-    expression,
-    ouq_sys::OUQSystem;
-    ensure_singleton=false,
-    ensure_coverage=false,
-)
+        expression,
+        ouq_sys::OUQSystem;
+        ensure_singleton = false,
+        ensure_coverage = false,
+    )
     @debug "Processing expression: $expression"
     random_variable_map = ouq_sys.random_variable_map
     discrete_measure_map = ouq_sys.reduction_data.discrete_measure_map
-    randvargroups = collect(expression_to_randvargroups(
-        expression,
-        random_variable_map;
-        ensure_singleton,
-        ensure_coverage,
-    ))
+    randvargroups = collect(
+        expression_to_randvargroups(
+            expression,
+            random_variable_map;
+            ensure_singleton,
+            ensure_coverage,
+        )
+    )
     # Since randvargroups is ordered, constituent random variables is also ordered.
     # `init = Num[]` makes scalar and vector randvargroups flatten to `Vector{Num}`.
     constituent_random_variables = reduce(
@@ -269,9 +271,11 @@ function process_expression(
     if length(randvargroups) == 1 # Single randvargroup
         expression_domain_measure = discrete_measure_map[only(randvargroups)]
     else # Multiple random variables
-        expression_domain_measure = ProductDiscreteMeasure([
-            discrete_measure_map[randvargroup] for randvargroup in randvargroups
-        ])
+        expression_domain_measure = ProductDiscreteMeasure(
+            [
+                discrete_measure_map[randvargroup] for randvargroup in randvargroups
+            ]
+        )
     end
     return randvargroups, constituent_random_variables, expression_domain_measure
 end

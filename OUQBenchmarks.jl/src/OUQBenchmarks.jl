@@ -44,20 +44,20 @@ struct OUQBenchmarkBuilder
 end
 
 function OUQBenchmarkBuilder(;
-    id::Symbol,
-    random_variable_map,
-    constraints,
-    objectives,
-    reduction_algs,
-    backends,
-    parameters = nothing,
-    parammap = nothing,
-    problem_kwargs::NamedTuple = (;),
-    solver = nothing,
-    solver_kwargs::NamedTuple = (;),
-    tests = Dict(),
-    overrides = nothing,
-)
+        id::Symbol,
+        random_variable_map,
+        constraints,
+        objectives,
+        reduction_algs,
+        backends,
+        parameters = nothing,
+        parammap = nothing,
+        problem_kwargs::NamedTuple = (;),
+        solver = nothing,
+        solver_kwargs::NamedTuple = (;),
+        tests = Dict(),
+        overrides = nothing,
+    )
     return OUQBenchmarkBuilder(
         id,
         random_variable_map,
@@ -82,10 +82,10 @@ Mutable collection of benchmark definitions loaded by the test runner. Problem
 files add one `OUQBenchmarkBuilder` to the suite when they are included.
 """
 mutable struct OUQBenchmarkSuite
-    benchmarks::Dict{Symbol,OUQBenchmarkBuilder}
+    benchmarks::Dict{Symbol, OUQBenchmarkBuilder}
 end
 
-OUQBenchmarkSuite() = OUQBenchmarkSuite(Dict{Symbol,OUQBenchmarkBuilder}())
+OUQBenchmarkSuite() = OUQBenchmarkSuite(Dict{Symbol, OUQBenchmarkBuilder}())
 
 """
     add_benchmark!(suite, benchmark)

@@ -26,7 +26,7 @@ macro random_variables(block)
         expansions.args,
         :(
             local randvargroups_dict =
-                OUQBase.OrderedCollections.OrderedDict{Symbol,Union{Num,Vector{Num}}}()
+                OUQBase.OrderedCollections.OrderedDict{Symbol, Union{Num, Vector{Num}}}()
         ),
     )
     for line in lines
@@ -40,7 +40,7 @@ end
 
 function _build_independent_expr(line::Expr)
     @debug "line: $line"
-    # Single variable case: 
+    # Single variable case:
     var_names = line.args[2]
     if var_names isa Symbol
         @assert length(line.args) == 3 && line.args[3].args[1] == :bounds "Bounds must be specified for each variable"
@@ -61,12 +61,14 @@ function _build_independent_expr(line::Expr)
             var_bounds = line.args[3].args[2].args[i]
             push!(
                 pushes_exprs,
-                :(push!(
-                    var_group,
-                    first(
-                        $(esc(:(Symbolics.@variables $var_name, [bounds = $var_bounds]))),
-                    ),
-                )),
+                :(
+                    push!(
+                        var_group,
+                        first(
+                            $(esc(:(Symbolics.@variables $var_name, [bounds = $var_bounds]))),
+                        ),
+                    )
+                ),
             )
         end
         return quote
@@ -105,16 +107,16 @@ for Optimal Uncertainty Quantification on a Variety", International Conference
 on Geometric Science of Information, pp. 571-578, 2019.
 """
 struct StengerCanonicalMoments{
-    SA<:CanonicalMoments.AbstractSupportAlg,
-    WA<:CanonicalMoments.AbstractWeightAlg,
-} <: AbstractReductionAlgorithm
+        SA <: CanonicalMoments.AbstractSupportAlg,
+        WA <: CanonicalMoments.AbstractWeightAlg,
+    } <: AbstractReductionAlgorithm
     support_alg::SA
     weight_alg::WA
     function StengerCanonicalMoments(;
-        support_alg=EigvalSupportAlg(),
-        weight_alg=EigvecWeightAlg(),
-    )
-        new{typeof(support_alg),typeof(weight_alg)}(support_alg, weight_alg)
+            support_alg = EigvalSupportAlg(),
+            weight_alg = EigvecWeightAlg(),
+        )
+        return new{typeof(support_alg), typeof(weight_alg)}(support_alg, weight_alg)
     end
 end
 
@@ -129,20 +131,20 @@ $(TYPEDFIELDS)
 """
 struct WinklerReductionData <: AbstractReductionData
     "Information constraints assigned to each random-variable group."
-    constraints_map::OrderedDict{Symbol,Vector{Union{Equation,Inequality}}}
+    constraints_map::OrderedDict{Symbol, Vector{Union{Equation, Inequality}}}
     "Symbolic discrete measure assigned to each random-variable group."
-    discrete_measure_map::OrderedDict{Symbol,DiscreteMeasure}
+    discrete_measure_map::OrderedDict{Symbol, DiscreteMeasure}
     "Decision variables assigned to each random-variable group."
-    decision_vars_map::OrderedDict{Symbol,Vector{Num}}
+    decision_vars_map::OrderedDict{Symbol, Vector{Num}}
     "Decision variables introduced by the support points and weights."
     decision_vars::Vector{Num}
 end
 
 function WinklerReductionData(
-    constraints,
-    random_variable_map,
-    reduction_alg::WinklerExtremalMeasures,
-)
+        constraints,
+        random_variable_map,
+        reduction_alg::WinklerExtremalMeasures,
+    )
     constraints_map = create_constraints_map(random_variable_map, constraints)
     discrete_measure_map, decision_vars_map = create_discrete_measure_map(random_variable_map, constraints_map, reduction_alg)
     decision_vars = reduce(vcat, values(decision_vars_map); init = Num[])
@@ -158,15 +160,15 @@ transformation.
 $(TYPEDFIELDS)
 """
 struct StengerReductionData{
-    SA<:CanonicalMoments.AbstractSupportAlg,
-    WA<:CanonicalMoments.AbstractWeightAlg,
-} <: AbstractReductionData
+        SA <: CanonicalMoments.AbstractSupportAlg,
+        WA <: CanonicalMoments.AbstractWeightAlg,
+    } <: AbstractReductionData
     "Information constraints assigned to each random-variable group."
-    constraints_map::OrderedDict{Symbol,Vector{Union{Equation,Inequality}}}
+    constraints_map::OrderedDict{Symbol, Vector{Union{Equation, Inequality}}}
     "Symbolic discrete measure recovered from each group's canonical moments."
-    discrete_measure_map::OrderedDict{Symbol,DiscreteMeasure}
+    discrete_measure_map::OrderedDict{Symbol, DiscreteMeasure}
     "Decision variables assigned to each random-variable group."
-    decision_vars_map::OrderedDict{Symbol,Vector{Num}}
+    decision_vars_map::OrderedDict{Symbol, Vector{Num}}
     "Decision variables introduced by the free canonical moments."
     decision_vars::Vector{Num}
     "Algorithm used to recover support points from canonical moments."
@@ -176,10 +178,10 @@ struct StengerReductionData{
 end
 
 function StengerReductionData(
-    constraints,
-    random_variable_map,
-    reduction_alg::StengerCanonicalMoments,
-)
+        constraints,
+        random_variable_map,
+        reduction_alg::StengerCanonicalMoments,
+    )
     constraints_map = create_constraints_map(random_variable_map, constraints)
     discrete_measure_map, decision_vars_map = create_discrete_measure_map(random_variable_map, constraints_map, reduction_alg)
     decision_vars = reduce(vcat, values(decision_vars_map); init = Num[])
@@ -201,14 +203,14 @@ create_reduction_data(constraints, random_variable_map, reduction_alg::StengerCa
 
 abstract type ObjectiveType end
 struct ExpectationObjective <: ObjectiveType
-    _obj::Union{Num,BasicSymbolic}
+    _obj::Union{Num, BasicSymbolic}
 end
 struct ProbabilityObjective <: ObjectiveType
-    _obj::Union{Num,BasicSymbolic}
+    _obj::Union{Num, BasicSymbolic}
 end
 
 # Walk to leaves of expression. If we see a ℙ_ operator, mark the objective as a probability objective; if we see a 𝔼_ operator, mark it as an expectation objective.
-function process_objective(objective::Union{Num,SymbolicUtils.BasicSymbolic})
+function process_objective(objective::Union{Num, SymbolicUtils.BasicSymbolic})
     is_probability = Ref(false)
     is_expectation = Ref(false)
     objective_expression = objective isa Num ? value(objective) : objective
@@ -249,7 +251,7 @@ The symbolic OUQ specification.
 
 $(TYPEDFIELDS)
 """
-struct OUQSystem{O,M,C,V,R,P} <: AbstractOUQSystem
+struct OUQSystem{O, M, C, V, R, P} <: AbstractOUQSystem
     "OUQ objective."
     objective::O
     "Function relating objective to random variables. `nothing` if Symbolic expression provided in `objective`, `ODESystem` or `ODEProblem` are accepted"
@@ -265,13 +267,13 @@ struct OUQSystem{O,M,C,V,R,P} <: AbstractOUQSystem
 end
 
 function OUQSystem(;
-    objective,
-    model = nothing,
-    constraints,
-    random_variable_map,
-    reduction_alg::AbstractReductionAlgorithm,
-    parameters = SciMLBase.NullParameters(),
-)
+        objective,
+        model = nothing,
+        constraints,
+        random_variable_map,
+        reduction_alg::AbstractReductionAlgorithm,
+        parameters = SciMLBase.NullParameters(),
+    )
     objective = process_objective(objective)
     reduction_data = create_reduction_data(constraints, random_variable_map, reduction_alg)
     return OUQSystem(
@@ -310,7 +312,7 @@ in `debug_info`.
 - `debug_info::NamedTuple`
 """
 struct OUQProblem <: AbstractOUQProblem
-    optim_model::Union{OptimizationProblem,JuMP.GenericModel{Float64}}
+    optim_model::Union{OptimizationProblem, JuMP.GenericModel{Float64}}
     debug_info::NamedTuple
 end
 
@@ -356,9 +358,9 @@ target for [`OUQProblem`](@ref). The formulation is explicit:
 use `OptimizationLang(Oracle())` for callable oracle construction and
 `OptimizationLang(Symbolic())` for symbolic `OptimizationProblem` construction.
 """
-struct OptimizationLang{F<:Union{Oracle,Symbolic}} <: AbstractOptimizationLanguage end
+struct OptimizationLang{F <: Union{Oracle, Symbolic}} <: AbstractOptimizationLanguage end
 
-OptimizationLang(::F) where {F<:Union{Oracle,Symbolic}} = OptimizationLang{F}()
+OptimizationLang(::F) where {F <: Union{Oracle, Symbolic}} = OptimizationLang{F}()
 
 """
     JuMPLang <: AbstractOptimizationLanguage
@@ -370,16 +372,16 @@ carry an Oracle/Symbolic formulation marker.
 struct JuMPLang <: AbstractOptimizationLanguage end
 
 function OUQProblem(
-    ouq_sys::OUQSystem,
-    optimization_language::AbstractOptimizationLanguage;
-    parammap=SciMLBase.NullParameters(),
-    kwargs...,
-)
+        ouq_sys::OUQSystem,
+        optimization_language::AbstractOptimizationLanguage;
+        parammap = SciMLBase.NullParameters(),
+        kwargs...,
+    )
     optim_model, debug_info = construct_optimization_problem(
         ouq_sys,
         parammap,
         optimization_language;
         kwargs...,
     )
-    OUQProblem(optim_model, debug_info)
+    return OUQProblem(optim_model, debug_info)
 end
