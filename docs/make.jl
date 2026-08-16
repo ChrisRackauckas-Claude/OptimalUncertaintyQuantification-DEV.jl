@@ -9,7 +9,8 @@ makedocs(;
     modules = [OUQBase, CanonicalMoments, DiscreteMeasures, OUQBenchmarks, OUQDiffEq],
     clean = true,
     doctest = true,
-    linkcheck = false,
+    checkdocs = :exports,
+    linkcheck = true,
     format = Documenter.HTML(;
         prettyurls = get(ENV, "CI", nothing) == "true",
         canonical = "https://sciml.github.io/OptimalUncertaintyQuantification-DEV.jl/stable/",
