@@ -1,8 +1,9 @@
 module OUQBenchmarks
 
-using OUQBase
-using Optimization
-using JuMP
+import SciMLBase
+import CommonSolve: solve
+import JuMP
+import OUQBase: OUQProblem, OUQSystem
 
 export OUQBenchmarkBuilder, OUQBenchmarkSuite, add_benchmark!, run_ouq_benchmark
 

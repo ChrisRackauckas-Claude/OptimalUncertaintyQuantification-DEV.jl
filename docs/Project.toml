@@ -1,10 +1,12 @@
 [deps]
 CanonicalMoments = "58d2c334-1a3c-4862-bb37-9012b9e58a38"
+CommonSolve = "38540f10-b2f7-11e9-35d8-d573e4eb0ff2"
 DiscreteMeasures = "7766d772-2108-41ee-a4bd-11c51440a39b"
 Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
 OUQBase = "01930cae-99d2-7439-8f4f-ace2ece9f1b9"
 OUQBenchmarks = "c88f5a9a-c279-4429-a716-97ede9a8912e"
 OUQDiffEq = "34d913d7-3c4d-4996-aa90-c97747a23fb7"
+SciMLBase = "0bca4576-84f4-4d90-8ffe-ffa030f20462"
 
 [sources]
 CanonicalMoments = {path = "../CanonicalMoments.jl"}
@@ -14,4 +16,6 @@ OUQBenchmarks = {path = "../OUQBenchmarks.jl"}
 OUQDiffEq = {path = "../OUQDiffEq.jl"}
 
 [compat]
+CommonSolve = "0.2"
 Documenter = "1"
+SciMLBase = "2, 3"
