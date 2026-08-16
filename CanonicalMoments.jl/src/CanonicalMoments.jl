@@ -1,14 +1,26 @@
 module CanonicalMoments
 
-using Polynomials, LinearAlgebra, RecurrenceRelationships, Reexport
-
-@reexport using DiscreteMeasures
-
-import Base: isapprox, inv, denominator, numerator
-import Statistics: mean
+import DiscreteMeasures
+import DiscreteMeasures: order, support, weights
+using DiscreteMeasures: DiscreteMeasure, ProductDiscreteMeasure,
+    expectation, clamp_domain, clamp_weight, support, weights, marginals, order
+import LinearAlgebra
 import LinearAlgebra: issymmetric
-import DiscreteMeasures: support, weights
-import Polynomials: denominator, numerator
+using LinearAlgebra: SymTridiagonal
+import Polynomials
+using Polynomials: AbstractPolynomial, Polynomial, coeffs
+import RecurrenceRelationships
+using RecurrenceRelationships: forwardrecurrence
+using Reexport: @reexport
+
+# These measure operations are part of CanonicalMoments' documented convenience
+# API; the explicit list prevents unrelated DiscreteMeasures exports from
+# becoming public here.
+@reexport using DiscreteMeasures: DiscreteMeasure, ProductDiscreteMeasure,
+    expectation, clamp_domain, clamp_weight, support, weights, marginals, order
+
+import Base: isapprox, denominator, numerator
+import Statistics: mean
 
 function DEFAULT_ROOT_SOLVER(C, args...; kwargs...)
     if length(C) == 3      # 2nd order
@@ -47,6 +59,7 @@ export StieltjesTransform, denominator, numerator
 include("measure_transform_algs.jl")
 export PolyRootsSupportAlg, EigvalSupportAlg
 export LinearSolveWeightAlg, PolyWeightAlg, EigvecWeightAlg
+public AbstractSupportAlg, AbstractWeightAlg
 
 include("measure_transforms.jl")
 export DiscreteMeasureTransform1

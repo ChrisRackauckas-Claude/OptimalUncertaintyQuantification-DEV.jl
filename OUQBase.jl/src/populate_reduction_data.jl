@@ -1,5 +1,4 @@
 import SymbolicUtils.Rewriters: Chain
-import Symbolics: wrap
 import CanonicalMoments: RawMomentSequence
 
 # Helper functions:

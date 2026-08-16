@@ -1,4 +1,5 @@
 [deps]
+ADTypes = "47edcb42-4c32-4615-8424-f2b9edc5f35b"
 BenchmarkTools = "6e4b80f9-dd63-53aa-95a3-0cdb28fa8baf"
 DiscreteMeasures = "7766d772-2108-41ee-a4bd-11c51440a39b"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
@@ -20,5 +21,6 @@ Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 OUQBase = {path = "../../OUQBase.jl"}
 
 [compat]
+ADTypes = "1"
 SafeTestsets = "0.1, 1"
 SciMLTesting = "2.4"

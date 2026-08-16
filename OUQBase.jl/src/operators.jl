@@ -1,6 +1,13 @@
-import Symbolics: Operator, Num, symtype, value
-using SymbolicUtils
+import Symbolics: Num, value
+import SymbolicUtils: Operator, symtype
 
+"""
+    𝔼_ <: SymbolicUtils.Operator
+
+Developer implementation of the singleton [`𝔼`](@ref) expectation operator.
+The public operator is `𝔼`; this type is the dispatch point used by symbolic
+rewriters that need to recognize expectation terms.
+"""
 struct 𝔼_ <: Operator end
 
 """
@@ -12,12 +19,10 @@ variables it contains. Typed `\\bbE` in the REPL.
 """
 const 𝔼 = 𝔼_() # To get same object
 
-# Construct OUQ operator terms with Symbolics' configured vartype. In Symbolics v7,
-# the term type parameter is the symbolic variant, while `type` carries the value type.
+# Construct OUQ operator terms using SymbolicUtils' configured vartype.
 (::𝔼_)(x) = Symbolics.term(
     𝔼,
     x;
-    vartype = Symbolics.VartypeT,
     type = symtype(x),
     shape = SymbolicUtils.shape(x),
 )
@@ -42,7 +47,6 @@ const ℙ = ℙ_() # To get same object
 (::ℙ_)(x) = Symbolics.term(
     ℙ,
     x;
-    vartype = Symbolics.VartypeT,
     type = Real,
     shape = SymbolicUtils.ShapeVecT(),
 )

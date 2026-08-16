@@ -1,5 +1,3 @@
-using SciMLBase
-
 """
     @random_variables begin
         Independent(x, bounds = (lb, ub))
@@ -318,8 +316,36 @@ end
 
 abstract type AbstractOptimizationLanguage end
 
+"""
+    Oracle()
+
+Marker selecting callable-oracle construction for [`OptimizationLang`](@ref).
+
+# Usage
+
+```julia
+OUQProblem(ouq_sys, OptimizationLang(Oracle()))
+```
+
+The resulting optimization problem evaluates its objective and constraints
+through compiled callable functions.
+"""
 struct Oracle end
 
+"""
+    Symbolic()
+
+Marker selecting symbolic-system construction for [`OptimizationLang`](@ref).
+
+# Usage
+
+```julia
+OUQProblem(ouq_sys, OptimizationLang(Symbolic()))
+```
+
+The resulting optimization problem is built from a ModelingToolkit
+`OptimizationSystem` and retains its symbolic structure.
+"""
 struct Symbolic end
 
 """

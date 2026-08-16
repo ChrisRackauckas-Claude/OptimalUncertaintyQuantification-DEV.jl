@@ -2,7 +2,15 @@ import Base: nameof
 """
     AbstractSupportAlg
 
-An abstract type representing an algorithm for computing the support of a measure.
+Abstract interface for algorithms that compute the support points of a measure
+from a [`StieltjesTransform`](@ref).
+
+Developer implementations subtype `AbstractSupportAlg` and provide
+`support(SR, alg)`, where `SR` is a `StieltjesTransform`. The concrete
+algorithm is passed to `measure(SR, c, support_alg, weight_alg)` by callers
+that construct a discrete measure from canonical moments.
+
+See also: [`PolyRootsSupportAlg`](@ref), [`EigvalSupportAlg`](@ref).
 """
 abstract type AbstractSupportAlg end
 
@@ -12,7 +20,7 @@ Base.show(io::IO, alg::AbstractSupportAlg) = print(io, "support_alg")
 """
     PolyRootsSupportAlg <: AbstractSupportAlg
 
-An algorithm for computing the support of a measure by finding the roots of the denominator of teh Stieltjes transform. See Eq. 3.6.3 [1]. The default solver is set to `DEFAULT_ROOT_SOLVER`.
+An algorithm for computing the support of a measure by finding the roots of the denominator of the Stieltjes transform. See Eq. 3.6.3 [1]. The default solver is set to `DEFAULT_ROOT_SOLVER`.
 
 Note, that the polynomial is guaranteed to have real, unique roots. 
 
@@ -57,7 +65,16 @@ Base.show(io::IO, alg::EigvalSupportAlg) = print(io, "EigvalSupportAlg")
 """
     AbstractWeightAlg
 
-An abstract type representing an algorithm for computing the weights of a discrete measure.
+Abstract interface for algorithms that compute the weights of a discrete
+measure from a [`StieltjesTransform`](@ref), support points, and moments.
+
+Developer implementations subtype `AbstractWeightAlg` and provide
+`weights(SR, x, c, alg)`. The concrete algorithm is passed to
+`measure(SR, c, support_alg, weight_alg)` by callers that construct a discrete
+measure from canonical moments.
+
+See also: [`LinearSolveWeightAlg`](@ref), [`PolyWeightAlg`](@ref),
+[`EigvecWeightAlg`](@ref).
 """
 abstract type AbstractWeightAlg end
 
@@ -230,4 +247,3 @@ _companion_matrix(SR::StieltjesTransform) = _companion_matrix(SR.B, SR.C)
 function _companion_matrix(B, C)
     @views SymTridiagonal(-B, sqrt.(C[2:end]))
 end
-

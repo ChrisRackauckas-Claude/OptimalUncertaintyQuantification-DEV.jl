@@ -1,21 +1,32 @@
 module OUQBase
-using DocStringExtensions
-using ModelingToolkit, Symbolics
-using OrderedCollections
-using DiscreteMeasures
-using Optimization, JuMP
-using SymbolicUtils
-
-import Symbolics: BasicSymbolic
-using CanonicalMoments
+using DocStringExtensions: TYPEDEF, TYPEDFIELDS
+using ADTypes: AbstractADType
+import ModelingToolkit
+using ModelingToolkit: @named, OptimizationSystem, constraints, getbounds, mtkcompile,
+    parameters, unknowns
+import Symbolics
+using Symbolics: Equation, Inequality, Num
+import OrderedCollections
+using OrderedCollections: OrderedDict
+import DiscreteMeasures
+using DiscreteMeasures: DiscreteMeasure, ProductDiscreteMeasure, expectation, support, weights
+import Optimization
+using Optimization: MaxSense, MinSense, OptimizationFunction, OptimizationProblem
+import JuMP
+using JuMP: @constraint, @objective, @variable, MAX_SENSE, MIN_SENSE, VariableRef,
+    set_lower_bound, set_name, set_start_value, set_upper_bound
+import SymbolicUtils
+using SymbolicUtils: @rule, BasicSymbolic, Rewriters, substitute, symtype
+import CanonicalMoments
+using CanonicalMoments: EigvalSupportAlg, EigvecWeightAlg, PolyRootsSupportAlg,
+    PolyWeightAlg, DiscreteMeasureTransform1
 import CanonicalMoments: RawMomentSequence
-
-using Reexport
+using Reexport: @reexport
 # User should not have to depend on CanonicalMoments to use OUQBase. 
 @reexport using CanonicalMoments:
     PolyRootsSupportAlg, PolyWeightAlg, EigvalSupportAlg, EigvecWeightAlg
 
-using SciMLBase
+import SciMLBase
 
 anydict(x::Dict) = x 
 anydict(::SciMLBase.NullParameters) = Dict()
