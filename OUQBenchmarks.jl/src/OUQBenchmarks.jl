@@ -3,6 +3,7 @@ module OUQBenchmarks
 using OUQBase
 using Optimization
 using JuMP
+using SciMLBase
 
 export OUQBenchmarkBuilder, OUQBenchmarkSuite, add_benchmark!, run_ouq_benchmark
 
