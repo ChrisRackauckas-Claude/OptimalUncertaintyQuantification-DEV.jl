@@ -23,5 +23,10 @@ SymbolicUtils = "d1185830-fcd6-423d-90d6-eec64667417b"
 Symbolics = "0c5d862f-8b57-4792-8d23-62f2024744c7"
 TaylorModels = "314ce334-5f6e-57ae-acf6-00b6e903104a"
 
+[sources]
+CanonicalMoments = {path = "../CanonicalMoments.jl"}
+DiscreteMeasures = {path = "../DiscreteMeasures.jl"}
+OUQBase = {path = "../OUQBase.jl"}
+
 [compat]
 LazySets = "6"
