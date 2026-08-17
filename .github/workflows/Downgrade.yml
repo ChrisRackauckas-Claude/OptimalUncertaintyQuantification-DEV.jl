@@ -22,7 +22,7 @@ jobs:
           - OUQBase.jl
           - OUQBenchmarks.jl
           - OUQDiffEq.jl
-    uses: SciML/.github/.github/workflows/downgrade.yml@master
+    uses: SciML/.github/.github/workflows/downgrade.yml@v1
     with:
       julia-version: "1.12"
       mode: alldeps
