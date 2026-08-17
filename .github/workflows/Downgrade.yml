@@ -1,0 +1,30 @@
+name: "Downgrade"
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths-ignore:
+      - 'docs/**'
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - 'docs/**'
+
+jobs:
+  downgrade:
+    strategy:
+      matrix:
+        project:
+          - CanonicalMoments.jl
+          - DiscreteMeasures.jl
+          - OUQBase.jl
+          - OUQBenchmarks.jl
+          - OUQDiffEq.jl
+    uses: SciML/.github/.github/workflows/downgrade.yml@master
+    with:
+      julia-version: lts
+      mode: alldeps
+      projects: ${{ matrix.project }}
+      project: ${{ matrix.project }}
