@@ -1,4 +1,5 @@
 module OUQBase
+using ADTypes: AbstractADType
 using DocStringExtensions
 using ModelingToolkit, Symbolics
 using OrderedCollections

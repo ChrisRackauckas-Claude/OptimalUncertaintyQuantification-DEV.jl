@@ -7,6 +7,7 @@ authors = ["Avinash Subramanian (JuliaHub), Benjamin Chung (JuliaHub), Adam Gerl
 projects = ["test"]
 
 [deps]
+ADTypes = "47edcb42-4c32-4615-8424-f2b9edc5f35b"
 CanonicalMoments = "58d2c334-1a3c-4862-bb37-9012b9e58a38"
 DiscreteMeasures = "7766d772-2108-41ee-a4bd-11c51440a39b"
 DocStringExtensions = "ffbed154-4ef7-542d-bbb7-c09d3a79fcae"
@@ -27,6 +28,7 @@ CanonicalMoments = {path = "../CanonicalMoments.jl"}
 DiscreteMeasures = {path = "../DiscreteMeasures.jl"}
 
 [compat]
+ADTypes = "1"
 DocStringExtensions = "0.9.5"
 JuMP = "1.23.6"
 NaNMath = "1.1.3"
