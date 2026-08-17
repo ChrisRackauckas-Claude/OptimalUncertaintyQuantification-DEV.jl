@@ -24,7 +24,7 @@ jobs:
           - OUQDiffEq.jl
     uses: SciML/.github/.github/workflows/downgrade.yml@master
     with:
-      julia-version: lts
+      julia-version: "1.12"
       mode: alldeps
       projects: ${{ matrix.project }}
       project: ${{ matrix.project }}
