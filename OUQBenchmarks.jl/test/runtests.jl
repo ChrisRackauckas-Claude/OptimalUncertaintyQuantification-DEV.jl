@@ -1,4 +1,11 @@
+using SciMLTesting
 using Test
+
+if get(ENV, "GROUP", "All") == "QA"
+    activate_group_env(joinpath(@__DIR__, "qa"))
+    include(joinpath(@__DIR__, "qa", "qa.jl"))
+else
+
 using OUQBenchmarks
 
 const OUQBENCHMARK_SUITE = OUQBenchmarkSuite()
@@ -43,4 +50,6 @@ const OUQBENCHMARK_BUILDERS = collect(values(OUQBENCHMARK_SUITE.benchmarks))
             end
         end
     end
+end
+
 end

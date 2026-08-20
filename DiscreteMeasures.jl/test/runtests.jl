@@ -1,5 +1,12 @@
-using DiscreteMeasures, IntervalArithmetic
+using SciMLTesting
 using Test
+
+if get(ENV, "GROUP", "All") == "QA"
+    activate_group_env(joinpath(@__DIR__, "qa"))
+    include(joinpath(@__DIR__, "qa", "qa.jl"))
+else
+
+using DiscreteMeasures, IntervalArithmetic
 
 x = [[1.0, 2.0, 2.5], [3.0, 4.0, 5.0]]
 
@@ -97,5 +104,7 @@ end
         @test isequal_interval(clamp_domain(interval(0.5, 5), 0, 2), interval(0.5, 2))
         @test isequal_interval(clamp_domain(interval(3, 4), 0, 2), emptyinterval())
     end
+
+end
 
 end

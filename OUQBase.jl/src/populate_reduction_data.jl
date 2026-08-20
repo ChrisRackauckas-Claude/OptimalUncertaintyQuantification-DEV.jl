@@ -1,5 +1,4 @@
 import SymbolicUtils.Rewriters: Chain
-import Symbolics: wrap
 import CanonicalMoments: RawMomentSequence
 
 # Helper functions:
@@ -79,7 +78,7 @@ function create_discrete_measure(
 
     # Don't use symbolic arrays!
     # Each of these is a vector of vectors
-    for i = 1:n_supports
+    for i in 1:n_supports
         weight_name = Symbol(:w, randvargroup, :_, i)
         support_name = Symbol(:x, randvargroup, :_, i)
         support_var =
@@ -122,7 +121,7 @@ function create_discrete_measure(
     support_vars_vec = Num[]
 
     # Each of these is a vector of vectors
-    for i = 1:n_supports
+    for i in 1:n_supports
         weight_name = Symbol(:w, randvargroup, :_, i)
         single_supports_vec = Num[]
         for (j, var) in enumerate(random_variables)
@@ -148,7 +147,7 @@ function create_discrete_measure(
     p_free_vars = Num[]
     for i in 1:(length(group_constraints) + 1)
         p_free_name = Symbol(:p_free, randvargroup, :_, i)
-        push!(p_free_vars, only(Symbolics.@variables $p_free_name, [bounds = (1e-5, 1.0)]))
+        push!(p_free_vars, only(Symbolics.@variables $p_free_name, [bounds = (1.0e-5, 1.0)]))
     end
 
     transform_functor = DiscreteMeasureTransform1(raw_moments)
@@ -253,12 +252,14 @@ function process_expression(
     @debug "Processing expression: $expression"
     random_variable_map = ouq_sys.random_variable_map
     discrete_measure_map = ouq_sys.reduction_data.discrete_measure_map
-    randvargroups = collect(expression_to_randvargroups(
+    randvargroups = collect(
+        expression_to_randvargroups(
         expression,
         random_variable_map;
         ensure_singleton,
         ensure_coverage,
-    ))
+        )
+    )
     # Since randvargroups is ordered, constituent random variables is also ordered.
     # `init = Num[]` makes scalar and vector randvargroups flatten to `Vector{Num}`.
     constituent_random_variables = reduce(
@@ -270,9 +271,11 @@ function process_expression(
     if length(randvargroups) == 1 # Single randvargroup
         expression_domain_measure = discrete_measure_map[only(randvargroups)]
     else # Multiple random variables
-        expression_domain_measure = ProductDiscreteMeasure([
+        expression_domain_measure = ProductDiscreteMeasure(
+            [
             discrete_measure_map[randvargroup] for randvargroup in randvargroups
-        ])
+            ]
+        )
     end
     return randvargroups, constituent_random_variables, expression_domain_measure
 end

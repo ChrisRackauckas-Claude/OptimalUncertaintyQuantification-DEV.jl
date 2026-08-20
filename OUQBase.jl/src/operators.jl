@@ -1,6 +1,28 @@
-import Symbolics: Operator, Num, symtype, value
-using SymbolicUtils
+import Symbolics: Num, value
+import SymbolicUtils: Operator, symtype
 
+"""
+    𝔼_
+
+Callable symbolic operator type used to construct expectation expressions.
+
+The public singleton `𝔼` is the normal interface. `𝔼_` is exported for code
+that needs to dispatch on the operator type; call an instance with a symbolic
+expression to construct an expectation term.
+
+# Examples
+
+```julia
+using OUQBase
+using Symbolics: @variables
+@variables x
+𝔼_()(x)
+```
+
+# Returns
+
+A symbolic expectation term when called with a symbolic expression.
+"""
 struct 𝔼_ <: Operator end
 
 """
@@ -17,7 +39,7 @@ const 𝔼 = 𝔼_() # To get same object
 (::𝔼_)(x) = Symbolics.term(
     𝔼,
     x;
-    vartype = Symbolics.VartypeT,
+    vartype = SymbolicUtils.vartype(value(x)),
     type = symtype(x),
     shape = SymbolicUtils.shape(x),
 )
@@ -42,7 +64,7 @@ const ℙ = ℙ_() # To get same object
 (::ℙ_)(x) = Symbolics.term(
     ℙ,
     x;
-    vartype = Symbolics.VartypeT,
+    vartype = SymbolicUtils.vartype(value(x)),
     type = Real,
     shape = SymbolicUtils.ShapeVecT(),
 )

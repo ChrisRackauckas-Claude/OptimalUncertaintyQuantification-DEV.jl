@@ -1,8 +1,10 @@
 module OUQBenchmarks
 
-using OUQBase
-using Optimization
-using JuMP
+import OUQBase
+import OUQBase: OUQProblem, OUQSystem
+import Optimization: solve
+import JuMP
+import SciMLBase: OptimizationProblem
 
 export OUQBenchmarkBuilder, OUQBenchmarkSuite, add_benchmark!, run_ouq_benchmark
 
@@ -102,7 +104,7 @@ end
 # Backend-specific solve: Optimization.jl problems go through `solve`; JuMP
 # models are solved JuMP-style (optimizer attached, then optimize!). JuMP solver
 # options travel inside `optimizer_with_attributes`, not solver_kwargs.
-function _solve_model(model::SciMLBase.OptimizationProblem, solver; kwargs...)
+function _solve_model(model::OptimizationProblem, solver; kwargs...)
     solution = solve(model, solver; kwargs...)
     return (; value = solution.objective, solution = solution)
 end

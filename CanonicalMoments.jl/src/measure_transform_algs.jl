@@ -2,7 +2,21 @@ import Base: nameof
 """
     AbstractSupportAlg
 
-An abstract type representing an algorithm for computing the support of a measure.
+Abstract interface for algorithms that compute the support points of a measure
+from a [`StieltjesTransform`](@ref).
+
+Implementations subtype `AbstractSupportAlg` and provide:
+
+```julia
+support(SR::StieltjesTransform, alg::AbstractSupportAlg) -> x
+```
+
+`SR` is the Stieltjes transform and `alg` selects the support algorithm. The
+return value `x` is a vector of support points. It is passed to the weight
+algorithm by [`measure`](@ref).
+
+The method must dispatch on the algorithm type and return support points in a
+consistent order.
 """
 abstract type AbstractSupportAlg end
 
@@ -12,7 +26,7 @@ Base.show(io::IO, alg::AbstractSupportAlg) = print(io, "support_alg")
 """
     PolyRootsSupportAlg <: AbstractSupportAlg
 
-An algorithm for computing the support of a measure by finding the roots of the denominator of teh Stieltjes transform. See Eq. 3.6.3 [1]. The default solver is set to `DEFAULT_ROOT_SOLVER`.
+An algorithm for computing the support of a measure by finding the roots of the denominator of the Stieltjes transform. See Eq. 3.6.3 [1]. The default solver is set to `DEFAULT_ROOT_SOLVER`.
 
 Note, that the polynomial is guaranteed to have real, unique roots. 
 
@@ -57,7 +71,36 @@ Base.show(io::IO, alg::EigvalSupportAlg) = print(io, "EigvalSupportAlg")
 """
     AbstractWeightAlg
 
-An abstract type representing an algorithm for computing the weights of a discrete measure.
+Abstract interface for algorithms that compute the weights of a discrete
+measure from a [`StieltjesTransform`](@ref), support points, and moments.
+
+Implementations subtype `AbstractWeightAlg` and provide:
+
+```julia
+weights(SR::StieltjesTransform, x, c, alg::AbstractWeightAlg) -> w
+```
+
+`SR` is the Stieltjes transform, `x` contains the support points returned by
+the support algorithm, and `c` contains the moments supplied to
+[`measure`](@ref). The return value `w` is a vector of weights corresponding
+to `x`; it must have the same length.
+
+For example, a generic implementation can be used as follows:
+
+```julia
+struct MySupportAlg <: AbstractSupportAlg end
+support(::StieltjesTransform, ::MySupportAlg) = [0.25, 0.75]
+
+struct MyWeightAlg <: AbstractWeightAlg end
+weights(::StieltjesTransform, x, _, ::MyWeightAlg) = fill(inv(length(x)), length(x))
+
+sr = StieltjesTransform(CanonicalMomentSequence([0.5], 0.0, 1.0), [0.5, 0.5])
+measure(sr, [1.0], MySupportAlg(), MyWeightAlg())
+# ([0.25, 0.75], [0.5, 0.5])
+```
+
+The method must dispatch on the algorithm type and return one weight for each
+support point.
 """
 abstract type AbstractWeightAlg end
 
@@ -230,4 +273,3 @@ _companion_matrix(SR::StieltjesTransform) = _companion_matrix(SR.B, SR.C)
 function _companion_matrix(B, C)
     @views SymTridiagonal(-B, sqrt.(C[2:end]))
 end
-

@@ -208,10 +208,11 @@ end
 # JuMP expects an MOI.OptimizationSense; benchmark problem_kwargs carry the
 # SciMLBase senses (e.g. Optimization.MaxSense) shared with the Optimization
 # backends, so both are accepted.
-jump_objective_sense(sense::JuMP.MOI.OptimizationSense) = sense
 function jump_objective_sense(sense)
-    sense === SciMLBase.MinSense && return MIN_SENSE
-    sense === SciMLBase.MaxSense && return MAX_SENSE
+    sense === MIN_SENSE && return sense
+    sense === MAX_SENSE && return sense
+    sense === Optimization.MinSense && return MIN_SENSE
+    sense === Optimization.MaxSense && return MAX_SENSE
     error("Unsupported objective sense $sense for the JuMPLang backend.")
 end
 

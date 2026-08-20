@@ -1,5 +1,3 @@
-using SciMLBase
-
 """
     @random_variables begin
         Independent(x, bounds = (lb, ub))
@@ -318,8 +316,18 @@ end
 
 abstract type AbstractOptimizationLanguage end
 
+"""
+    Oracle()
+
+Marker selecting callable-oracle construction for [`OptimizationLang`](@ref).
+"""
 struct Oracle end
 
+"""
+    Symbolic()
+
+Marker selecting symbolic-system construction for [`OptimizationLang`](@ref).
+"""
 struct Symbolic end
 
 """

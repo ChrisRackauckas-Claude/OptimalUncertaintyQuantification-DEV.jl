@@ -69,6 +69,35 @@ jobs:
             isempty(failures) || error("Failed package tests: " * join(failures, ", "))
           '
 
+      - name: Run strict SciMLTesting QA serially
+        env:
+          GROUP: QA
+        run: |
+          julia --project=. -e '
+            using Pkg
+
+            packages = [
+                "CanonicalMoments",
+                "DiscreteMeasures",
+                "OUQBase",
+                "OUQBenchmarks",
+                "OUQDiffEq",
+            ]
+            failures = String[]
+
+            for package in packages
+                @info "Running QA" package
+                try
+                    Pkg.test(package)
+                catch err
+                    push!(failures, package)
+                    @error "Package QA failed" package exception = (err, catch_backtrace())
+                end
+            end
+
+            isempty(failures) || error("Failed package QA: " * join(failures, ", "))
+          '
+
       - name: Upload Manifest
         if: always()
         uses: actions/upload-artifact@v4

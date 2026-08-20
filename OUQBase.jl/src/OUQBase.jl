@@ -1,21 +1,30 @@
 module OUQBase
-using DocStringExtensions
-using ModelingToolkit, Symbolics
-using OrderedCollections
-using DiscreteMeasures
-using Optimization, JuMP
-using SymbolicUtils
+import DocStringExtensions: TYPEDEF, TYPEDFIELDS
+using ADTypes: AbstractADType
+import ModelingToolkit
+import ModelingToolkitBase: @named, OptimizationSystem, constraints, getbounds, mtkcompile, parameters, unknowns
+import Symbolics
+import Symbolics: Equation, Inequality, Num, value
+import OrderedCollections
+import OrderedCollections: OrderedDict
+import DiscreteMeasures: DiscreteMeasure, ProductDiscreteMeasure, expectation, support, weights
+import Optimization
+import JuMP
+import JuMP: @constraint, @objective, @variable, MAX_SENSE, MIN_SENSE,
+    VariableRef, set_lower_bound, set_name, set_start_value, set_upper_bound
+import SymbolicUtils: @rule, BasicSymbolic, Rewriters, substitute
+import SymbolicUtils
 
-import Symbolics: BasicSymbolic
-using CanonicalMoments
-import CanonicalMoments: RawMomentSequence
+import CanonicalMoments
+import CanonicalMoments: RawMomentSequence, DiscreteMeasureTransform1
 
-using Reexport
+import Reexport: @reexport
 # User should not have to depend on CanonicalMoments to use OUQBase. 
 @reexport using CanonicalMoments:
     PolyRootsSupportAlg, PolyWeightAlg, EigvalSupportAlg, EigvecWeightAlg
 
-using SciMLBase
+import SciMLBase
+import SciMLBase: OptimizationFunction, OptimizationProblem
 
 anydict(x::Dict) = x 
 anydict(::SciMLBase.NullParameters) = Dict()

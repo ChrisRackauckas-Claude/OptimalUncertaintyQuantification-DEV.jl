@@ -58,6 +58,7 @@ Pkg.add(url = "https://github.com/SciML/OptimalUncertaintyQuantification-DEV.jl"
 - **Developer Docs** — the [Architecture Overview](@ref) of how a symbolic
   problem becomes a numeric optimisation problem, the
   [Internal Data Structures](@ref), and the [Dynamic OUQ Internals](@ref).
+- **[SciML Style Guide](https://github.com/SciML/SciMLStyle)** — shared coding and documentation conventions.
 
 ## References
 

@@ -1,7 +1,3 @@
-using CanonicalMoments
-using OrderedCollections
-using ModelingToolkit
-using SciMLBase
 
 # Thin wrapper to dispatch on the reduction data and model stored in `ouq_sys`.
 function construct_optimization_problem(
@@ -39,7 +35,7 @@ How
 
 w1_Q1*w1_Q2*(x1_Q1^2 + x1_Q2) + w1_Q1*w2_Q2*(x1_Q1^2 + x2_Q2) + ... 
 
-However, this summation through all support points can be done inside expecation since it has the edm. 
+However, this summation through all support points can be done inside expectation since it has the edm.
 
 The pattern of expectation is you need to provide a lambda expression of the form ([xi_Q1, xj_Q2]) -> xi_Q1 ^ 2 + x_j_Q2
 crucially, this is a lambda expression should only care about one single support

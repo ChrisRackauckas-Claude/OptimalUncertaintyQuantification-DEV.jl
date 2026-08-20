@@ -1,7 +1,27 @@
-# using OptimalUncertaintyQuantification
-using CanonicalMoments
+using SciMLTesting
 using SafeTestsets
 using Test
+
+if get(ENV, "GROUP", "All") == "QA"
+    activate_group_env(joinpath(@__DIR__, "qa"))
+    include(joinpath(@__DIR__, "qa", "qa.jl"))
+else
+
+# using OptimalUncertaintyQuantification
+using CanonicalMoments
+
+struct TestSupportAlg <: CanonicalMoments.AbstractSupportAlg end
+struct TestWeightAlg <: CanonicalMoments.AbstractWeightAlg end
+
+CanonicalMoments.support(::StieltjesTransform, ::TestSupportAlg) = [0.25, 0.75]
+CanonicalMoments.weights(::StieltjesTransform, x, _, ::TestWeightAlg) = fill(inv(length(x)), length(x))
+
+@testset "Generic measure transformation interface" begin
+    cms = CanonicalMomentSequence([0.5], 0.0, 1.0)
+    sr = StieltjesTransform(cms, [0.5, 0.5])
+    @test CanonicalMoments.measure(sr, [1.0], TestSupportAlg(), TestWeightAlg()) ==
+        ([0.25, 0.75], [0.5, 0.5])
+end
 
 # @run_package_tests verbose = true
 
@@ -91,3 +111,5 @@ using Test
 #         end
 #     end
 # end
+
+end
