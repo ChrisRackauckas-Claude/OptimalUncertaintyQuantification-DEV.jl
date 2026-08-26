@@ -1,7 +1,15 @@
 """
     clamp_domain(x::T, lb, ub) where T
 
-Restrict, or clamp the value of `x` to the specified upper and lower bounds `lb` and `ub`, respectively.
+Clamp `x` to the closed interval from `lb` to `ub`.
+
+# Arguments
+- `x::T`: Value to clamp.
+- `lb`: Lower bound.
+- `ub`: Upper bound.
+
+# Returns
+`x` when `lb <= x <= ub`, otherwise the nearest bound converted to `T`.
 """
 function clamp_domain(x::T, lb, ub) where {T}
     ifelse(lb ≤ x ≤ ub, x, ifelse(x < lb, T(lb), ifelse(x > ub, T(ub), x)))
@@ -11,7 +19,14 @@ end
 """
     clamp_weight(w::T, maxw::T = one(T)) where T
 
-Clamp the value of the weight `w` between `0` and `maxw`
+Clamp a weight to the interval from zero to `maxw`.
+
+# Arguments
+- `w::T`: Weight to clamp.
+- `maxw::T = one(T)`: Positive upper bound.
+
+# Throws
+- `AssertionError`: If `maxw` is not positive.
 """
 function clamp_weight(w::T, maxw::T = one(T)) where {T}
     @assert maxw > 0
@@ -21,11 +36,22 @@ end
 """ 
     expectation(f, μ::AbstractDiscreteMeasure)
 
-Computes the expected value of the function f with respect to the discrete measure μ.
+Compute the weighted expectation of `f` with respect to `μ`.
 
 # Arguments
-- `f`: The callable object to take the expectation of. Should accept a support point as input.
-- `μ`: The discrete measure the expectation is taken with respect to. 
+- `f`: Callable evaluated at each support point. When `send_support_index` is `true`, it
+  must accept `(x, i)` instead of only `x`.
+- `μ::AbstractDiscreteMeasure`: Measure supplying aligned `support(μ)` and `weights(μ)`.
+- `send_support_index::Bool = false`: Pass each support point's one-based index to `f`.
+
+# Returns
+The sum of each weight multiplied by `f` evaluated at its corresponding support point.
+
+# Examples
+```julia
+μ = DiscreteMeasure([1.0, 2.0], [0.25, 0.75])
+expectation(identity, μ) # 1.75
+```
 """
 function expectation(f, μ::AbstractDiscreteMeasure, send_support_index::Bool = false)
     if send_support_index

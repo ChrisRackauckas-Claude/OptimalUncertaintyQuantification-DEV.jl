@@ -1,11 +1,34 @@
 using DiscreteMeasures, IntervalArithmetic
 using Test
 
+if get(ENV, "GROUP", "All") == "QA"
+    using JET, SciMLTesting
+    include("qa.jl")
+else
+
 x = [[1.0, 2.0, 2.5], [3.0, 4.0, 5.0]]
 
 w = [[10.0, 20.0, 25], [30.0, 40.0, 6.0]]
 
 w3d = [1.0, 2.0]
+
+@testset "AbstractDiscreteMeasure interface" begin
+    struct GenericMeasure{X, W} <: AbstractDiscreteMeasure
+        x::X
+        w::W
+    end
+
+    DiscreteMeasures.support(μ::GenericMeasure) = μ.x
+    DiscreteMeasures.weights(μ::GenericMeasure) = μ.w
+    Base.ndims(::GenericMeasure) = 1
+
+    μ = GenericMeasure([1.0, 2.0], [0.25, 0.75])
+    @test support(μ) == [1.0, 2.0]
+    @test weights(μ) == [0.25, 0.75]
+    @test order(μ) == 2
+    @test ndims(μ) == 1
+    @test expectation(identity, μ) == 1.75
+end
 
 @testset "DiscreteMeasure" begin
     dm = DiscreteMeasure(first(x), first(w))
@@ -99,3 +122,5 @@ end
     end
 
 end
+
+end # GROUP == "QA"

@@ -1,10 +1,37 @@
 module DiscreteMeasures
 import Base: ndims, ==, isapprox
 
+"""
+    AbstractDiscreteMeasure
+
+Abstract interface for a finite weighted discrete measure.
+
+# Interface
+
+Custom subtypes must implement `support(μ)`, `weights(μ)`, and `Base.ndims(μ)`. The
+support and weights must have equal length and corresponding entries must represent the
+same atoms. `order(μ)` is provided generically as `length(support(μ))`, and
+`expectation(f, μ)` then works for the custom measure without any concrete-type access.
+
+# Examples
+
+```julia
+struct MyMeasure{X, W} <: AbstractDiscreteMeasure
+    x::X
+    w::W
+end
+
+support(μ::MyMeasure) = μ.x
+weights(μ::MyMeasure) = μ.w
+Base.ndims(::MyMeasure) = 1
+
+expectation(identity, MyMeasure([1.0, 2.0], [0.25, 0.75]))
+```
+"""
 abstract type AbstractDiscreteMeasure end
 
 include("utils.jl")
-export expectation, clamp_domain, clamp_weight
+export AbstractDiscreteMeasure, expectation, clamp_domain, clamp_weight
 
 """
     DiscreteMeasure(x, w)
@@ -12,10 +39,21 @@ export expectation, clamp_domain, clamp_weight
 Construct a discrete measure with support points `x` and weights `w`.
 
 # Arguments
-- `x::AbstractVector`: A vector of supports. For a 1D measure, this is a vector of scalars.  For an N-dimensional measure, this is a vector of N-dimensional vectors.
-- `w::AbstractVector`: A vector of weights corresponding to the support points.
+- `x::AbstractVector`: Support points. A one-dimensional measure uses scalar entries;
+  a multivariate measure uses equally sized vector-like entries.
+- `w::AbstractVector`: Weights paired elementwise with `x`.
 
-For instance, if a probability measure is an N-dimensional measure, it is induced by `N` random variables.
+# Fields
+- `n::Int64`: Dimension of each support point.
+- `x`: The support points supplied to the constructor.
+- `w`: The corresponding weights.
+
+# Throws
+- `AssertionError`: If `x` and `w` have different lengths or multivariate support
+  points have inconsistent dimensions.
+
+For a probability measure, weights conventionally sum to one; this constructor does not
+renormalize them.
 
 # Example
 ```julia
@@ -39,14 +77,17 @@ end
 """
     order(d::DiscreteMeasure)
 
-Return the number of support points in the discrete measure `d`
+Return the number of support points in `d`.
+
+This generic interface method is available to every `AbstractDiscreteMeasure` subtype
+that implements `support`.
 """
 order(d::AbstractDiscreteMeasure) = length(support(d))
 
 """ 
     ndims(d::DiscreteMeasure)
 
-Returns the dimension of the support points in the discrete measure `d`. 
+Return the dimension of `d`'s support points.
 """
 ndims(d::DiscreteMeasure) = d.n
 
@@ -56,7 +97,12 @@ ndims(d::DiscreteMeasure) = d.n
 Construct a product discrete measure from an array of DiscreteMeasures `dms`, where `dms` are the marginals of the resulting product measure.
 
 # Arguments
-- `dms::AbstractVector`: A vector of DiscreteMeasure objects.
+- `dms::AbstractVector{<:DiscreteMeasure}`: Marginal discrete measures.
+
+# Fields
+- `marginals`: The input marginal measures.
+- `x`: Cartesian-product support points.
+- `w`: Products of the corresponding marginal weights.
 
 # Example
 ```julia
@@ -104,7 +150,11 @@ end
 """
     ProductDiscreteMeasure(pdms::ProductDiscreteMeasure, dms::DiscreteMeasure)
 
-Construct product measure between a product measure and a discrete measure
+Construct the product of `pdms` and `dms`.
+
+# Arguments
+- `pdms::ProductDiscreteMeasure`: Existing product measure.
+- `dms::DiscreteMeasure`: Additional marginal measure.
 """
 function ProductDiscreteMeasure(pdms::ProductDiscreteMeasure, dms::DiscreteMeasure)
     x = vcat(support.(marginals(pdms)), [support(dms)])
@@ -116,7 +166,11 @@ end
 """
     ProductDiscreteMeasure(pdms::ProductDiscreteMeasure, dms::𝕋) where {𝕋 <: AbstractVector{<:DiscreteMeasure}}
 
-Construct a product measure between a product measure and a vector of discrete measures
+Construct the product of `pdms` and each measure in `dms`.
+
+# Arguments
+- `pdms::ProductDiscreteMeasure`: Existing product measure.
+- `dms::AbstractVector{<:DiscreteMeasure}`: Additional marginal measures.
 """
 function ProductDiscreteMeasure(
     pdms::ProductDiscreteMeasure,
@@ -142,28 +196,34 @@ end
 """ 
     marginals(d::ProductDiscreteMeasure)
 
-Returns the marginal discrete measures of the product measure d. 
+Return the marginal discrete measures that define `d`.
 """
 marginals(d::ProductDiscreteMeasure) = d.marginals
 
 """ 
     ndims(d::ProductDiscreteMeasure)
 
-Returns the dimension of the support points in the product discrete measure `d`. 
+Return the dimension of `d`'s Cartesian-product support points.
 """
 ndims(d::ProductDiscreteMeasure) = length(first(d.x))
 
 """ 
     support(d::AbstractDiscreteMeasure)
 
-Returns the support points of the discrete measure `d`. 
+Return the support points of `d`.
+
+Custom `AbstractDiscreteMeasure` subtypes must implement this interface method and keep
+its result aligned elementwise with `weights(d)`.
 """
 support(d::AbstractDiscreteMeasure) = d.x
 
 """ 
     weights(d::AbstractDiscreteMeasure)
 
-Returns the weights of the discrete measure d. 
+Return the weights of `d`.
+
+Custom `AbstractDiscreteMeasure` subtypes must implement this interface method and keep
+its result aligned elementwise with `support(d)`.
 """
 weights(d::AbstractDiscreteMeasure) = d.w
 export DiscreteMeasure, ProductDiscreteMeasure
